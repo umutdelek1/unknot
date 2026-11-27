@@ -1,0 +1,5 @@
+# Resolve dependencies to versions that support the workspace's rust-version
+# (1.89.0, rust-toolchain.toml). Newer Agave crates pulled in by LiteSVM need a
+# newer compiler.
+[resolver]
+incompatible-rust-versions = "fallback"
