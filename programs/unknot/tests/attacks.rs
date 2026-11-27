@@ -1,5 +1,5 @@
 //! Attack -> test matrix (docs/SPEC.md, plan section 4.3): one directed test per
-//! row that instructions 1-7 cover. Every rejection also shows that the program
+//! row that instructions 1-10 cover. Every rejection also shows that the program
 //! accounts did not change, byte for byte; where it makes sense, the honest
 //! settlement still goes through afterwards (a rejected attack blocks nothing).
 
@@ -8,7 +8,124 @@ mod common;
 use common::*;
 use solana_keypair::Keypair;
 use solana_signer::Signer;
-use unknot::{constants::CENT, errors::UnknotError, state::InvoiceStatus};
+use unknot::{
+    constants::CENT,
+    errors::UnknotError,
+    state::{InvoiceStatus, RoundState},
+};
+
+/// Demo Round 2 settled with the reference x values; nobody has claimed yet.
+/// S1 is owed EUR 3,100 and L EUR 13,500; the other three claims are 0.
+fn demo_round2_settled() -> Fixture {
+    let mut f = Fixture::demo_round2_ready();
+    let args = f.settle_args(2, &f.demo_fills("round2"));
+    f.settle(2, &args).assert_success();
+    f
+}
+
+/// Row 1 (KAPI-1 test 1): moving another member's share elsewhere. After
+/// Round 2, L is owed EUR 13,500. A claim needs no signature of the member, so
+/// the attacker only chooses accounts: L's claim sent to the attacker's token
+/// account, to S1's payout account, and to L's ops key's token account; the
+/// destination check (the first constraint) rejects all three. Swapping in S1's
+/// Member to match S1's payout account fails on L's MemberRound seeds. The
+/// stranger can still trigger L's claim, but the money lands only in L's
+/// payout account.
+#[test]
+fn test_claim_redirect_rejected() {
+    let mut f = demo_round2_settled();
+    // S1 claims first, so its payout account exists and holds EUR 3,100.
+    f.claim(2, S1).assert_success();
+    assert_eq!(f.token_balance(&f.payout_ata(S1)), 3_100 * EUR);
+
+    let attacker = Keypair::new();
+    let attacker_ata = f.fund_ops_raw_for(&attacker.pubkey());
+    let l_ops_ata = f.fund_ops(L, 0);
+    for destination in [attacker_ata, f.payout_ata(S1), l_ops_ata] {
+        let ix = f.claim_ix(2, L, destination);
+        f.assert_rejected_unchanged(
+            ix,
+            &[],
+            UnknotError::WrongPayoutAccount,
+            &[attacker_ata, l_ops_ata],
+        );
+    }
+
+    // The attacker also names itself as payout owner: still the destination
+    // check, which reads the payout owner from L's Member account.
+    let mut ix = f.claim_ix(2, L, attacker_ata);
+    ix.accounts[2].pubkey = attacker.pubkey();
+    f.assert_rejected_unchanged(ix, &[], UnknotError::WrongPayoutAccount, &[attacker_ata]);
+
+    // S1's Member and payout account with L's MemberRound.
+    let mut ix = f.claim_ix(2, S1, f.payout_ata(S1));
+    ix.accounts[5].pubkey = member_round_pda(&f.round(2), &f.members[L].address);
+    f.assert_rejected_unchanged_by(ix, &[], &[attacker_ata], |r| {
+        assert_anchor_error(r, anchor_lang::error::ErrorCode::ConstraintSeeds)
+    });
+
+    assert_eq!(f.token_balance(&attacker_ata), 0);
+    assert_eq!(f.token_balance(&f.vault(2)), 13_500 * EUR);
+
+    // Anyone may trigger the claim: the attacker pays the fee and the rent of
+    // L's payout account, and the money still lands only there.
+    f.svm.airdrop(&attacker.pubkey(), 1_000_000_000).unwrap();
+    let mut ix = f.claim_ix(2, L, f.payout_ata(L));
+    ix.accounts[10].pubkey = attacker.pubkey();
+    f.send_paid_by(&attacker, &[ix]).assert_success();
+    assert_eq!(f.token_balance(&f.payout_ata(L)), 13_500 * EUR);
+    assert_eq!(f.token_balance(&f.payout_ata(S1)), 3_100 * EUR);
+    assert_eq!(f.token_balance(&attacker_ata), 0);
+    assert_eq!(f.token_balance(&f.vault(2)), 0);
+}
+
+/// Row 2: claiming twice. L's second claim and a second zero claim by M both
+/// fail with AlreadyClaimed; the vault keeps what the others are owed.
+#[test]
+fn test_double_claim_rejected() {
+    let mut f = demo_round2_settled();
+    f.claim(2, L).assert_success();
+    assert_eq!(f.token_balance(&f.payout_ata(L)), 13_500 * EUR);
+    assert_eq!(f.token_balance(&f.vault(2)), 3_100 * EUR);
+
+    let ix = f.claim_ix(2, L, f.payout_ata(L));
+    f.assert_rejected_unchanged(ix, &[], UnknotError::AlreadyClaimed, &[]);
+
+    f.claim(2, M).assert_success();
+    let ix = f.claim_ix(2, M, f.payout_ata(M));
+    f.assert_rejected_unchanged(ix, &[], UnknotError::AlreadyClaimed, &[]);
+
+    // S1's EUR 3,100 is still there for S1.
+    f.claim(2, S1).assert_success();
+    assert_eq!(f.token_balance(&f.vault(2)), 0);
+    assert_eq!(f.token_balance(&f.payout_ata(L)), 13_500 * EUR);
+}
+
+/// Row 7: aborting a settled, partly claimed round would let every member
+/// claim its budget again from a vault S1 has already drawn on. Neither the
+/// operator (any time) nor anyone after the settle deadline can abort it.
+#[test]
+fn test_abort_settled_rejected() {
+    let mut f = demo_round2_settled();
+    f.claim(2, S1).assert_success();
+
+    let operator = f.operator.insecure_clone();
+    let ix = f.abort_ix(2, operator.pubkey());
+    f.assert_rejected_unchanged(ix, &[&operator], UnknotError::WrongPhase, &[]);
+
+    let deadline = f.round_account(2).settle_deadline;
+    set_clock(&mut f.svm, deadline + DAY);
+    let stranger = Keypair::new();
+    let ix = f.abort_ix(2, stranger.pubkey());
+    f.assert_rejected_unchanged(ix, &[&stranger], UnknotError::WrongPhase, &[]);
+
+    assert_eq!(f.round_account(2).state, RoundState::Settled);
+    for m in [M, S2, L, D] {
+        f.claim(2, m).assert_success();
+    }
+    assert_eq!(f.token_balance(&f.vault(2)), 0);
+    assert_eq!(f.token_balance(&f.payout_ata(L)), 13_500 * EUR);
+}
 
 /// Row 3: a settlement that spends more than a member's budget. The legs still
 /// sum to zero, so ΣΔ == 0 alone would not catch it; net + Δ ≥ −budget does.
@@ -225,15 +342,19 @@ fn test_not_yet_eligible() {
     // no second to spare, LATE-1 misses by one second.
     f.warp(ELIGIBILITY_DELAY - 1);
     f.open_round(1).assert_success();
-    assert_eq!(f.round_account(1).cutoff_ts, T0 + ELIGIBILITY_DELAY);
+    let r = f.round_account(1);
+    assert_eq!(r.cutoff_ts, T0 + ELIGIBILITY_DELAY);
     for m in 0..5 {
         f.deposit(1, m, 0).assert_success();
     }
-    // FAKE-1 is booked and accepted while the round is open.
+    // FAKE-1 is booked and accepted while the round is open, late enough that
+    // its veto window is still open when the funding window closes.
+    let fake_accepted_at = r.funding_deadline - ELIGIBILITY_DELAY + 1;
+    set_clock(&mut f.svm, fake_accepted_at);
     let fake = f.add_invoice(L, D, "FAKE-1", 3_000 * EUR, T0 - DAY);
     f.accept_invoice(fake).assert_success();
     assert_eq!(f.invoice_account(fake).status, InvoiceStatus::Accepted);
-    f.warp(FUNDING_WINDOW);
+    set_clock(&mut f.svm, r.funding_deadline);
 
     let real = f.invoices[f.inv(L, D)].address;
     for i in [late, fake] {
@@ -250,8 +371,30 @@ fn test_not_yet_eligible() {
         let args = f.settle_args(1, &fills);
         f.assert_settle_rejected(1, &args, UnknotError::NotYetEligible);
     }
-    // TODO(veto_invoice): plan 4.3 row 10 also has D's admin vetoing FAKE-1
-    // inside the delay, then DeadlinePassed after it; added with instruction 10.
+    // D's admin vetoes FAKE-1 in the last second of its delay; from now on no
+    // round can use it.
+    assert_eq!(f.now(), fake_accepted_at + ELIGIBILITY_DELAY - 1);
+    f.veto(fake).assert_success();
+    assert_eq!(f.invoice_account(fake).status, InvoiceStatus::Vetoed);
+    let fills = [
+        Fill {
+            invoice: real,
+            x: 3_000 * EUR,
+        },
+        Fill {
+            invoice: f.invoices[fake].address,
+            x: 3_000 * EUR,
+        },
+    ];
+    let args = f.settle_args(1, &fills);
+    f.assert_settle_rejected(1, &args, UnknotError::InvalidInvoiceStatus);
+
+    // LATE-1's delay is over: too late to veto it.
+    let d = &f.members[D];
+    let ix = f.veto_ix(late, d.address, d.admin.pubkey());
+    let admin = d.admin.insecure_clone();
+    f.assert_rejected_unchanged(ix, &[&admin], UnknotError::DeadlinePassed, &[]);
+    assert_eq!(f.invoice_account(late).status, InvoiceStatus::Accepted);
 
     // The demo invoices, accepted exactly one delay before the cutoff, settle.
     let honest = f.settle_args(1, &f.demo_fills("round1"));

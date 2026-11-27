@@ -37,7 +37,7 @@ use solana_transaction::versioned::VersionedTransaction;
 use unknot::{
     constants::*,
     errors::UnknotError,
-    events::RoundSettled,
+    events::{Claimed, RoundSettled},
     instructions::Leg,
     state::{Cluster, Invoice, Member, MemberRound, Round},
 };
@@ -188,6 +188,16 @@ impl TxResult {
 
     /// The RoundSettled event, decoded from the "Program data:" log line.
     pub fn round_settled(&self) -> Option<RoundSettled> {
+        self.event::<RoundSettled>()
+    }
+
+    /// The Claimed event.
+    pub fn claimed(&self) -> Option<Claimed> {
+        self.event::<Claimed>()
+    }
+
+    /// The first event of type `E` in the "Program data:" log lines.
+    pub fn event<E: Discriminator + AnchorDeserialize>(&self) -> Option<E> {
         self.logs()
             .iter()
             .filter_map(|l| l.strip_prefix("Program data: "))
@@ -195,8 +205,8 @@ impl TxResult {
                 let bytes = base64::engine::general_purpose::STANDARD
                     .decode(b64)
                     .ok()?;
-                let body = bytes.strip_prefix(RoundSettled::DISCRIMINATOR)?;
-                RoundSettled::try_from_slice(body).ok()
+                let body = bytes.strip_prefix(E::DISCRIMINATOR)?;
+                E::try_from_slice(body).ok()
             })
     }
 }
@@ -343,6 +353,19 @@ impl Fixture {
             &self.svm.latest_blockhash(),
         );
         let tx = VersionedTransaction::try_new(VersionedMessage::Legacy(message), all.as_slice())
+            .unwrap();
+        TxResult(self.svm.send_transaction(tx))
+    }
+
+    /// Sends one transaction with `fee_payer` as its only signer and fee payer.
+    pub fn send_paid_by(&mut self, fee_payer: &Keypair, ixs: &[Instruction]) -> TxResult {
+        self.svm.expire_blockhash();
+        let message = Message::new_with_blockhash(
+            ixs,
+            Some(&fee_payer.pubkey()),
+            &self.svm.latest_blockhash(),
+        );
+        let tx = VersionedTransaction::try_new(VersionedMessage::Legacy(message), &[fee_payer])
             .unwrap();
         TxResult(self.svm.send_transaction(tx))
     }
@@ -667,15 +690,19 @@ impl Fixture {
 
     /// A token account (owned by the token program, but not a mint).
     pub fn fund_ops_raw(&mut self) -> Pubkey {
-        let owner = Keypair::new();
+        self.fund_ops_raw_for(&Keypair::new().pubkey())
+    }
+
+    /// Creates `owner`'s (empty) token account for the cluster mint.
+    pub fn fund_ops_raw_for(&mut self, owner: &Pubkey) -> Pubkey {
         let create = associated_token::spl_associated_token_account::instruction::create_associated_token_account_idempotent(
             &self.payer.pubkey(),
-            &owner.pubkey(),
+            owner,
             &self.mint,
             &token::ID,
         );
         self.send(&[create], &[]).assert_success();
-        ata(&owner.pubkey(), &self.mint)
+        ata(owner, &self.mint)
     }
 
     /// Opens round `id`, lets every member deposit `budgets[m]` (0 needs no token
@@ -868,7 +895,79 @@ impl Fixture {
         VersionedTransaction::try_new(VersionedMessage::V0(message), all.as_slice()).unwrap()
     }
 
-    /// Every program account and vault of this cluster the tests look at.
+    /// Payout account of member `m`: ATA(payout_owner, mint). The fixture
+    /// registers each member with its admin key as payout owner.
+    pub fn payout_ata(&self, m: usize) -> Pubkey {
+        ata(&self.members[m].admin.pubkey(), &self.mint)
+    }
+
+    pub fn claim_ix(&self, round_id: u64, member: usize, destination: Pubkey) -> Instruction {
+        let round = self.round(round_id);
+        let m = &self.members[member];
+        ix(
+            unknot::accounts::Claim {
+                destination,
+                member: m.address,
+                payout_owner: m.admin.pubkey(),
+                cluster: self.cluster,
+                round,
+                member_round: member_round_pda(&round, &m.address),
+                vault: ata(&round, &self.mint),
+                mint: self.mint,
+                token_program: token::ID,
+                associated_token_program: associated_token::ID,
+                payer: self.payer.pubkey(),
+                system_program: system_program::ID,
+            },
+            unknot::instruction::Claim {},
+        )
+    }
+
+    /// Claims member `member`'s share to its payout account. Only the relayer
+    /// signs: anyone may trigger a claim.
+    pub fn claim(&mut self, round_id: u64, member: usize) -> TxResult {
+        let ix = self.claim_ix(round_id, member, self.payout_ata(member));
+        self.send(&[ix], &[])
+    }
+
+    pub fn abort_ix(&self, round_id: u64, caller: Pubkey) -> Instruction {
+        ix(
+            unknot::accounts::AbortRound {
+                caller,
+                cluster: self.cluster,
+                round: self.round(round_id),
+            },
+            unknot::instruction::AbortRound {},
+        )
+    }
+
+    pub fn abort(&mut self, round_id: u64, caller: &Keypair) -> TxResult {
+        let ix = self.abort_ix(round_id, caller.pubkey());
+        self.send(&[ix], &[caller])
+    }
+
+    pub fn veto_ix(&self, invoice: usize, debtor_member: Pubkey, signer: Pubkey) -> Instruction {
+        ix(
+            unknot::accounts::VetoInvoice {
+                debtor_admin: signer,
+                debtor: debtor_member,
+                invoice: self.invoices[invoice].address,
+                cluster: self.cluster,
+            },
+            unknot::instruction::VetoInvoice {},
+        )
+    }
+
+    /// The debtor's admin vetoes invoice `i`.
+    pub fn veto(&mut self, i: usize) -> TxResult {
+        let d = &self.members[self.invoices[i].debtor];
+        let ix = self.veto_ix(i, d.address, d.admin.pubkey());
+        let admin = d.admin.insecure_clone();
+        self.send(&[ix], &[&admin])
+    }
+
+    /// Every program account, vault and payout account of this cluster the
+    /// tests look at.
     pub fn watch_list(&self) -> Vec<Pubkey> {
         let rounds = self.cluster_account().round_counter;
         let mut v = vec![self.cluster];
@@ -883,6 +982,7 @@ impl Fixture {
             );
         }
         v.extend(self.members.iter().map(|m| m.address));
+        v.extend((0..self.members.len()).map(|m| self.payout_ata(m)));
         v.extend(self.invoices.iter().map(|i| i.address));
         v
     }
@@ -896,11 +996,23 @@ impl Fixture {
         e: UnknotError,
         extra: &[Pubkey],
     ) {
+        self.assert_rejected_unchanged_by(ix, signers, extra, |r| assert_unknot_error(r, e));
+    }
+
+    /// Like `assert_rejected_unchanged`, with any check of the failed result.
+    pub fn assert_rejected_unchanged_by(
+        &mut self,
+        ix: Instruction,
+        signers: &[&Keypair],
+        extra: &[Pubkey],
+        check: impl FnOnce(&TxResult),
+    ) {
         let mut watch = self.watch_list();
         watch.extend_from_slice(extra);
         let before = self.snapshot(&watch);
         let result = self.send(&[ix], signers);
-        assert_unknot_error(&result, e);
+        assert!(result.error().is_some(), "transaction was expected to fail");
+        check(&result);
         assert_eq!(
             self.snapshot(&watch),
             before,
@@ -1005,6 +1117,22 @@ pub fn error_code(e: UnknotError) -> u32 {
 /// Asserts that the transaction failed with the given program error (by code and by name).
 pub fn assert_unknot_error(result: &TxResult, e: UnknotError) {
     let code = error_code(e);
+    let name = format!("{e:?}");
+    let err = result.error().unwrap_or_default();
+    assert!(
+        err.contains(&format!("Custom({code})"))
+            && result
+                .logs()
+                .iter()
+                .any(|l| l.contains(&format!("Error Code: {name}."))),
+        "expected {name} ({code}), got {err:?}\nlogs:\n{}",
+        result.logs().join("\n")
+    );
+}
+
+/// Asserts one of Anchor's own errors (e.g. ConstraintSeeds), by code and name.
+pub fn assert_anchor_error(result: &TxResult, e: anchor_lang::error::ErrorCode) {
+    let code = u32::from(e);
     let name = format!("{e:?}");
     let err = result.error().unwrap_or_default();
     assert!(

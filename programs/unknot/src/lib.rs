@@ -79,4 +79,21 @@ pub mod unknot {
     ) -> Result<()> {
         instructions::settle_round::handler(ctx, legs)
     }
+
+    /// 8. Anyone pays out a member's share of a Settled (budget + net) or
+    /// Aborted (budget) round, only to ATA(member.payout_owner, mint, token_program).
+    pub fn claim(ctx: Context<Claim>) -> Result<()> {
+        instructions::claim::handler(ctx)
+    }
+
+    /// 9. Aborts a round in Funding: the operator at any time, anyone after the
+    /// settle deadline.
+    pub fn abort_round(ctx: Context<AbortRound>) -> Result<()> {
+        instructions::abort_round::handler(ctx)
+    }
+
+    /// 10. The debtor's admin vetoes an accepted invoice inside the eligibility delay.
+    pub fn veto_invoice(ctx: Context<VetoInvoice>) -> Result<()> {
+        instructions::veto_invoice::handler(ctx)
+    }
 }

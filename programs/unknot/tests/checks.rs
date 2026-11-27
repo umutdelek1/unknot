@@ -1,4 +1,4 @@
-//! Checks of instructions 1-7 outside the attack matrix.
+//! Checks of instructions 1-10 outside the attack matrix.
 
 mod common;
 
@@ -6,7 +6,12 @@ use anchor_lang::solana_program::system_program;
 use common::*;
 use solana_keypair::Keypair;
 use solana_signer::Signer;
-use unknot::{constants::CENT, errors::UnknotError, state::RoundState};
+use unknot::{
+    constants::CENT,
+    errors::UnknotError,
+    events::RoundAborted,
+    state::{InvoiceStatus, RoundState},
+};
 
 #[test]
 fn test_duplicate_vat_rejected() {
@@ -406,4 +411,249 @@ fn test_settle_account_checks() {
     f.assert_rejected_unchanged(ix, &[&solver], UnknotError::WrongCluster, &[other_cluster]);
 
     f.settle(1, &honest).assert_success();
+}
+
+// ---- claim -------------------------------------------------------------------
+
+/// No claim while the round is in Funding, before or after the funding deadline.
+#[test]
+fn test_claim_in_funding_rejected() {
+    let mut f = Fixture::demo_round2_ready();
+    assert_eq!(f.round_account(2).state, RoundState::Funding);
+    for m in [M, L] {
+        let ix = f.claim_ix(2, m, f.payout_ata(m));
+        f.assert_rejected_unchanged(ix, &[], UnknotError::WrongPhase, &[]);
+    }
+    // Round 3 is still open for deposits: also no claim.
+    let args = f.settle_args(2, &f.demo_fills("round2"));
+    f.settle(2, &args).assert_success();
+    f.open_round(3).assert_success();
+    f.fund_ops(M, 100 * EUR);
+    f.deposit(3, M, 100 * EUR).assert_success();
+    let ix = f.claim_ix(3, M, f.payout_ata(M));
+    f.assert_rejected_unchanged(ix, &[], UnknotError::WrongPhase, &[]);
+}
+
+/// A zero claim only sets `claimed`: no transfer and no payout account. In
+/// cashless Round 1 every claim is 0; in Round 2, M's 8,500 budget is spent in
+/// full (net −8,500), so its claim is 0 as well.
+#[test]
+fn test_zero_claim_needs_no_ata() {
+    let mut f = Fixture::demo_round1_ready();
+    let args = f.settle_args(1, &f.demo_fills("round1"));
+    f.settle(1, &args).assert_success();
+    for m in 0..5 {
+        let r = f.claim(1, m);
+        r.assert_success();
+        let event = r.claimed().expect("Claimed event");
+        assert_eq!(
+            (event.round, event.member, event.amount),
+            (f.round(1), f.members[m].address, 0)
+        );
+        assert!(f.member_round_account(1, m).claimed);
+        assert!(
+            f.svm.get_account(&f.payout_ata(m)).is_none(),
+            "no payout account for a zero claim"
+        );
+    }
+    assert_eq!(f.token_balance(&f.vault(1)), 0);
+
+    let budgets = demo_budgets("round2");
+    f.ready_round(2, &budgets);
+    let args = f.settle_args(2, &f.demo_fills("round2"));
+    f.settle(2, &args).assert_success();
+    let vault = f.token_balance(&f.vault(2));
+    f.claim(2, M).assert_success();
+    assert!(f.member_round_account(2, M).claimed);
+    assert!(f.svm.get_account(&f.payout_ata(M)).is_none());
+    assert_eq!(f.token_balance(&f.vault(2)), vault);
+}
+
+/// Every named account of claim is checked against the cluster and round; a
+/// wrong one fails with its SPEC name and changes nothing.
+#[test]
+fn test_claim_account_checks() {
+    let mut f = Fixture::with_accepted_invoices();
+    let (other_cluster, _) = f.other_cluster();
+    f.warp(ELIGIBILITY_DELAY);
+    f.ready_round(1, &demo_budgets("round1"));
+    let args = f.settle_args(1, &f.demo_fills("round1"));
+    f.settle(1, &args).assert_success();
+    f.ready_round(2, &demo_budgets("round2"));
+    let args = f.settle_args(2, &f.demo_fills("round2"));
+    f.settle(2, &args).assert_success();
+    let honest = f.claim_ix(2, L, f.payout_ata(L));
+    // destination, member, payout_owner, cluster, round, member_round, vault,
+    // mint, token_program, associated_token_program, payer, system_program
+    let (cluster_k, round_k, vault_k, mint_k, token_k) = (3, 4, 6, 7, 8);
+
+    let other_mint = f.other_mint();
+    let stray = f.fund_ops_raw();
+    let cases = [
+        (mint_k, other_mint, UnknotError::UnsupportedMint),
+        (token_k, anchor_spl::token_2022::ID, UnknotError::InvalidTokenProgram),
+        (token_k, Keypair::new().pubkey(), UnknotError::InvalidTokenProgram),
+        (vault_k, stray, UnknotError::BadVault),
+        (vault_k, f.vault(1), UnknotError::BadVault),
+        (cluster_k, other_cluster, UnknotError::WrongCluster),
+    ];
+    for (k, key, e) in cases {
+        let mut ix = honest.clone();
+        ix.accounts[k].pubkey = key;
+        f.assert_rejected_unchanged(ix, &[], e, &[other_cluster, stray]);
+    }
+
+    // Round 1's MemberRound in a Round 2 claim, and the Round 1 account with
+    // Round 2's MemberRound: the seeds tie the MemberRound to round and member.
+    for (k, key) in [
+        (5, member_round_pda(&f.round(1), &f.members[L].address)),
+        (round_k, f.round(1)),
+    ] {
+        let mut ix = honest.clone();
+        ix.accounts[k].pubkey = key;
+        f.assert_rejected_unchanged_by(ix, &[], &[], |r| {
+            assert_anchor_error(r, anchor_lang::error::ErrorCode::ConstraintSeeds)
+        });
+    }
+
+    f.send(&[honest], &[]).assert_success();
+    assert_eq!(f.token_balance(&f.payout_ata(L)), 13_500 * EUR);
+}
+
+// ---- abort_round -------------------------------------------------------------
+
+/// Nobody settles Round 2. Once the settle deadline has passed, a stranger
+/// aborts it; every member gets its budget back through claim, the vault ends
+/// at 0 and the cluster can open the next round.
+#[test]
+fn test_abort_after_deadline_by_anyone() {
+    let mut f = Fixture::demo_round2_ready();
+    let budgets = demo_budgets("round2");
+    let r = f.round_account(2);
+    set_clock(&mut f.svm, r.settle_deadline);
+
+    let stranger = Keypair::new();
+    let result = f.abort(2, &stranger);
+    result.assert_success();
+    let event: RoundAborted = result.event().expect("RoundAborted event");
+    assert_eq!(event.round, f.round(2));
+    assert_eq!(f.round_account(2).state, RoundState::Aborted);
+    assert_eq!(f.cluster_account().active_round, 0);
+
+    // A late settlement cannot follow.
+    let args = f.settle_args(2, &f.demo_fills("round2"));
+    f.assert_settle_rejected(2, &args, UnknotError::WrongPhase);
+
+    let total: u64 = budgets.iter().sum();
+    assert_eq!(f.token_balance(&f.vault(2)), total);
+    for m in 0..5 {
+        let result = f.claim(2, m);
+        result.assert_success();
+        assert_eq!(result.claimed().unwrap().amount, budgets[m]);
+        if budgets[m] > 0 {
+            assert_eq!(f.token_balance(&f.payout_ata(m)), budgets[m]);
+        } else {
+            assert!(f.svm.get_account(&f.payout_ata(m)).is_none());
+        }
+    }
+    assert_eq!(f.token_balance(&f.vault(2)), 0, "every budget refunded");
+    let ix = f.claim_ix(2, M, f.payout_ata(M));
+    f.assert_rejected_unchanged(ix, &[], UnknotError::AlreadyClaimed, &[]);
+
+    f.open_round(3).assert_success();
+}
+
+/// Before the settle deadline only the operator may abort; a member's admin
+/// and a stranger get DeadlineNotReached, even in the last second. An aborted
+/// round cannot be aborted again.
+#[test]
+fn test_abort_early_by_non_operator_rejected() {
+    let mut f = Fixture::demo_round2_ready();
+    let r = f.round_account(2);
+    let stranger = Keypair::new();
+    let admin = f.members[D].admin.insecure_clone();
+    for t in [f.now(), r.settle_deadline - 1] {
+        set_clock(&mut f.svm, t);
+        for caller in [&stranger, &admin] {
+            let ix = f.abort_ix(2, caller.pubkey());
+            f.assert_rejected_unchanged(ix, &[caller], UnknotError::DeadlineNotReached, &[]);
+        }
+    }
+
+    // The operator may abort at any time while the round is in Funding.
+    set_clock(&mut f.svm, r.funding_deadline - 1);
+    let operator = f.operator.insecure_clone();
+    f.abort(2, &operator).assert_success();
+    assert_eq!(f.round_account(2).state, RoundState::Aborted);
+    assert_eq!(f.cluster_account().active_round, 0);
+
+    let ix = f.abort_ix(2, operator.pubkey());
+    f.assert_rejected_unchanged(ix, &[&operator], UnknotError::WrongPhase, &[]);
+
+    f.claim(2, M).assert_success();
+    assert_eq!(f.token_balance(&f.payout_ata(M)), 8_500 * EUR);
+}
+
+// ---- veto_invoice ------------------------------------------------------------
+
+/// The veto window is [accepted_at, accepted_at + delay): the last second
+/// works, the first second after it is DeadlinePassed.
+#[test]
+fn test_veto_after_delay_rejected() {
+    let mut f = Fixture::with_members();
+    let last = f.add_invoice(L, D, "VETO-LAST-1", 3_000 * EUR, T0 - DAY);
+    let late = f.add_invoice(L, D, "VETO-LATE-1", 3_000 * EUR, T0 - DAY);
+    f.accept_invoice(last).assert_success();
+    f.accept_invoice(late).assert_success();
+    let accepted_at = f.invoice_account(late).accepted_at;
+
+    set_clock(&mut f.svm, accepted_at + ELIGIBILITY_DELAY - 1);
+    let result = f.veto(last);
+    result.assert_success();
+    let event: unknot::events::InvoiceVetoed = result.event().expect("InvoiceVetoed event");
+    assert_eq!(
+        (event.invoice, event.debtor),
+        (f.invoices[last].address, f.members[D].address)
+    );
+    assert_eq!(f.invoice_account(last).status, InvoiceStatus::Vetoed);
+
+    set_clock(&mut f.svm, accepted_at + ELIGIBILITY_DELAY);
+    let d = &f.members[D];
+    let ix = f.veto_ix(late, d.address, d.admin.pubkey());
+    let admin = d.admin.insecure_clone();
+    f.assert_rejected_unchanged(ix, &[&admin], UnknotError::DeadlinePassed, &[]);
+    assert_eq!(f.invoice_account(late).status, InvoiceStatus::Accepted);
+}
+
+/// Only the debtor's admin key vetoes, and only an accepted invoice: D's ops
+/// key, the seller's admin, the operator and a stranger get Unauthorized; the
+/// seller's admin with its own Member gets NotDebtor.
+#[test]
+fn test_veto_by_non_admin_rejected() {
+    let mut f = Fixture::with_members();
+    let i = f.add_invoice(L, D, "VETO-1", 3_000 * EUR, T0 - DAY);
+    let created = f.add_invoice(L, D, "VETO-CREATED-1", 1_000 * EUR, T0 - DAY);
+    f.accept_invoice(i).assert_success();
+
+    let (d_member, l_member) = (f.members[D].address, f.members[L].address);
+    let attempts = [
+        (f.members[D].ops.insecure_clone(), d_member, UnknotError::Unauthorized),
+        (f.members[L].admin.insecure_clone(), d_member, UnknotError::Unauthorized),
+        (f.operator.insecure_clone(), d_member, UnknotError::Unauthorized),
+        (Keypair::new(), d_member, UnknotError::Unauthorized),
+        (f.members[L].admin.insecure_clone(), l_member, UnknotError::NotDebtor),
+    ];
+    for (signer, member, e) in attempts {
+        let ix = f.veto_ix(i, member, signer.pubkey());
+        f.assert_rejected_unchanged(ix, &[&signer], e, &[]);
+    }
+    assert_eq!(f.invoice_account(i).status, InvoiceStatus::Accepted);
+
+    // Not accepted yet, then already vetoed.
+    let admin = f.members[D].admin.insecure_clone();
+    let ix = f.veto_ix(created, d_member, admin.pubkey());
+    f.assert_rejected_unchanged(ix, &[&admin], UnknotError::InvalidInvoiceStatus, &[]);
+    f.veto(i).assert_success();
+    let ix = f.veto_ix(i, d_member, admin.pubkey());
+    f.assert_rejected_unchanged(ix, &[&admin], UnknotError::InvalidInvoiceStatus, &[]);
 }
