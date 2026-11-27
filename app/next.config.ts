@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // @unknot/ubl ships TypeScript source (imports use .ts extensions); Next compiles it.
-  transpilePackages: ["@unknot/ubl"],
+  // The workspace packages ship TypeScript source (imports use .ts extensions); Next compiles it.
+  transpilePackages: ["@unknot/ubl", "@unknot/client", "@unknot/solver"],
 };
 
 export default nextConfig;

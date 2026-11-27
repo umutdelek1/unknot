@@ -184,7 +184,7 @@ unknot/
   packages/solver/        HAZIR, dokunulmaz
   packages/ubl/           parse(), normalizeVat(), normalizeInvoiceNo(), invKey(), vatHash(), ublHash(); fixtures/demo/*.xml
   packages/client/        codama.ts, src/generated/ (elle düzenlenmez), src/{pdas.ts, round-input.ts, events.ts, errors.ts, cycles.ts}
-  app/                    Next.js (App Router) + Tailwind v4; app/api/{relay, sandbox/*, round/settle, attack/*}
+  app/                    Next.js (App Router) + Tailwind v4; app/api/{relay, operator/add-member, operator/open-round, solver/settle, sandbox/*, attack/*}
   scripts/                setup-mint.ts, bootstrap-devnet.ts, eurc-round.ts, gen-ubl-fixtures.ts, cloud-setup.sh
   reference-models/  docs/
 ```
@@ -267,8 +267,8 @@ Komutlar (CLAUDE.md ile aynı): `anchor build && cargo test -p unknot`, `pnpm -r
 Öneri kabul, şu netleştirmelerle. Kora (`~/unknot-refs/kora`) aynı kuralı `create_account_only_via` eklentisi ve `max_allowed_lamports` ile uyguluyor. Biz ayrı bir servis (Docker, ayrı barındırma) çalıştırmak yerine Next.js içinde `/api/relay` route'u yazıyoruz ve **aynı semantiği** uyguluyoruz. Gerekçe: üç günlük işte ek servis, ek bir dağıtım riski demek; kural kümesi zaten küçük.
 
 1. **Girdi:** tarayıcının kısmen imzaladığı v0 işlem; ALT yok (yalnızca statik anahtarlar). Ücret ödeyici = relayer ve 0. indekste.
-2. **En üst düzey programlar:** yalnızca `unknot` ve `ComputeBudget`. Fiyat için üst sınır (`max_priority_fee`), CU sınırı ≤ 200 bin.
-3. **Relayer'ın konumu:** relayer anahtarı yalnızca ücret ödeyici olarak ve IDL'e göre bir unknot talimatının `payer` adlı hesap konumunda yazılabilir olabilir. Başka herhangi bir hesap konumunda (imzacı-yetkili dahil) görünürse ret.
+2. **En üst düzey programlar:** yalnızca `unknot`, `ComputeBudget` ve Associated Token programı. Ayrı bir fiyat sınırı yok: ücret (imza + öncelik ücreti) 0,01 SOL'luk işlem sınırına sayılır; CU sınırı ≤ 200 bin.
+3. **Relayer'ın konumu:** relayer anahtarı yalnızca ücret ödeyici olarak, IDL'e göre bir unknot talimatının `payer` adlı hesap konumunda ve en üst düzey ATA `Create`/`CreateIdempotent` talimatının fon hesabı (0. konum) olarak görünebilir. Başka herhangi bir hesap konumunda (imzacı-yetkili ve remaining_accounts dahil) ya da herhangi bir Token/Token-2022 talimatında görünürse ret.
 4. **Simülasyon** (`simulateTransaction`, `sigVerify: false`, `innerInstructions: true`, relayer hesabı izlenir):
    - Relayer'ın lamport kaybı ≤ işlem başına 0,01 SOL. En büyük meşru işlem: iki fatura oluşturmak ≈ 0,0046 SOL + ücret.
    - İç talimatlarda relayer yalnızca System `CreateAccount`/`CreateAccountAllowPrefund` (çağıran unknot ya da ATA programı) ve ATA `Create`/`CreateIdempotent` (çağıran unknot) içinde fon hesabı olabilir.
@@ -283,14 +283,14 @@ Komutlar (CLAUDE.md ile aynı): `anchor build && cargo test -p unknot`, `pnpm -r
 - **Sunucu (Vercel ortam değişkenleri, yalnızca devnet, birbirinden ayrı):** `OPERATOR` (tüm sandbox kümelerinin operatörü), `SOLVER`, `RELAYER` (tek ücret ödeyici), `FAUCET` (tEURC mint yetkisi). tEURC: 6 ondalıklı klasik SPL Token, dondurma yetkisi yok, bir kez `scripts/setup-mint.ts` ile oluşturulur; adresi `NEXT_PUBLIC_TEURC_MINT`.
 - **"Create new cluster" akışı:**
   1. Tarayıcı 5 üyenin açık anahtarlarını, KDV numaralarını (`vat` ve `vat_hash`) ve adlarını `POST /api/sandbox/cluster` ile gönderir.
-  2. Sunucu rastgele `cluster_id` ile `init_cluster`'ı kendisi gönderir (operatör imzalar, relayer öder). Ardından 5 `add_member` işlemini kurar ve operatör imzasıyla döndürür.
+  2. Sunucu rastgele `cluster_id` ile `init_cluster`'ı kendisi gönderir (operatör imzalar, relayer öder). Ardından 5 `add_member` işlemini kurar ve operatör imzasıyla döndürür (üye başına `POST /api/operator/add-member`).
   3. Tarayıcı admin imzasını ekleyip `/api/relay`'e yollar; relayer doğrular, **son imzayı atar** ve gönderir. Kural: relayer her zaman en son imzalar.
   4. Tarayıcı 10 UBL dosyasını ayrıştırır ve `create_invoice` (satıcı ops) ile `accept_invoice` (borçlu ops) gönderir; işlem başına en fazla 2 talimat, relayer üzerinden.
   5. Zincir saatinden uygunluk geri sayımı (15 sn) → "Open round".
 - **Tur:**
-  1. `POST /api/round/open`: sunucu, operatör olarak; çözücü = `SOLVER`.
+  1. `POST /api/operator/open-round`: sunucu, operatör olarak; çözücü = `SOLVER`.
   2. Tarayıcı 5 üye için `deposit_budget` gönderir (Tur 1'de 0, `source` yok).
-  3. Fon süresi dolunca "Settle in one transaction" → `POST /api/round/settle {cluster, round}`. Sunucu girdiyi zincirden **kendisi** kurar (`buildSolverInput`), çözer, çözücü olarak imzalar. Tarayıcıdan x kabul edilmez.
+  3. Fon süresi dolunca "Settle in one transaction" → `POST /api/solver/settle {round}`. Sunucu girdiyi zincirden **kendisi** kurar (`buildSolverInput`), çözer, çözücü olarak imzalar. Tarayıcıdan x kabul edilmez.
   4. Çekimleri herkes gönderebilir (relayer).
 - **Tur 2 bütçesi:** "Fund wallets" → `POST /api/sandbox/faucet {cluster}`. Sunucu her üyenin bütçesini zincirden hesaplar (kalan borcun %10'u, kuruşa aşağı yuvarlanmış; arayüzle aynı fonksiyon). Ops anahtarlarının ATA'larını açar (relayer öder) ve `FAUCET` ile `mint_to` yapar. Sınırlar: yalnızca operatörü sandbox operatörü olan kümeler; küme ve tur başına bir kez; üye başına en fazla 100.000 tEURC. Sonra open_round → deposit (ops imzalı `transfer_checked`).
 - **Saldırı paneli:**
