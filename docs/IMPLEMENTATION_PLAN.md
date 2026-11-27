@@ -288,9 +288,9 @@ Komutlar (CLAUDE.md ile aynı): `anchor build && cargo test -p unknot`, `pnpm -r
   4. Tarayıcı 10 UBL dosyasını ayrıştırır ve `create_invoice` (satıcı ops) ile `accept_invoice` (borçlu ops) gönderir; işlem başına en fazla 2 talimat, relayer üzerinden.
   5. Zincir saatinden uygunluk geri sayımı (15 sn) → "Open round".
 - **Tur:**
-  1. `POST /api/round/open`: sunucu, operatör olarak; çözücü = `SOLVER`.
+  1. `POST /api/operator/open-round {cluster}`: sunucu, operatör olarak; çözücü = `SOLVER`.
   2. Tarayıcı 5 üye için `deposit_budget` gönderir (Tur 1'de 0, `source` yok).
-  3. Fon süresi dolunca "Settle in one transaction" → `POST /api/round/settle {cluster, round}`. Sunucu girdiyi zincirden **kendisi** kurar (`buildSolverInput`), çözer, çözücü olarak imzalar. Tarayıcıdan x kabul edilmez.
+  3. Fon süresi dolunca "Settle in one transaction" → `POST /api/solver/settle {cluster, round}`. Sunucu girdiyi zincirden **kendisi** kurar (`buildSolverInput`), çözer, çözücü olarak imzalar. Tarayıcıdan x kabul edilmez.
   4. Çekimleri herkes gönderebilir (relayer).
 - **Tur 2 bütçesi:** "Fund wallets" → `POST /api/sandbox/faucet {cluster}`. Sunucu her üyenin bütçesini zincirden hesaplar (kalan borcun %10'u, kuruşa aşağı yuvarlanmış; arayüzle aynı fonksiyon). Ops anahtarlarının ATA'larını açar (relayer öder) ve `FAUCET` ile `mint_to` yapar. Sınırlar: yalnızca operatörü sandbox operatörü olan kümeler; küme ve tur başına bir kez; üye başına en fazla 100.000 tEURC. Sonra open_round → deposit (ops imzalı `transfer_checked`).
 - **Saldırı paneli:**
@@ -303,7 +303,7 @@ Komutlar (CLAUDE.md ile aynı): `anchor build && cargo test -p unknot`, `pnpm -r
 
 ### (c) Doğrulama sayfası: tam girdinin zincirden kurulması
 
-Sunucunun settle'ı ile doğrulama sayfası **aynı** `packages/client/src/round-input.ts` modülündeki `buildSolverInput(snapshot, roundId)` fonksiyonunu çağırır. Çözücü ayarı her ikisinde de `{ maxInvoices: 6, limitMode: "oldest-first" }`.
+Sunucunun settle'ı ile doğrulama sayfası **aynı** `packages/client/src/round-input.ts` modülündeki `buildSolverInput(snapshot)` fonksiyonunu çağırır (`snapshot` turun kendisini, kesimini ve gecikmeyi de taşır). Funding'deki turun snapshot'ını `fetchRoundSnapshot` okur; kapanmış bir turun snapshot'ını geriye doğru kurmak doğrulama sayfasının işidir. Çözücü ayarı her ikisinde de `{ maxInvoices: 6, limitMode: "oldest-first" }`.
 
 - **Tur k:** Round hesabı (`cutoff_ts`, solver, durum, `total_x`).
 - **Üyeler ve bütçeler:** `getProgramAccounts(dataSize = 98, memcmp offset 8 = round)` → MemberRound. `budget` fon süresinden sonra değişemediği için, settle anındaki bütçeye eşittir.

@@ -657,3 +657,60 @@ fn test_veto_by_non_admin_rejected() {
     let ix = f.veto_ix(i, d_member, admin.pubkey());
     f.assert_rejected_unchanged(ix, &[&admin], UnknotError::InvalidInvoiceStatus, &[]);
 }
+
+// ---- client PDA vectors --------------------------------------------------------
+
+/// Fixed PDA and ATA vectors shared with packages/client/test/pdas.test.ts: the
+/// TypeScript helpers and this program must derive the same addresses. Run with
+/// UPDATE_PDA_VECTORS=1 to rewrite the file after a seed change.
+#[test]
+fn test_pda_vectors_match_client() {
+    use anchor_lang::prelude::Pubkey;
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../packages/client/test/pda-vectors.json"
+    );
+    let operator = Pubkey::new_from_array([1; 32]);
+    let cluster_id = 7u64;
+    let vat_hash = [2u8; 32];
+    let inv_key = [3u8; 32];
+    let mint = Pubkey::new_from_array([4; 32]);
+    let payout_owner = Pubkey::new_from_array([5; 32]);
+
+    let cluster = cluster_pda(&operator, cluster_id);
+    let member = member_pda(&cluster, &vat_hash);
+    let invoice = invoice_pda(&cluster, &member, &inv_key);
+    let round1 = round_pda(&cluster, 1);
+    let round2 = round_pda(&cluster, 2);
+    let member_round = member_round_pda(&round1, &member);
+    let ata_with = |owner: &Pubkey, program: &Pubkey| {
+        anchor_spl::associated_token::get_associated_token_address_with_program_id(owner, &mint, program)
+    };
+    let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+    let expected = serde_json::json!({
+        "programId": unknot::ID.to_string(),
+        "inputs": {
+            "operator": operator.to_string(),
+            "clusterId": cluster_id.to_string(),
+            "vatHash": hex(&vat_hash),
+            "invKey": hex(&inv_key),
+            "mint": mint.to_string(),
+            "payoutOwner": payout_owner.to_string(),
+        },
+        "cluster": cluster.to_string(),
+        "member": member.to_string(),
+        "invoice": invoice.to_string(),
+        "round1": round1.to_string(),
+        "round2": round2.to_string(),
+        "memberRound": member_round.to_string(),
+        "vaultToken": ata_with(&round1, &anchor_spl::token::ID).to_string(),
+        "vaultToken2022": ata_with(&round1, &anchor_spl::token_2022::ID).to_string(),
+        "payoutAta": ata_with(&payout_owner, &anchor_spl::token::ID).to_string(),
+    });
+    if std::env::var("UPDATE_PDA_VECTORS").is_ok() {
+        std::fs::write(path, serde_json::to_string_pretty(&expected).unwrap() + "\n").unwrap();
+    }
+    let file: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).expect("pda-vectors.json")).unwrap();
+    assert_eq!(file, expected, "packages/client/test/pda-vectors.json is stale");
+}

@@ -1,0 +1,20 @@
+{
+  "cluster": "3K7upUQnQofPdD3BKcmSwgrgXCQThj9hyUq7VjLiFeGm",
+  "inputs": {
+    "clusterId": "7",
+    "invKey": "0303030303030303030303030303030303030303030303030303030303030303",
+    "mint": "GgBaCs3NCBuZN12kCJgAW63ydqohFkHEdfdEXBPzLHq",
+    "operator": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+    "payoutOwner": "LbUiWL3xVV8hTFYBVdbTNrpDo41NKS6o3LHHuDzjfcY",
+    "vatHash": "0202020202020202020202020202020202020202020202020202020202020202"
+  },
+  "invoice": "4xeYx2gA3qvTz887dcJS4A5PpJovykJcfHCBsi8xMw61",
+  "member": "AZUa5shGeaUmWikZZPhwL37TZvNH4WffBdykSLKnhHaZ",
+  "memberRound": "ESYT69UaQTPVyintXZCkNQDqNKDKTtbt3omT33gL7VAJ",
+  "payoutAta": "ExdJGUaW8C3EL2TDp4poEekZhYBUhmt8WJa7d8T1kD7d",
+  "programId": "EKint63YteFp17EZtBtJSTK7kjcAEGKvyE9haJVQri6k",
+  "round1": "4e64kBBotzyWybeLTtrTjjToSCzakuSkx2UHiViQfebz",
+  "round2": "RCCbM7WBgLdGsixQpfdbrg8UagwEZyDyKUaCtVGcSFu",
+  "vaultToken": "89bedUbbJvBH5EtSi3QkVL9xDesahtEA6MwPy8DwQH92",
+  "vaultToken2022": "CBgnBbskjJRe8YbfauG46z4etsH6V6SNK2FddKZzz6Bu"
+}

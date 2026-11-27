@@ -1,0 +1,19 @@
+{
+  "idl": "idl/unknot.json",
+  "scripts": {
+    "js": {
+      "from": "@codama/renderers-js",
+      "args": [
+        ".",
+        {
+          "generatedFolder": "src/generated",
+          "deleteFolderBeforeRendering": true,
+          "kitImportStrategy": "rootOnly",
+          "importExtension": "ts",
+          "erasableSyntax": true,
+          "syncPackageJson": false
+        }
+      ]
+    }
+  }
+}
