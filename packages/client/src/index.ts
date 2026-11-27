@@ -2,7 +2,7 @@
 
 export * from "./generated/index.ts";
 export * from "./pdas.ts";
-export { unknotInstructionAccountNames } from "./instruction-accounts.ts";
+export { unknotInstructionAccountNames, unknotInstructionName } from "./instruction-accounts.ts";
 export * from "./sandbox-keys.ts";
 export * from "./round-input.ts";
 export * from "./errors.ts";

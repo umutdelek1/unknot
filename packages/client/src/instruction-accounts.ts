@@ -4,7 +4,12 @@
 // as soon as `pnpm codama` regenerates the client.
 
 import { type Address, type ReadonlyUint8Array } from "@solana/kit";
-import { parseUnknotInstruction, UNKNOT_PROGRAM_ADDRESS } from "./generated/index.ts";
+import {
+  identifyUnknotInstruction,
+  parseUnknotInstruction,
+  UNKNOT_PROGRAM_ADDRESS,
+  UnknotInstruction,
+} from "./generated/index.ts";
 
 /** More than any unknot instruction declares; the parsers ignore the rest. */
 const PROBE_ACCOUNTS = 64;
@@ -25,6 +30,18 @@ export function unknotInstructionAccountNames(data: ReadonlyUint8Array): readonl
       accounts: Array.from({ length: PROBE_ACCOUNTS }, () => ({ address: programAddress, role: 0 as const })),
     });
     return Object.keys(parsed.accounts);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Name of the unknot instruction with this data ("Claim", "CreateInvoice", …),
+ * or null for an unknown discriminator.
+ */
+export function unknotInstructionName(data: ReadonlyUint8Array): string | null {
+  try {
+    return UnknotInstruction[identifyUnknotInstruction(data)];
   } catch {
     return null;
   }

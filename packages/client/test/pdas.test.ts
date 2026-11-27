@@ -3,7 +3,9 @@
 //   1. the seed definitions Anchor wrote into the IDL (idl/unknot.json, copied from target/idl by `pnpm codama`),
 //      evaluated here by a small generic interpreter;
 //   2. the seed prefixes in programs/unknot/src/constants.rs;
-//   3. the PDA finders Codama generated from the IDL, and @solana-program/token for the ATA.
+//   3. the PDA finders Codama generated from the IDL, and @solana-program/token for the ATA;
+//   4. fixed vectors the Rust side derived with Pubkey::find_program_address
+//      (test/pda-vectors.json, checked by test_pda_vectors_match_client in programs/unknot).
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -179,5 +181,49 @@ test("vault = ATA(round PDA, mint, token program) with an off-curve owner", asyn
   assert.notEqual(
     await deriveVaultAddress(round, mint, TOKEN_PROGRAM_ADDRESS),
     await deriveVaultAddress(round, mint, TOKEN_2022_PROGRAM_ADDRESS),
+  );
+});
+
+test("claim reads the same MemberRound seeds that deposit_budget creates", () => {
+  assert.deepEqual(pdaSeeds("claim", "member_round"), pdaSeeds("deposit_budget", "member_round"));
+});
+
+test("fixed vectors derived by the program (Pubkey::find_program_address)", async () => {
+  const v = JSON.parse(readFileSync(new URL("./pda-vectors.json", import.meta.url), "utf8")) as Record<string, string> & {
+    inputs: Record<string, string>;
+  };
+  const hex = (s: string) => Uint8Array.from(s.match(/../g)!.map((b) => parseInt(b, 16)));
+  const i = v.inputs;
+  assert.equal(v.programId, UNKNOT_PROGRAM_ADDRESS);
+  const [cluster] = await deriveClusterPda(i.operator as Address, BigInt(i.clusterId!));
+  const [member] = await deriveMemberPda(cluster, hex(i.vatHash!));
+  const [invoice] = await deriveInvoicePda(cluster, member, hex(i.invKey!));
+  const [round1] = await deriveRoundPda(cluster, 1n);
+  const [round2] = await deriveRoundPda(cluster, 2n);
+  const [memberRound] = await deriveMemberRoundPda(round1, member);
+  const mint = i.mint as Address;
+  assert.deepEqual(
+    {
+      cluster,
+      member,
+      invoice,
+      round1,
+      round2,
+      memberRound,
+      vaultToken: await deriveVaultAddress(round1, mint, TOKEN_PROGRAM_ADDRESS),
+      vaultToken2022: await deriveVaultAddress(round1, mint, TOKEN_2022_PROGRAM_ADDRESS),
+      payoutAta: (await deriveAta(i.payoutOwner as Address, mint))[0],
+    },
+    {
+      cluster: v.cluster,
+      member: v.member,
+      invoice: v.invoice,
+      round1: v.round1,
+      round2: v.round2,
+      memberRound: v.memberRound,
+      vaultToken: v.vaultToken,
+      vaultToken2022: v.vaultToken2022,
+      payoutAta: v.payoutAta,
+    },
   );
 });

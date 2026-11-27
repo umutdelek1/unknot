@@ -10,17 +10,23 @@
 // running Kora.
 //
 // Rules:
-// - Top-level programs: unknot, ComputeBudget, Associated Token only.
-// - The relayer key (fee payer, index 0) may appear in an instruction only as
-//   the `payer` account of an unknot instruction (named in the IDL) or as the
-//   funding account (index 0) of an ATA Create / CreateIdempotent. Never in a
-//   Token / Token-2022 instruction, never as any other account.
+// - Top-level programs: unknot and ComputeBudget only (plan 6a-2). Compute
+//   unit limit <= 200,000, compute unit price <= MAX_COMPUTE_UNIT_PRICE.
+// - The relayer key (fee payer, index 0) may appear in a top-level instruction
+//   only as the `payer` account of an unknot instruction (named in the IDL).
+//   Never in a Token / Token-2022 instruction, never as any other account,
+//   never as a remaining account.
 // - Inner instructions: the relayer may only fund a System CreateAccount /
 //   CreateAccountAllowPrefund called by unknot or the ATA program, a System
 //   Transfer called by the ATA program (prefunded ATA address), or be the
 //   funding account of an ATA Create called by unknot.
 // - At most `maxLamports` (0.01 SOL) leaves the relayer per transaction,
 //   counting the fee on top of the simulated balance change.
+// - A failing simulation is rejected, except for the attack panel (rule 6a-5):
+//   with `attack: true`, a transaction whose simulation fails with one of
+//   unknot's own errors (or System error 0 inside create_invoice, the
+//   duplicate invoice number) is sent with skipPreflight, so the failure is
+//   recorded on chain for the fee alone. `attackFailure` decides that.
 
 import {
   getBase58Encoder,
@@ -43,6 +49,8 @@ const TOKEN_PROGRAMS = new Set<Address>([TOKEN_PROGRAM, TOKEN_2022_PROGRAM]);
 /** 0.01 SOL. */
 export const MAX_RELAYER_LAMPORTS_PER_TX = 10_000_000n;
 export const MAX_COMPUTE_UNIT_LIMIT = 200_000;
+/** Priority fee cap in micro-lamports per CU (20,000 lamports at the 200k CU limit). */
+export const MAX_COMPUTE_UNIT_PRICE = 100_000n;
 const LAMPORTS_PER_SIGNATURE = 5_000n;
 const DEFAULT_CU_PER_INSTRUCTION = 200_000n;
 const MAX_CU_PER_TRANSACTION = 1_400_000n;
@@ -73,6 +81,7 @@ export type RelayErrorCode =
   | "FEE_PAYER_NOT_ALLOWED_HERE"
   | "COMPUTE_BUDGET_NOT_ALLOWED"
   | "SIMULATION_FAILED"
+  | "ATTACK_NOT_RECORDABLE"
   | "LAMPORT_LIMIT_EXCEEDED"
   | "RELAYER_LOW_BALANCE"
   | "RATE_LIMITED"
@@ -100,6 +109,10 @@ export interface RelayPolicy {
    * discriminator is unknown. Backed by the Codama client (IDL-driven).
    */
   unknotAccountNames: (data: Uint8Array) => readonly string[] | null;
+  /** Instruction name ("CreateInvoice", …) or null; needed for the attack rule only. */
+  unknotInstructionName?: (data: Uint8Array) => string | null;
+  /** Name of an unknot custom error code or null; needed for the attack rule only. */
+  unknotErrorName?: (code: number) => string | null;
   maxLamports?: bigint;
   maxComputeUnitLimit?: number;
 }
@@ -209,15 +222,6 @@ function checkFeePayerPosition(
     }
     return;
   }
-  if (programAddress === ATA_PROGRAM) {
-    const tag = data.length === 0 ? ATA_CREATE : data[0];
-    const isCreate = tag === ATA_CREATE || tag === ATA_CREATE_IDEMPOTENT;
-    if (isCreate && positions.length === 1 && positions[0] === 0) return;
-    throw new RelayRejection(
-      "FEE_PAYER_NOT_ALLOWED_HERE",
-      `${where}: the relayer may only be the funding account of an ATA create`,
-    );
-  }
   throw new RelayRejection(
     "FEE_PAYER_NOT_ALLOWED_HERE",
     `${where}: the relayer must not appear in a ${programAddress} instruction`,
@@ -277,6 +281,9 @@ export function checkTransactionStatic(decoded: DecodedTransaction, policy: Rela
       } else if (tag === CB_SET_COMPUTE_UNIT_PRICE) {
         const price = u64le(data, 1);
         if (price === null) throw new RelayRejection("MALFORMED_TRANSACTION", `${where}: bad compute unit price`, 400);
+        if (price > MAX_COMPUTE_UNIT_PRICE) {
+          throw new RelayRejection("COMPUTE_BUDGET_NOT_ALLOWED", `${where}: compute unit price above ${MAX_COMPUTE_UNIT_PRICE}`);
+        }
         cuPrice = price;
       } else if (tag !== CB_REQUEST_HEAP_FRAME && tag !== CB_SET_LOADED_ACCOUNTS_DATA_SIZE_LIMIT) {
         throw new RelayRejection("COMPUTE_BUDGET_NOT_ALLOWED", `${where}: compute budget instruction ${tag} not accepted`);
@@ -284,7 +291,7 @@ export function checkTransactionStatic(decoded: DecodedTransaction, policy: Rela
       return;
     }
     nonBudgetInstructions += 1n;
-    if (program !== policy.unknotProgram && program !== ATA_PROGRAM) {
+    if (program !== policy.unknotProgram) {
       throw new RelayRejection("PROGRAM_NOT_ALLOWED", `${where}: program ${program} is not on the allowlist`);
     }
     if (program === policy.unknotProgram && !policy.unknotAccountNames(data)) {
@@ -377,4 +384,40 @@ export function checkSimulation(
     );
   }
   return { relayerSpend: spent };
+}
+
+export interface AttackFailure {
+  /** Index of the failing top-level instruction. */
+  instruction: number;
+  code: number;
+  /** unknot error name, or "DuplicateInvoice" for System error 0 in create_invoice. */
+  name: string;
+}
+
+/**
+ * Rule 6a-5: the simulation error, if it may be recorded on chain for the attack
+ * panel. Only InstructionError(i, Custom(code)) of a top-level unknot
+ * instruction counts, with an unknot error code, or code 0 (System "already in
+ * use") when instruction i is create_invoice. Anything else returns null.
+ */
+export function attackFailure(decoded: DecodedTransaction, err: unknown, policy: RelayPolicy): AttackFailure | null {
+  if (typeof err !== "object" || err === null || !("InstructionError" in err)) return null;
+  const ie = (err as { InstructionError: unknown }).InstructionError;
+  if (!Array.isArray(ie) || ie.length !== 2) return null;
+  const [index, detail] = ie as [unknown, unknown];
+  if (typeof detail !== "object" || detail === null || !("Custom" in detail)) return null;
+  const rawCode = (detail as { Custom: unknown }).Custom;
+  if ((typeof index !== "number" && typeof index !== "bigint") || (typeof rawCode !== "number" && typeof rawCode !== "bigint")) {
+    return null;
+  }
+  const instruction = Number(index);
+  const code = Number(rawCode);
+  const ix = decoded.message.instructions[instruction];
+  if (!ix || decoded.message.staticAccounts[ix.programAddressIndex] !== policy.unknotProgram) return null;
+  const name = policy.unknotErrorName?.(code) ?? null;
+  if (name) return { instruction, code, name };
+  if (code === 0 && policy.unknotInstructionName?.(bytesOf(ix.data)) === "CreateInvoice") {
+    return { instruction, code, name: "DuplicateInvoice" };
+  }
+  return null;
 }

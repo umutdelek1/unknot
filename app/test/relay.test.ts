@@ -40,6 +40,7 @@ import { relayTransaction, type RelayRpc } from "../app/api/_lib/relay.ts";
 import {
   ATA_PROGRAM,
   COMPUTE_BUDGET_PROGRAM,
+  MAX_COMPUTE_UNIT_PRICE,
   RelayRejection,
   SYSTEM_PROGRAM,
   TOKEN_PROGRAM,
@@ -191,24 +192,18 @@ describe("relayer accepts", () => {
     assert.equal(result.relayerSpend, INVOICE_RENT + 5_000n + 10_000n, "rent + simulated fee + counted fee (2 signatures)");
   });
 
-  test("an ATA create funded by the relayer, with a compute budget", async () => {
-    const ata: Instruction = {
-      programAddress: ATA_PROGRAM,
-      accounts: [
-        { address: relayer.address, role: AccountRole.WRITABLE_SIGNER },
-        { address: addrs.dst, role: AccountRole.WRITABLE },
-        { address: sellerOps.address, role: AccountRole.READONLY },
-        { address: addrs.mint, role: AccountRole.READONLY },
-        { address: SYSTEM_PROGRAM, role: AccountRole.READONLY },
-        { address: TOKEN_PROGRAM, role: AccountRole.READONLY },
-      ],
-      data: new Uint8Array([1]),
-    };
+  test("a compute budget at the caps (200,000 CU, MAX_COMPUTE_UNIT_PRICE)", async () => {
     const limit: Instruction = { programAddress: COMPUTE_BUDGET_PROGRAM, data: new Uint8Array([2, 0x40, 0x0d, 0x03, 0x00]) }; // 200_000
-    const wire = await browserTx([limit, ata, createInvoiceIx()]);
-    const rpc = new FakeRpc(() => ({ err: null, logs: [], innerInstructions: [], spend: 2_039_280n }));
-    await relayTransaction(wire, deps(rpc));
+    const price = new Uint8Array(9);
+    price[0] = 3;
+    price.set(getU64Encoder().encode(MAX_COMPUTE_UNIT_PRICE), 1);
+    const wire = await browserTx([limit, { programAddress: COMPUTE_BUDGET_PROGRAM, data: price }, createInvoiceIx()]);
+    // create_invoice is instruction 2 here.
+    const rpc = new FakeRpc((w) => ({ ...honestSim(() => addrs.invoice)(w), innerInstructions: [{ index: 2, instructions: [systemCreateAccount(w, addrs.invoice, INVOICE_RENT)] }] }));
+    const result = await relayTransaction(wire, deps(rpc));
     assert.equal(rpc.sent.length, 1);
+    // rent + simulated fee + counted fee: 2 signatures + 100,000 µlamports × 200,000 CU.
+    assert.equal(result.relayerSpend, INVOICE_RENT + 5_000n + 10_000n + 20_000n);
   });
   test("claim: anyone sends it, the relayer funds the payout ATA through unknot's CPI", async () => {
     const claim = getClaimInstruction({
@@ -287,6 +282,26 @@ describe("relayer accepts", () => {
 });
 
 describe("relayer rejects", () => {
+  test("the Associated Token program at top level (plan 6a-2: only unknot and ComputeBudget)", async () => {
+    const ataCreate = (funder: Address, signerRole = AccountRole.WRITABLE_SIGNER): Instruction => ({
+      programAddress: ATA_PROGRAM,
+      accounts: [
+        { address: funder, role: signerRole },
+        { address: addrs.dst, role: AccountRole.WRITABLE },
+        { address: sellerOps.address, role: AccountRole.READONLY },
+        { address: addrs.mint, role: AccountRole.READONLY },
+        { address: SYSTEM_PROGRAM, role: AccountRole.READONLY },
+        { address: TOKEN_PROGRAM, role: AccountRole.READONLY },
+      ],
+      data: new Uint8Array([1]),
+    });
+    const rpc = new FakeRpc(() => ({ err: null, logs: [], innerInstructions: [], spend: 2_039_280n }));
+    // Funded by the relayer: it may only be an unknot instruction's payer.
+    await expectRejection(relayTransaction(await browserTx([ataCreate(relayer.address), createInvoiceIx()]), deps(rpc)), "FEE_PAYER_NOT_ALLOWED_HERE", rpc);
+    // Funded by the member: the program itself is not allowed.
+    await expectRejection(relayTransaction(await browserTx([ataCreate(sellerOps.address), createInvoiceIx()]), deps(rpc)), "PROGRAM_NOT_ALLOWED", rpc);
+  });
+
   test("a program outside the allowlist", async () => {
     const transfer: Instruction = {
       programAddress: SYSTEM_PROGRAM,
@@ -343,13 +358,13 @@ describe("relayer rejects", () => {
     const rpc = new FakeRpc((w) => ({ ...honestSim(() => addrs.invoice)(w), spend: 10_000_001n }));
     await expectRejection(relayTransaction(wire, deps(rpc)), "LAMPORT_LIMIT_EXCEEDED", rpc);
 
-    // A priority fee that alone exceeds the limit is caught before simulation.
+    // A priority fee that would alone exceed the limit is stopped by the price cap, before simulation.
     const price = new Uint8Array(9);
     price[0] = 3;
     price.set(getU64Encoder().encode(100_000_000n), 1); // micro-lamports per CU, × 200_000 CU = 20_000_000 lamports
     const rpc2 = new FakeRpc(honestSim(() => addrs.invoice));
     const wire2 = await browserTx([{ programAddress: COMPUTE_BUDGET_PROGRAM, data: price }, createInvoiceIx()]);
-    await expectRejection(relayTransaction(wire2, deps(rpc2)), "LAMPORT_LIMIT_EXCEEDED", rpc2);
+    await expectRejection(relayTransaction(wire2, deps(rpc2)), "COMPUTE_BUDGET_NOT_ALLOWED", rpc2);
     assert.equal(rpc2.simulated, 0);
   });
 
