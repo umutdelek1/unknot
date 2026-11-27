@@ -39,7 +39,7 @@ pub fn handler(
     payout_owner: Pubkey,
 ) -> Result<()> {
     // The displayed VAT number must be the one the member's address is derived from.
-    let vat_len = vat.iter().rposition(|b| *b != 0).map_or(0, |i| i + 1);
+    let vat_len = vat.iter().rposition(|b| *b != 0).map_or(0, |i| i.saturating_add(1));
     let vat_trimmed = vat.get(..vat_len).ok_or(UnknotError::InvalidAccount)?;
     require!(
         vat_len > 0 && solana_sha256_hasher::hash(vat_trimmed).to_bytes() == vat_hash,

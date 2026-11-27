@@ -1,6 +1,16 @@
 //! Unknot: multilateral set-off of debtor-accepted invoices with the least cash.
 //! Source of truth: docs/SPEC.md; implementation notes: docs/IMPLEMENTATION_PLAN.md.
 
+// Program code never panics: no unwrap/expect/panic, no unchecked indexing and
+// no unchecked arithmetic.
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects
+)]
+
 use anchor_lang::prelude::*;
 
 pub mod constants;
@@ -95,5 +105,16 @@ pub mod unknot {
     /// 10. The debtor's admin vetoes an accepted invoice inside the eligibility delay.
     pub fn veto_invoice(ctx: Context<VetoInvoice>) -> Result<()> {
         instructions::veto_invoice::handler(ctx)
+    }
+
+    /// 11. The seller's ops key lowers an invoice's outstanding amount while no
+    /// round is active (Should).
+    pub fn reduce_invoice(ctx: Context<ReduceInvoice>, amount: u64) -> Result<()> {
+        instructions::reduce_invoice::handler(ctx, amount)
+    }
+
+    /// 12. The member's admin key replaces its ops key (Should).
+    pub fn set_ops_key(ctx: Context<SetOpsKey>, new_ops_key: Pubkey) -> Result<()> {
+        instructions::set_ops_key::handler(ctx, new_ops_key)
     }
 }

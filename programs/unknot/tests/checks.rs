@@ -1,4 +1,4 @@
-//! Checks of instructions 1-10 outside the attack matrix.
+//! Checks of instructions 1-12 outside the attack matrix.
 
 mod common;
 
@@ -9,8 +9,8 @@ use solana_signer::Signer;
 use unknot::{
     constants::CENT,
     errors::UnknotError,
-    events::RoundAborted,
-    state::{InvoiceStatus, RoundState},
+    events::{InvoiceReduced, RoundAborted},
+    state::{InvoiceStatus, MemberStatus, RoundState},
 };
 
 #[test]
@@ -546,12 +546,12 @@ fn test_abort_after_deadline_by_anyone() {
 
     let total: u64 = budgets.iter().sum();
     assert_eq!(f.token_balance(&f.vault(2)), total);
-    for m in 0..5 {
+    for (m, &budget) in budgets.iter().enumerate() {
         let result = f.claim(2, m);
         result.assert_success();
-        assert_eq!(result.claimed().unwrap().amount, budgets[m]);
-        if budgets[m] > 0 {
-            assert_eq!(f.token_balance(&f.payout_ata(m)), budgets[m]);
+        assert_eq!(result.claimed().unwrap().amount, budget);
+        if budget > 0 {
+            assert_eq!(f.token_balance(&f.payout_ata(m)), budget);
         } else {
             assert!(f.svm.get_account(&f.payout_ata(m)).is_none());
         }
@@ -657,6 +657,91 @@ fn test_veto_by_non_admin_rejected() {
     let ix = f.veto_ix(i, d_member, admin.pubkey());
     f.assert_rejected_unchanged(ix, &[&admin], UnknotError::InvalidInvoiceStatus, &[]);
 }
+// ---- reduce_invoice ------------------------------------------------------------
+
+/// Only the seller's ops key reduces, by a positive cent multiple up to the
+/// outstanding amount, on an invoice of the given cluster. Every bad variant
+/// fails with its SPEC name and changes nothing; reducing to exactly zero works
+/// and emits InvoiceReduced.
+#[test]
+fn test_reduce_invoice_checks() {
+    let mut f = Fixture::with_accepted_invoices();
+    let (other_cluster, _) = f.other_cluster();
+    let i = f.inv(L, D); // seller D, EUR 3,000
+    let (d, l) = (f.members[D].address, f.members[L].address);
+    let attempts = [
+        // The debtor's ops key with the seller's Member, and with its own Member.
+        (f.members[L].ops.insecure_clone(), d, UnknotError::Unauthorized),
+        (f.members[L].ops.insecure_clone(), l, UnknotError::Unauthorized),
+        // The seller's admin key is not its ops key; nor is the operator's.
+        (f.members[D].admin.insecure_clone(), d, UnknotError::Unauthorized),
+        (f.operator.insecure_clone(), d, UnknotError::Unauthorized),
+    ];
+    for (signer, member, e) in attempts {
+        let ix = f.reduce_ix(i, member, signer.pubkey(), 1_000 * EUR);
+        f.assert_rejected_unchanged(ix, &[&signer], e, &[]);
+    }
+
+    let ops = f.members[D].ops.insecure_clone();
+    for (amount, e) in [
+        (0, UnknotError::NotCentMultiple),
+        (CENT - 1, UnknotError::NotCentMultiple),
+        (1_000 * EUR + CENT / 2, UnknotError::NotCentMultiple),
+        (3_000 * EUR + CENT, UnknotError::ExceedsOutstanding),
+    ] {
+        let ix = f.reduce_ix(i, d, ops.pubkey(), amount);
+        f.assert_rejected_unchanged(ix, &[&ops], e, &[]);
+    }
+    let mut ix = f.reduce_ix(i, d, ops.pubkey(), CENT);
+    ix.accounts[3].pubkey = other_cluster;
+    f.assert_rejected_unchanged(ix, &[&ops], UnknotError::WrongCluster, &[other_cluster]);
+
+    let result = f.reduce(i, 3_000 * EUR);
+    result.assert_success();
+    let event: InvoiceReduced = result.event().expect("InvoiceReduced event");
+    assert_eq!(
+        (event.invoice, event.amount, event.new_outstanding),
+        (f.invoices[i].address, 3_000 * EUR, 0)
+    );
+    let inv = f.invoice_account(i);
+    assert_eq!((inv.amount, inv.outstanding, inv.status), (3_000 * EUR, 0, InvoiceStatus::Accepted));
+    let ix = f.reduce_ix(i, d, ops.pubkey(), CENT);
+    f.assert_rejected_unchanged(ix, &[&ops], UnknotError::ExceedsOutstanding, &[]);
+}
+
+// ---- set_ops_key ---------------------------------------------------------------
+
+/// Only the member's own admin key replaces its ops key, and only while the
+/// member is Active. The old key stops working at once.
+#[test]
+fn test_set_ops_key_checks() {
+    let mut f = Fixture::with_members();
+    // Another member's admin.
+    let other_admin = f.members[S1].admin.insecure_clone();
+    let ix = f.set_ops_key_ix(M, other_admin.pubkey(), other_admin.pubkey());
+    f.assert_rejected_unchanged(ix, &[&other_admin], UnknotError::Unauthorized, &[]);
+
+    // A suspended member (status written directly; set_member_status is Could).
+    f.force_member_status(M, MemberStatus::Suspended);
+    let admin = f.members[M].admin.insecure_clone();
+    let ix = f.set_ops_key_ix(M, admin.pubkey(), Keypair::new().pubkey());
+    f.assert_rejected_unchanged(ix, &[&admin], UnknotError::MemberNotActive, &[]);
+    f.force_member_status(M, MemberStatus::Active);
+
+    let old = f.members[M].ops.insecure_clone();
+    let fresh = Keypair::new();
+    let fresh_key = fresh.pubkey();
+    f.set_ops_key(M, fresh).assert_success();
+    let member = f.member_account(M);
+    assert_eq!((member.ops_key, member.admin), (fresh_key, admin.pubkey()));
+
+    let mut ix = f.create_invoice_ix(M, S1, "OLD-KEY-1", 1_000 * EUR, T0);
+    ix.accounts[0].pubkey = old.pubkey();
+    let address = ix.accounts[5].pubkey;
+    f.assert_rejected_unchanged(ix, &[&old], UnknotError::Unauthorized, &[address]);
+    f.add_invoice(M, S1, "NEW-KEY-1", 1_000 * EUR, T0);
+}
+
 // ---- client PDA vectors --------------------------------------------------------
 
 /// Fixed PDA and ATA vectors shared with packages/client/test/pdas.test.ts: the

@@ -966,6 +966,68 @@ impl Fixture {
         self.send(&[ix], &[&admin])
     }
 
+    pub fn reduce_ix(
+        &self,
+        invoice: usize,
+        seller_member: Pubkey,
+        signer: Pubkey,
+        amount: u64,
+    ) -> Instruction {
+        ix(
+            unknot::accounts::ReduceInvoice {
+                seller_ops: signer,
+                seller: seller_member,
+                invoice: self.invoices[invoice].address,
+                cluster: self.cluster,
+            },
+            unknot::instruction::ReduceInvoice { amount },
+        )
+    }
+
+    /// The seller's ops key reduces invoice `i` by `amount`.
+    pub fn reduce(&mut self, i: usize, amount: u64) -> TxResult {
+        let s = &self.members[self.invoices[i].seller];
+        let ix = self.reduce_ix(i, s.address, s.ops.pubkey(), amount);
+        let ops = s.ops.insecure_clone();
+        self.send(&[ix], &[&ops])
+    }
+
+    pub fn set_ops_key_ix(&self, member: usize, signer: Pubkey, new_ops_key: Pubkey) -> Instruction {
+        ix(
+            unknot::accounts::SetOpsKey {
+                admin: signer,
+                member: self.members[member].address,
+            },
+            unknot::instruction::SetOpsKey { new_ops_key },
+        )
+    }
+
+    /// Member `m`'s admin replaces its ops key with `new_ops`; the fixture
+    /// signs with the new key from then on.
+    pub fn set_ops_key(&mut self, m: usize, new_ops: Keypair) -> TxResult {
+        let admin = self.members[m].admin.insecure_clone();
+        let ix = self.set_ops_key_ix(m, admin.pubkey(), new_ops.pubkey());
+        let result = self.send(&[ix], &[&admin]);
+        if result.error().is_none() {
+            self.members[m].ops = new_ops;
+        }
+        result
+    }
+
+    /// Overwrites member `m`'s status in place (there is no set_member_status
+    /// instruction yet; SPEC #14 is Could).
+    pub fn force_member_status(&mut self, m: usize, status: unknot::state::MemberStatus) {
+        let address = self.members[m].address;
+        let mut member = self.member_account(m);
+        member.status = status;
+        let mut account = self.svm.get_account(&address).expect("member exists");
+        let mut data = Vec::with_capacity(account.data.len());
+        anchor_lang::AccountSerialize::try_serialize(&member, &mut data).unwrap();
+        assert_eq!(data.len(), account.data.len());
+        account.data = data;
+        self.svm.set_account(address, account).unwrap();
+    }
+
     /// Every program account, vault and payout account of this cluster the
     /// tests look at.
     pub fn watch_list(&self) -> Vec<Pubkey> {
@@ -999,25 +1061,28 @@ impl Fixture {
         self.assert_rejected_unchanged_by(ix, signers, extra, |r| assert_unknot_error(r, e));
     }
 
-    /// Like `assert_rejected_unchanged`, with any check of the failed result.
+    /// Like `assert_rejected_unchanged`, with any check of the failed result;
+    /// `check` returns the error's name. Prints an attack-matrix line once the
+    /// error and the unchanged accounts are confirmed.
     pub fn assert_rejected_unchanged_by(
         &mut self,
         ix: Instruction,
         signers: &[&Keypair],
         extra: &[Pubkey],
-        check: impl FnOnce(&TxResult),
+        check: impl FnOnce(&TxResult) -> String,
     ) {
         let mut watch = self.watch_list();
         watch.extend_from_slice(extra);
         let before = self.snapshot(&watch);
         let result = self.send(&[ix], signers);
         assert!(result.error().is_some(), "transaction was expected to fail");
-        check(&result);
+        let error = check(&result);
         assert_eq!(
             self.snapshot(&watch),
             before,
             "a rejected transaction changed an account"
         );
+        matrix_line("rejected", &error);
     }
 
     /// assert_rejected_unchanged for a settlement signed by the round's solver.
@@ -1114,8 +1179,9 @@ pub fn error_code(e: UnknotError) -> u32 {
     anchor_lang::error::ERROR_CODE_OFFSET + e as u32
 }
 
-/// Asserts that the transaction failed with the given program error (by code and by name).
-pub fn assert_unknot_error(result: &TxResult, e: UnknotError) {
+/// Asserts that the transaction failed with the given program error (by code and
+/// by name). Returns the error name for the attack-matrix report.
+pub fn assert_unknot_error(result: &TxResult, e: UnknotError) -> String {
     let code = error_code(e);
     let name = format!("{e:?}");
     let err = result.error().unwrap_or_default();
@@ -1128,10 +1194,12 @@ pub fn assert_unknot_error(result: &TxResult, e: UnknotError) {
         "expected {name} ({code}), got {err:?}\nlogs:\n{}",
         result.logs().join("\n")
     );
+    name
 }
 
 /// Asserts one of Anchor's own errors (e.g. ConstraintSeeds), by code and name.
-pub fn assert_anchor_error(result: &TxResult, e: anchor_lang::error::ErrorCode) {
+/// Returns "<name> (Anchor)" for the attack-matrix report.
+pub fn assert_anchor_error(result: &TxResult, e: anchor_lang::error::ErrorCode) -> String {
     let code = u32::from(e);
     let name = format!("{e:?}");
     let err = result.error().unwrap_or_default();
@@ -1144,17 +1212,55 @@ pub fn assert_anchor_error(result: &TxResult, e: anchor_lang::error::ErrorCode) 
         "expected {name} ({code}), got {err:?}\nlogs:\n{}",
         result.logs().join("\n")
     );
+    format!("{name} (Anchor)")
 }
 
 /// Asserts the System Program's "account already in use" error (custom error 0),
-/// which the UI shows as DuplicateInvoice.
-pub fn assert_already_in_use(result: &TxResult) {
+/// which the UI shows as DuplicateInvoice (plan section 1.5).
+pub fn assert_already_in_use(result: &TxResult) -> String {
     let err = result.error().unwrap_or_default();
     assert!(
         err.contains("Custom(0)") && result.logs().iter().any(|l| l.contains("already in use")),
         "expected System Program 'already in use', got {err:?}\nlogs:\n{}",
         result.logs().join("\n")
     );
+    "AccountAlreadyInUse (System)".to_string()
+}
+
+// ---- attack-matrix report (scripts/attack-matrix.ts) ---------------------------
+//
+// Tests print one `[attack-matrix] test=<name> <key>=<value>` line per fact;
+// scripts/attack-matrix.ts reads them from `cargo test -p unknot -- --nocapture`
+// and builds docs/attack-matrix.md. libtest runs each test in a thread named
+// after the test, so the name needs no repeating.
+
+fn current_test() -> String {
+    let name = std::thread::current()
+        .name()
+        .unwrap_or_default()
+        .rsplit("::")
+        .next()
+        .unwrap_or_default()
+        .to_string();
+    assert!(
+        name.starts_with("test_"),
+        "attack-matrix markers need libtest's per-test thread names, got {name:?}"
+    );
+    name
+}
+
+fn matrix_line(key: &str, value: &str) {
+    println!("[attack-matrix] test={} {key}={value}", current_test());
+}
+
+/// Declares that the running test covers row `row` of the SPEC's attack -> test matrix.
+pub fn attack_row(row: u8) {
+    matrix_line("row", &row.to_string());
+}
+
+/// Records an operation that must succeed for the row to hold (liveness rows).
+pub fn matrix_liveness(what: &str) {
+    matrix_line("liveness", what);
 }
 
 // ---- settle_round arguments (packages/solver/src/settle.ts) -------------------

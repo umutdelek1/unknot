@@ -1,16 +1,32 @@
-//! Attack -> test matrix (docs/SPEC.md, plan section 4.3): one directed test per
-//! row that instructions 1-10 cover. Every rejection also shows that the program
+//! Attack -> test matrix (docs/SPEC.md, plan section 4.3): a directed test for
+//! every one of the 18 rows. Each test sends the attack, expects the SPEC's
+//! error name (plan section 1.5 where the SPEC has none) and shows that the
 //! accounts did not change, byte for byte; where it makes sense, the honest
-//! settlement still goes through afterwards (a rejected attack blocks nothing).
+//! operation still goes through afterwards (a rejected attack blocks nothing).
+//!
+//! `attack_row(n)` and the rejection helpers print `[attack-matrix]` lines;
+//! `node scripts/attack-matrix.ts` turns them into docs/attack-matrix.md.
 
 mod common;
 
 use common::*;
 use solana_keypair::Keypair;
 use solana_signer::Signer;
+use anchor_lang::{
+    prelude::Pubkey,
+    solana_program::{instruction::Instruction, system_instruction, system_program},
+};
+use anchor_spl::{
+    associated_token,
+    token_2022::{
+        self,
+        spl_token_2022::{extension::ExtensionType, instruction as token_2022_ix, state::Mint},
+    },
+};
 use unknot::{
     constants::CENT,
     errors::UnknotError,
+    events::InvoiceReduced,
     state::{InvoiceStatus, RoundState},
 };
 
@@ -33,6 +49,7 @@ fn demo_round2_settled() -> Fixture {
 /// payout account.
 #[test]
 fn test_claim_redirect_rejected() {
+    attack_row(1);
     let mut f = demo_round2_settled();
     // S1 claims first, so its payout account exists and holds EUR 3,100.
     f.claim(2, S1).assert_success();
@@ -83,6 +100,7 @@ fn test_claim_redirect_rejected() {
 /// fail with AlreadyClaimed; the vault keeps what the others are owed.
 #[test]
 fn test_double_claim_rejected() {
+    attack_row(2);
     let mut f = demo_round2_settled();
     f.claim(2, L).assert_success();
     assert_eq!(f.token_balance(&f.payout_ata(L)), 13_500 * EUR);
@@ -106,6 +124,7 @@ fn test_double_claim_rejected() {
 /// operator (any time) nor anyone after the settle deadline can abort it.
 #[test]
 fn test_abort_settled_rejected() {
+    attack_row(7);
     let mut f = demo_round2_settled();
     f.claim(2, S1).assert_success();
 
@@ -131,6 +150,7 @@ fn test_abort_settled_rejected() {
 /// sum to zero, so ΣΔ == 0 alone would not catch it; net + Δ ≥ −budget does.
 #[test]
 fn test_overbudget_settle_rejected() {
+    attack_row(3);
     let mut f = Fixture::demo_round2_ready();
     let honest = f.demo_fills("round2");
 
@@ -168,6 +188,7 @@ fn test_overbudget_settle_rejected() {
 /// the nets would move 5,500 while L→D drops by only 2,750 (paid ≠ closed).
 #[test]
 fn test_duplicate_invoice_rejected() {
+    attack_row(4);
     let mut f = Fixture::demo_round1_ready();
     let (l_d, d_l) = (
         f.invoices[f.inv(L, D)].address,
@@ -202,6 +223,7 @@ fn test_duplicate_invoice_rejected() {
 /// and the claims would exceed the vault by 8,500.
 #[test]
 fn test_duplicate_member_rejected() {
+    attack_row(4);
     let mut f = Fixture::demo_round2_ready();
     let fills = [
         Fill {
@@ -240,6 +262,7 @@ fn test_duplicate_member_rejected() {
 /// full Round 2 budget, and the Round 2 vault would come up 8,500 short.
 #[test]
 fn test_old_member_round_rejected() {
+    attack_row(5);
     let mut f = Fixture::with_accepted_invoices();
     f.warp(ELIGIBILITY_DELAY);
     let mut budgets1 = demo_budgets("round1");
@@ -269,6 +292,7 @@ fn test_old_member_round_rejected() {
 /// MemberRounds as if it were this cluster's L→D invoice.
 #[test]
 fn test_cross_cluster_invoice_rejected() {
+    attack_row(6);
     let mut f = Fixture::with_accepted_invoices();
     let (other, foreign) = f.other_cluster();
     f.warp(ELIGIBILITY_DELAY);
@@ -305,6 +329,7 @@ fn test_cross_cluster_invoice_rejected() {
 /// EUR 3,000 outstanding; without the cap it would go negative.
 #[test]
 fn test_exceeds_outstanding_rejected() {
+    attack_row(8);
     let mut f = Fixture::demo_round1_ready();
     let mut fills = f.demo_fills("round1");
     for (d, s) in [(M, S1), (S1, S2), (S2, L), (L, D), (D, M)] {
@@ -333,6 +358,7 @@ fn test_exceeds_outstanding_rejected() {
 /// only accepted_at + delay ≤ cutoff stops it.
 #[test]
 fn test_not_yet_eligible() {
+    attack_row(10);
     let mut f = Fixture::with_accepted_invoices(); // demo invoices accepted at T0
     // LATE-1 is accepted one second after the demo invoices.
     f.warp(1);
@@ -405,6 +431,7 @@ fn test_not_yet_eligible() {
 /// as row 10. An invoice due exactly at the cutoff settles.
 #[test]
 fn test_not_due() {
+    attack_row(11);
     let mut f = Fixture::with_accepted_invoices();
     let cutoff = T0 + ELIGIBILITY_DELAY;
     let later = f.add_invoice(L, D, "DUE-LATER-1", 3_000 * EUR, cutoff + 1);
@@ -441,6 +468,7 @@ fn test_not_due() {
 /// operator, a member's ops key, a stranger.
 #[test]
 fn test_nonsolver_settle_rejected() {
+    attack_row(15);
     let mut f = Fixture::demo_round1_ready();
     let args = f.settle_args(1, &f.demo_fills("round1"));
     let intruders = [
@@ -455,40 +483,83 @@ fn test_nonsolver_settle_rejected() {
     f.settle(1, &args).assert_success();
 }
 
-/// Row 9: a vault ATA created in advance by anyone cannot block the round.
+/// Row 9: locking the round by creating its vault first. Before the round
+/// exists, an outsider pays for ATA(round, mint) and for ATA(round, other
+/// mint), and donates tokens to the first. Naming the other-mint account as
+/// vault fails with BadVault; the honest open_round adopts the existing vault
+/// (idempotent creation, owner and mint checked), and the round deposits,
+/// settles and pays out as usual. The donation is not counted as anyone's
+/// budget and stays in the vault.
 #[test]
 fn test_precreated_vault_ok() {
+    attack_row(9);
     let mut f = Fixture::with_accepted_invoices();
-    f.warp(ELIGIBILITY_DELAY + 1);
+    f.warp(ELIGIBILITY_DELAY);
+    let other_mint = f.other_mint();
+    let (round, vault) = (f.round(1), f.vault(1));
+    let other_vault = ata(&round, &other_mint);
 
-    let round = f.round(1);
-    let create = anchor_spl::associated_token::spl_associated_token_account::instruction::create_associated_token_account_idempotent(
-        &f.payer.pubkey(),
-        &round,
-        &f.mint,
-        &anchor_spl::token::ID,
-    );
-    f.send(&[create], &[]).assert_success();
-    assert!(
-        f.svm.get_account(&f.vault(1)).is_some(),
-        "vault exists before the round"
+    let outsider = Keypair::new();
+    f.svm.airdrop(&outsider.pubkey(), 1_000_000_000).unwrap();
+    for mint in [f.mint, other_mint] {
+        let create = associated_token::spl_associated_token_account::instruction::create_associated_token_account_idempotent(
+            &outsider.pubkey(),
+            &round,
+            &mint,
+            &anchor_spl::token::ID,
+        );
+        f.send_paid_by(&outsider, &[create]).assert_success();
+    }
+    let donation = 5 * EUR;
+    litesvm_token::MintTo::new(&mut f.svm, &f.mint_authority, &f.mint, &vault, donation)
+        .send()
+        .unwrap();
+    assert_eq!(f.token_balance(&vault), donation);
+
+    let operator = f.operator.insecure_clone();
+    let mut ix = f.open_round_ix(1);
+    ix.accounts[6].pubkey = other_vault;
+    f.assert_rejected_unchanged(
+        ix,
+        &[&operator],
+        UnknotError::BadVault,
+        &[round, vault, other_vault],
     );
 
     f.open_round(1).assert_success();
-    let data = f.svm.get_account(&f.vault(1)).unwrap().data;
+    matrix_liveness("open_round adopts a vault created and funded in advance");
+    let data = f.svm.get_account(&vault).unwrap().data;
     assert_eq!(&data[0..32], f.mint.as_ref());
     assert_eq!(&data[32..64], round.as_ref());
     assert_eq!(f.cluster_account().active_round, 1);
+
+    // The round runs as usual: M deposits EUR 100, the rest 0.
+    f.fund_ops(M, 100 * EUR);
+    for m in 0..5 {
+        let amount = if m == M { 100 * EUR } else { 0 };
+        f.deposit(1, m, amount).assert_success();
+    }
+    assert_eq!(f.round_account(1).total_budget, 100 * EUR);
+    f.warp(FUNDING_WINDOW);
+    let args = f.settle_args(1, &f.demo_fills("round1"));
+    f.settle(1, &args).assert_success();
+    for m in 0..5 {
+        f.claim(1, m).assert_success();
+    }
+    matrix_liveness("deposit_budget, settle_round and claim in that round");
+    assert_eq!(f.token_balance(&f.payout_ata(M)), 100 * EUR);
+    assert_eq!(f.token_balance(&vault), donation);
+    assert_eq!(f.token_balance(&other_vault), 0);
 }
 
 /// Row 12: a second invoice with the same number fails with the System
 /// Program's "already in use" error (shown as DuplicateInvoice).
+/// The seller tries to register invoice 0's number again with a smaller amount
+/// and a later due date, which would reset its status to Created.
 #[test]
 fn test_duplicate_invoice_number() {
+    attack_row(12);
     let mut f = Fixture::with_accepted_invoices();
-    let watch = [f.invoices[0].address, f.cluster];
-    let before = f.snapshot(&watch);
-
     let (seller, debtor, number) = (
         f.invoices[0].seller,
         f.invoices[0].debtor,
@@ -496,30 +567,37 @@ fn test_duplicate_invoice_number() {
     );
     let ix = f.create_invoice_ix(seller, debtor, &number, 1_000 * EUR, T0);
     let ops = f.members[seller].ops.insecure_clone();
-    assert_already_in_use(&f.send(&[ix], &[&ops]));
+    f.assert_rejected_unchanged_by(ix, &[&ops], &[], assert_already_in_use);
 
-    assert_eq!(f.snapshot(&watch), before);
-    assert_eq!(f.invoice_account(0).status, InvoiceStatus::Accepted);
+    let inv = f.invoice_account(0);
+    assert_eq!(inv.status, InvoiceStatus::Accepted);
+    assert_eq!((inv.amount, inv.outstanding), (f.invoices[0].amount, f.invoices[0].amount));
 }
 
-/// Row 14: an invoice to oneself.
+/// Row 14: an invoice to oneself. A member that is both seller and debtor
+/// could accept its own claim and pull other members' cash through a round.
 #[test]
 fn test_self_invoice_rejected() {
+    attack_row(14);
     let mut f = Fixture::with_members();
-    let ix = f.create_invoice_ix(0, 0, "SELF-1", 1_000 * EUR, T0);
-    let ops = f.members[0].ops.insecure_clone();
-    assert_unknot_error(&f.send(&[ix], &[&ops]), UnknotError::SelfInvoice);
+    let ix = f.create_invoice_ix(L, L, "SELF-1", 1_000 * EUR, T0);
+    let address = ix.accounts[5].pubkey;
+    let ops = f.members[L].ops.insecure_clone();
+    f.assert_rejected_unchanged(ix, &[&ops], UnknotError::SelfInvoice, &[address]);
+    assert!(f.svm.get_account(&address).is_none());
 }
 
 /// Row 17: amounts that are not a positive multiple of one cent, in
 /// create_invoice and in settle_round's x.
 #[test]
 fn test_sub_cent_rejected() {
+    attack_row(17);
     let mut f = Fixture::with_accepted_invoices();
     let ops = f.members[M].ops.insecure_clone();
     for (n, amount) in [("SUB-1", 1_234_567u64), ("SUB-2", 5_000), ("ZERO-1", 0)] {
         let ix = f.create_invoice_ix(M, S1, n, amount, T0);
-        assert_unknot_error(&f.send(&[ix], &[&ops]), UnknotError::NotCentMultiple);
+        let address = ix.accounts[5].pubkey;
+        f.assert_rejected_unchanged(ix, &[&ops], UnknotError::NotCentMultiple, &[address]);
     }
     // One cent is fine.
     let ix = f.create_invoice_ix(M, S1, "CENT-1", CENT, T0);
@@ -540,4 +618,383 @@ fn test_sub_cent_rejected() {
     }
     let args = f.settle_args(1, &two_cycle(CENT));
     f.settle(1, &args).assert_success();
+}
+
+/// Row 10, the stolen key itself: D's admin replaces D's ops key with
+/// set_ops_key (SPEC #12). Neither the thief nor the operator nor another
+/// member can do that. Afterwards the thief can no longer accept fake debt for
+/// D, issue invoices as D, deposit as D or take the key back; D's new key works.
+#[test]
+fn test_stolen_ops_key_rotated() {
+    attack_row(10);
+    let mut f = Fixture::with_members();
+    let fake = f.add_invoice(L, D, "FAKE-2", 3_000 * EUR, T0 - DAY);
+    let thief = f.members[D].ops.insecure_clone();
+    let d_member = f.members[D].address;
+
+    let intruders = [
+        thief.insecure_clone(),
+        f.operator.insecure_clone(),
+        f.members[L].admin.insecure_clone(),
+        Keypair::new(),
+    ];
+    for intruder in &intruders {
+        let ix = f.set_ops_key_ix(D, intruder.pubkey(), intruder.pubkey());
+        f.assert_rejected_unchanged(ix, &[intruder], UnknotError::Unauthorized, &[]);
+    }
+    assert_eq!(f.member_account(D).ops_key, thief.pubkey());
+
+    let fresh = Keypair::new();
+    let fresh_key = fresh.pubkey();
+    f.set_ops_key(D, fresh).assert_success();
+    assert_eq!(f.member_account(D).ops_key, fresh_key);
+
+    // Accepting L's fake invoice in D's name.
+    let ix = f.accept_invoice_ix(f.invoices[fake].address, d_member, thief.pubkey());
+    f.assert_rejected_unchanged(ix, &[&thief], UnknotError::NotDebtor, &[]);
+    // Issuing an invoice as D to M.
+    let mut ix = f.create_invoice_ix(D, M, "THIEF-1", 9_000 * EUR, T0 - DAY);
+    ix.accounts[0].pubkey = thief.pubkey();
+    let address = ix.accounts[5].pubkey;
+    f.assert_rejected_unchanged(ix, &[&thief], UnknotError::Unauthorized, &[address]);
+    // Taking the key back.
+    let ix = f.set_ops_key_ix(D, thief.pubkey(), thief.pubkey());
+    f.assert_rejected_unchanged(ix, &[&thief], UnknotError::Unauthorized, &[]);
+    // Depositing as D in an open round.
+    f.open_round(1).assert_success();
+    let mut ix = f.deposit_ix(1, D, 0, None);
+    ix.accounts[0].pubkey = thief.pubkey();
+    f.assert_rejected_unchanged(ix, &[&thief], UnknotError::Unauthorized, &[]);
+
+    // D's new key deposits and accepts a genuine invoice.
+    f.deposit(1, D, 0).assert_success();
+    let genuine = f.add_invoice(M, D, "GENUINE-1", 1_000 * EUR, T0 - DAY);
+    f.accept_invoice(genuine).assert_success();
+    assert_eq!(f.invoice_account(genuine).status, InvoiceStatus::Accepted);
+    assert_eq!(f.invoice_account(fake).status, InvoiceStatus::Created);
+}
+
+/// Row 13: taking another seller's invoice address. S1 is about to register
+/// INV-S1-500 to M at PDA("inv", cluster, S1's Member, inv_key). L, an insider
+/// with a valid ops key, can name S1's Member (then L's key is not S1's ops
+/// key: Unauthorized) or its own Member with S1's address (then the address
+/// does not match the seeds: Anchor's ConstraintSeeds); a stranger signing for
+/// S1 fares no better. L's own invoice with the same number lands at another
+/// address, and S1 registers its invoice as planned.
+#[test]
+fn test_invoice_squat_rejected() {
+    attack_row(13);
+    let mut f = Fixture::with_members();
+    let number = "INV-S1-500";
+    let victim = invoice_pda(&f.cluster, &f.members[S1].address, &inv_key(number, 2026));
+    let l_ops = f.members[L].ops.insecure_clone();
+
+    for signer in [l_ops.insecure_clone(), Keypair::new()] {
+        let mut ix = f.create_invoice_ix(S1, M, number, 48_000 * EUR, T0 - DAY);
+        ix.accounts[0].pubkey = signer.pubkey();
+        assert_eq!(ix.accounts[5].pubkey, victim);
+        f.assert_rejected_unchanged(ix, &[&signer], UnknotError::Unauthorized, &[victim]);
+    }
+
+    let mut ix = f.create_invoice_ix(L, M, number, 48_000 * EUR, T0 - DAY);
+    ix.accounts[5].pubkey = victim;
+    f.assert_rejected_unchanged_by(ix, &[&l_ops], &[victim], |r| {
+        assert_anchor_error(r, anchor_lang::error::ErrorCode::ConstraintSeeds)
+    });
+    assert!(f.svm.get_account(&victim).is_none());
+
+    let ix = f.create_invoice_ix(L, M, number, 48_000 * EUR, T0 - DAY);
+    let l_address = ix.accounts[5].pubkey;
+    assert_ne!(l_address, victim);
+    f.send(&[ix], &[&l_ops]).assert_success();
+
+    let i = f.add_invoice(S1, M, number, 48_000 * EUR, T0 - DAY);
+    assert_eq!(f.invoices[i].address, victim);
+    f.accept_invoice(i).assert_success();
+    let inv = f.invoice_account(i);
+    assert_eq!(
+        (inv.seller, inv.debtor, inv.amount),
+        (f.members[S1].address, f.members[M].address, 48_000 * EUR)
+    );
+}
+
+/// A Token-2022 mint with the PermanentDelegate extension (its delegate could
+/// move tokens out of any account of that mint, a round vault included),
+/// built by the real Token-2022 program.
+fn permanent_delegate_mint(f: &mut Fixture, delegate: &Pubkey) -> Pubkey {
+    let mint = Keypair::new();
+    let len = ExtensionType::try_calculate_account_len::<Mint>(&[ExtensionType::PermanentDelegate])
+        .unwrap();
+    let lamports = f.svm.minimum_balance_for_rent_exemption(len);
+    let ixs = [
+        system_instruction::create_account(
+            &f.payer.pubkey(),
+            &mint.pubkey(),
+            lamports,
+            len as u64,
+            &token_2022::ID,
+        ),
+        token_2022_ix::initialize_permanent_delegate(&token_2022::ID, &mint.pubkey(), delegate)
+            .unwrap(),
+        token_2022_ix::initialize_mint2(
+            &token_2022::ID,
+            &mint.pubkey(),
+            &f.mint_authority.pubkey(),
+            None,
+            DECIMALS,
+        )
+        .unwrap(),
+    ];
+    f.send(&ixs, &[&mint]).assert_success();
+    assert!(f.svm.get_account(&mint.pubkey()).unwrap().data.len() > MINT_LEN);
+    mint.pubkey()
+}
+
+const MINT_LEN: usize = unknot::constants::MINT_LEN;
+
+/// Creates `owner`'s SPL token account for `mint` (the relayer pays).
+fn create_ata(f: &mut Fixture, owner: &Pubkey, mint: &Pubkey) -> Pubkey {
+    let create = associated_token::spl_associated_token_account::instruction::create_associated_token_account_idempotent(
+        &f.payer.pubkey(),
+        owner,
+        mint,
+        &anchor_spl::token::ID,
+    );
+    f.send(&[create], &[]).assert_success();
+    ata(owner, mint)
+}
+
+/// init_cluster for cluster id 99 of the fixture's operator.
+fn init_cluster_99_ix(f: &Fixture, mint: Pubkey, token_program: Pubkey) -> (Instruction, Pubkey) {
+    let cluster = cluster_pda(&f.operator.pubkey(), 99);
+    let ix = ix(
+        unknot::accounts::InitCluster {
+            operator: f.operator.pubkey(),
+            payer: f.payer.pubkey(),
+            cluster,
+            mint,
+            token_program,
+            system_program: system_program::ID,
+        },
+        unknot::instruction::InitCluster {
+            cluster_id: 99,
+            eligibility_delay_s: ELIGIBILITY_DELAY,
+            min_window_s: MIN_WINDOW,
+        },
+    );
+    (ix, cluster)
+}
+
+/// Row 16, mint and vault: another real mint. The cluster's mint is fixed at
+/// init_cluster, which refuses a Token-2022 mint with extensions (here a
+/// permanent delegate). open_round, deposit_budget and claim take the mint,
+/// the vault and the payout account only at the addresses derived from the
+/// cluster's mint: a second SPL mint with the same decimals, the round's ATA
+/// for that mint (created in advance) and a payout ATA for it are rejected.
+#[test]
+fn test_wrong_mint_rejected() {
+    attack_row(16);
+    let mut f = Fixture::with_accepted_invoices();
+    f.warp(ELIGIBILITY_DELAY);
+    let operator = f.operator.insecure_clone();
+    let attacker = Keypair::new();
+
+    let ext_mint = permanent_delegate_mint(&mut f, &attacker.pubkey());
+    let (ix, cluster_99) = init_cluster_99_ix(&f, ext_mint, token_2022::ID);
+    f.assert_rejected_unchanged(ix, &[&operator], UnknotError::UnsupportedMint, &[cluster_99]);
+
+    let other_mint = f.other_mint();
+    let (round, vault) = (f.round(1), f.vault(1));
+    let other_vault = create_ata(&mut f, &round, &other_mint);
+
+    // open_round: OpenRound accounts 4 = mint, 6 = vault.
+    for (k, key, e) in [
+        (4, other_mint, UnknotError::UnsupportedMint),
+        (6, other_vault, UnknotError::BadVault),
+    ] {
+        let mut ix = f.open_round_ix(1);
+        ix.accounts[k].pubkey = key;
+        f.assert_rejected_unchanged(ix, &[&operator], e, &[round, other_vault]);
+    }
+    f.open_round(1).assert_success();
+
+    // deposit_budget with M's tokens of the other mint: DepositBudget accounts
+    // 6 = vault, 7 = source, 8 = mint.
+    let m_ops = f.members[M].ops.insecure_clone();
+    let m_source = f.fund_ops(M, 100 * EUR);
+    let m_other = create_ata(&mut f, &m_ops.pubkey(), &other_mint);
+    litesvm_token::MintTo::new(&mut f.svm, &f.mint_authority, &other_mint, &m_other, 100 * EUR)
+        .send()
+        .unwrap();
+    let cases = [
+        (vec![(7, m_other), (8, other_mint)], UnknotError::UnsupportedMint),
+        (vec![(6, other_vault), (7, m_other), (8, other_mint)], UnknotError::BadVault),
+        (vec![(6, other_vault)], UnknotError::BadVault),
+    ];
+    for (swaps, e) in cases {
+        let mut ix = f.deposit_ix(1, M, 100 * EUR, Some(m_source));
+        for (k, key) in swaps {
+            ix.accounts[k].pubkey = key;
+        }
+        f.assert_rejected_unchanged(ix, &[&m_ops], e, &[other_vault, m_source, m_other]);
+    }
+    for m in 0..5 {
+        let amount = if m == M { 100 * EUR } else { 0 };
+        f.deposit(1, m, amount).assert_success();
+    }
+    f.warp(FUNDING_WINDOW);
+    let args = f.settle_args(1, &f.demo_fills("round1"));
+    f.settle(1, &args).assert_success();
+
+    // claim: Claim accounts 0 = destination, 6 = vault, 7 = mint.
+    let payout_owner = f.members[M].admin.pubkey();
+    let payout_other = create_ata(&mut f, &payout_owner, &other_mint);
+    for (k, key, e) in [
+        (7, other_mint, UnknotError::UnsupportedMint),
+        (6, other_vault, UnknotError::BadVault),
+        (0, payout_other, UnknotError::WrongPayoutAccount),
+    ] {
+        let mut ix = f.claim_ix(1, M, f.payout_ata(M));
+        ix.accounts[k].pubkey = key;
+        f.assert_rejected_unchanged(ix, &[], e, &[other_vault, payout_other]);
+    }
+    f.claim(1, M).assert_success();
+    assert_eq!(f.token_balance(&f.payout_ata(M)), 100 * EUR);
+    assert_eq!(f.token_balance(&vault), 0);
+    assert_eq!(f.token_balance(&other_vault), 0);
+    assert_eq!(f.token_balance(&m_other), 100 * EUR);
+}
+
+/// Row 16, programs: a fake token program. If the program accepted one, claim
+/// would hand it the round PDA's signature (and it could move the vault's
+/// tokens anywhere), and deposit_budget would book a transfer that never
+/// happened. The fake here is a real executable program at another address.
+/// init_cluster, open_round, deposit_budget and claim reject it with
+/// InvalidTokenProgram (Token-2022 for an SPL mint as well); a fake associated
+/// token program, which would receive the relayer's signature, fails Anchor's
+/// program id check.
+#[test]
+fn test_fake_token_program_rejected() {
+    attack_row(16);
+    let mut f = Fixture::with_accepted_invoices();
+    f.warp(ELIGIBILITY_DELAY);
+    let fake = Keypair::new().pubkey();
+    f.svm.add_program(fake, &program_bytes()).unwrap();
+    let operator = f.operator.insecure_clone();
+
+    // A "mint" owned by the fake program, and the real mint with Token-2022.
+    let fake_mint = Keypair::new();
+    let create = system_instruction::create_account(
+        &f.payer.pubkey(),
+        &fake_mint.pubkey(),
+        f.svm.minimum_balance_for_rent_exemption(MINT_LEN),
+        MINT_LEN as u64,
+        &fake,
+    );
+    f.send(&[create], &[&fake_mint]).assert_success();
+    for (mint, program) in [(fake_mint.pubkey(), fake), (f.mint, fake), (f.mint, token_2022::ID)] {
+        let (ix, cluster_99) = init_cluster_99_ix(&f, mint, program);
+        f.assert_rejected_unchanged(ix, &[&operator], UnknotError::InvalidTokenProgram, &[cluster_99]);
+    }
+
+    // open_round: OpenRound accounts 5 = token_program, 7 = associated_token_program.
+    let (round, vault) = (f.round(1), f.vault(1));
+    let mut ix = f.open_round_ix(1);
+    ix.accounts[5].pubkey = fake;
+    f.assert_rejected_unchanged(ix, &[&operator], UnknotError::InvalidTokenProgram, &[round, vault]);
+    let mut ix = f.open_round_ix(1);
+    ix.accounts[7].pubkey = fake;
+    f.assert_rejected_unchanged_by(ix, &[&operator], &[round, vault], |r| {
+        assert_anchor_error(r, anchor_lang::error::ErrorCode::InvalidProgramId)
+    });
+    f.open_round(1).assert_success();
+
+    // deposit_budget: DepositBudget account 9 = token_program.
+    let m_ops = f.members[M].ops.insecure_clone();
+    let m_source = f.fund_ops(M, 100 * EUR);
+    for program in [fake, token_2022::ID] {
+        let mut ix = f.deposit_ix(1, M, 100 * EUR, Some(m_source));
+        ix.accounts[9].pubkey = program;
+        f.assert_rejected_unchanged(ix, &[&m_ops], UnknotError::InvalidTokenProgram, &[m_source]);
+    }
+    for m in 0..5 {
+        let amount = if m == M { 100 * EUR } else { 0 };
+        f.deposit(1, m, amount).assert_success();
+    }
+    f.warp(FUNDING_WINDOW);
+    let args = f.settle_args(1, &f.demo_fills("round1"));
+    f.settle(1, &args).assert_success();
+
+    // claim: Claim accounts 8 = token_program, 9 = associated_token_program.
+    for program in [fake, token_2022::ID] {
+        let mut ix = f.claim_ix(1, M, f.payout_ata(M));
+        ix.accounts[8].pubkey = program;
+        f.assert_rejected_unchanged(ix, &[], UnknotError::InvalidTokenProgram, &[]);
+    }
+    let mut ix = f.claim_ix(1, M, f.payout_ata(M));
+    ix.accounts[9].pubkey = fake;
+    f.assert_rejected_unchanged_by(ix, &[], &[], |r| {
+        assert_anchor_error(r, anchor_lang::error::ErrorCode::InvalidProgramId)
+    });
+
+    f.claim(1, M).assert_success();
+    assert_eq!(f.token_balance(&f.payout_ata(M)), 100 * EUR);
+    assert_eq!(f.token_balance(&vault), 0);
+}
+
+/// Row 18: lowering an invoice around a round. The solver's snapshot is the
+/// reference Round 1 x vector, which closes L→D (EUR 3,000) in full. D, the
+/// seller, then issues a EUR 1,000 credit note (reduce_invoice, SPEC #11)
+/// before the round opens. While the round is in Funding a further reduction
+/// fails with RoundAlreadyActive; the stale settlement fails with
+/// ExceedsOutstanding and changes nothing, because x <= outstanding is checked
+/// at settlement time. A settlement on the new amounts goes through.
+#[test]
+fn test_reduce_then_settle_fails_cleanly() {
+    attack_row(18);
+    let mut f = Fixture::with_accepted_invoices();
+    let stale = f.demo_fills("round1");
+    let l_d = f.inv(L, D);
+    let l_d_address = f.invoices[l_d].address;
+    assert_eq!(stale.iter().find(|x| x.invoice == l_d_address).unwrap().x, 3_000 * EUR);
+
+    let result = f.reduce(l_d, 1_000 * EUR);
+    result.assert_success();
+    let event: InvoiceReduced = result.event().expect("InvoiceReduced event");
+    assert_eq!(
+        (event.invoice, event.amount, event.new_outstanding),
+        (l_d_address, 1_000 * EUR, 2_000 * EUR)
+    );
+    let inv = f.invoice_account(l_d);
+    assert_eq!((inv.amount, inv.outstanding), (3_000 * EUR, 2_000 * EUR));
+
+    f.warp(ELIGIBILITY_DELAY);
+    f.ready_round(1, &demo_budgets("round1"));
+
+    let d = &f.members[D];
+    let ix = f.reduce_ix(l_d, d.address, d.ops.pubkey(), 1_000 * EUR);
+    let d_ops = d.ops.insecure_clone();
+    f.assert_rejected_unchanged(ix, &[&d_ops], UnknotError::RoundAlreadyActive, &[]);
+
+    let args = f.settle_args(1, &stale);
+    f.assert_settle_rejected(1, &args, UnknotError::ExceedsOutstanding);
+
+    // EUR 1,000 less around the cycle M→S1→S2→L→D→M.
+    let mut fresh = stale.clone();
+    for (debtor, seller) in [(M, S1), (S1, S2), (S2, L), (L, D), (D, M)] {
+        let a = f.invoices[f.inv(debtor, seller)].address;
+        fresh.iter_mut().find(|x| x.invoice == a).unwrap().x -= 1_000 * EUR;
+    }
+    let args = f.settle_args(1, &fresh);
+    f.settle(1, &args).assert_success();
+    assert_eq!(f.invoice_account(l_d).outstanding, 0);
+    for m in 0..5 {
+        assert_eq!(f.member_round_account(1, m).net, 0);
+    }
+
+    // With no round active, reductions work again.
+    let m_s1 = f.inv(M, S1);
+    let left = f.invoice_account(m_s1).outstanding;
+    f.reduce(m_s1, left).assert_success();
+    assert_eq!(f.invoice_account(m_s1).outstanding, 0);
 }

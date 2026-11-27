@@ -224,7 +224,7 @@ Komutlar (CLAUDE.md ile aynı): `anchor build && cargo test -p unknot`, `pnpm -r
 | 17 | `test_sub_cent_rejected` | NotCentMultiple (create_invoice ve settle x) |
 | 18 | `test_reduce_then_settle_fails_cleanly` | Tur sırasında reduce → RoundAlreadyActive. Turdan önce reduce yapılıp eski anlık görüntüyle settle → ExceedsOutstanding; durum değişmemiş. reduce (Should) yazılmazsa yalnızca ikinci yarı |
 
-18 satır, 20 test fonksiyonu.
+18 satır, 21 test fonksiyonu: 10. satıra ek olarak `test_stolen_ops_key_rotated` (çalınan işlem anahtarı `set_ops_key` ile değiştirilir). Should talimatları `reduce_invoice` (#11, InvoiceReduced olayıyla) ve `set_ops_key` (#12) 27 Kasım'da yazıldı; 18. satırın iki yarısı da sınanıyor. Sonuç tablosu `docs/attack-matrix.md`, `node scripts/attack-matrix.ts` ile `cargo test -p unknot -- --show-output` çıktısından üretilir (elle yazılmaz; `--check` güncelliği denetler).
 
 **Ek testler (matris dışı):**
 - `test_demo_round1_matches_reference`, `test_demo_round2_matches_reference` (çekimler S1 €3,100, L €13,500; kasaya giren 16,600 = çıkan).

@@ -42,7 +42,7 @@ pub fn handler(
     {
         let data = mint.try_borrow_data()?;
         require!(
-            data.len() == MINT_LEN && data[MINT_IS_INITIALIZED_OFFSET] == 1,
+            data.len() == MINT_LEN && data.get(MINT_IS_INITIALIZED_OFFSET) == Some(&1),
             UnknotError::UnsupportedMint
         );
     }

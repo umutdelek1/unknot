@@ -6,6 +6,8 @@ pub mod create_invoice;
 pub mod deposit_budget;
 pub mod init_cluster;
 pub mod open_round;
+pub mod reduce_invoice;
+pub mod set_ops_key;
 pub mod settle_round;
 pub mod veto_invoice;
 pub mod vault;
@@ -26,6 +28,10 @@ pub use deposit_budget::*;
 pub use init_cluster::*;
 #[allow(ambiguous_glob_reexports)]
 pub use open_round::*;
+#[allow(ambiguous_glob_reexports)]
+pub use reduce_invoice::*;
+#[allow(ambiguous_glob_reexports)]
+pub use set_ops_key::*;
 #[allow(ambiguous_glob_reexports)]
 pub use settle_round::*;
 #[allow(ambiguous_glob_reexports)]
