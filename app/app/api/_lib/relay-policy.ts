@@ -236,7 +236,7 @@ export function checkTransactionStatic(decoded: DecodedTransaction, policy: Rela
   }
   const keys = message.staticAccounts;
   if (keys[0] !== policy.relayer) {
-    throw new RelayRejection("FEE_PAYER_NOT_RELAYER", "the fee payer (first account) must be the relayer", 400);
+    throw new RelayRejection("FEE_PAYER_NOT_RELAYER", "the fee payer (account 0) must be the relayer", 400);
   }
   if (keys.slice(1).includes(policy.relayer)) {
     throw new RelayRejection("MALFORMED_TRANSACTION", "the relayer appears twice in the account list", 400);

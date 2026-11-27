@@ -1,17 +1,11 @@
 // RelayRpc backed by a Kit RPC client.
 
 import type { Address, Base64EncodedWireTransaction, Rpc, Signature, SolanaRpcApi } from "@solana/kit";
+import { normalizeInnerInstruction } from "./inner-instructions.ts";
 import type { RelayRpc } from "./relay.ts";
-import type { SimulatedInnerInstruction, SimulationOutcome } from "./relay-policy.ts";
+import { decodeTransaction, type SimulationOutcome } from "./relay-policy.ts";
 
 const COMMITMENT = "confirmed" as const;
-
-interface RawInner {
-  programIdIndex: number;
-  accounts: readonly number[];
-  data: string;
-  stackHeight?: number | null;
-}
 
 export function kitRelayRpc(rpc: Rpc<SolanaRpcApi>): RelayRpc {
   return {
@@ -31,23 +25,18 @@ export function kitRelayRpc(rpc: Rpc<SolanaRpcApi>): RelayRpc {
         })
         .send();
       const relayerAccount = value.accounts?.[0];
+      // Agave may answer in compiled, partially decoded or jsonParsed form; see inner-instructions.ts.
+      const keys = decodeTransaction(wireBase64).message.staticAccounts;
       const groups = (value.innerInstructions ?? []) as unknown as readonly {
         index: number;
-        instructions: readonly RawInner[];
+        instructions: readonly Parameters<typeof normalizeInnerInstruction>[0][];
       }[];
       return {
         err: value.err,
         logs: value.logs ?? null,
         innerInstructions: groups.map((g) => ({
           index: g.index,
-          instructions: g.instructions.map(
-            (ix): SimulatedInnerInstruction => ({
-              programIdIndex: ix.programIdIndex,
-              accounts: ix.accounts,
-              data: ix.data,
-              stackHeight: ix.stackHeight ?? null,
-            }),
-          ),
+          instructions: g.instructions.map((ix) => normalizeInnerInstruction(ix, keys)),
         })),
         // A missing account after simulation means the relayer was drained: count it as zero.
         relayerLamportsAfter: relayerAccount ? BigInt(relayerAccount.lamports) : 0n,

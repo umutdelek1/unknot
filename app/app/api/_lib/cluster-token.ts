@@ -50,7 +50,7 @@ export function verifyClusterToken(cluster: Address, token: string, secret: stri
 export function requireClusterToken(req: Request, cluster: Address): void {
   const token = req.headers.get(CLUSTER_TOKEN_HEADER);
   if (!token) {
-    throw new RelayRejection("CLUSTER_TOKEN_INVALID", "cluster token required (create the cluster with the sandbox first)", 401);
+    throw new RelayRejection("CLUSTER_TOKEN_INVALID", "cluster token required (create the cluster through the sandbox)", 401);
   }
   if (!verifyClusterToken(cluster, token)) {
     throw new RelayRejection("CLUSTER_TOKEN_INVALID", "cluster token is not valid for this cluster", 403);

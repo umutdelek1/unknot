@@ -268,7 +268,7 @@ function PreviewTable({ plan, view, meta }: { plan: SettlementPlan; view: NonNul
           </thead>
           <tbody>
             {plan.result.fills.map((f) => {
-              const inv = invoices.get(f.invoice);
+              const inv = invoices.get(f.invoice as Address);
               return (
                 <tr key={f.invoice} className="border-b border-rule last:border-b-0">
                   <td className="h-8 px-3 font-mono text-mono-small">{meta?.invoices[f.invoice]?.invoiceNo ?? (inv ? shortKey(hex(inv.data.invKey)) : EM_DASH)}</td>
@@ -326,7 +326,7 @@ function BudgetsTable(props: {
                   <td className="h-8 px-3"><TxLink sig={mr ? (props.claimTx(mr) ?? props.depositTx(mr)) : null} /></td>
                   <td className="h-8 px-3 text-right">
                     {mr && amount !== null && !mr.data.claimed && (
-                      <Button variant="secondary" className="h-8 px-3" onClick={() => props.onClaim(m)} disabled={props.busy !== null}>
+                      <Button variant="secondary" className="h-8! px-3!" onClick={() => props.onClaim(m)} disabled={props.busy !== null}>
                         Claim {formatUnits(amount)}
                       </Button>
                     )}
