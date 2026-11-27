@@ -7,6 +7,12 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "imports": {
+    "#dom": {
+      "browser": "./src/dom.browser.ts",
+      "default": "./src/dom.node.ts"
+    }
+  },
   "files": [
     "src"
   ],
@@ -16,5 +22,12 @@
   },
   "engines": {
     "node": ">=22.18"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.4.0",
+    "@xmldom/xmldom": "^0.9.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7"
   }
 }
