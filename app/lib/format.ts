@@ -8,8 +8,8 @@ const MINUS = "−";
 const UNITS_PER_EUR = 1_000_000n;
 
 const eurOptions = { style: "currency", currency: "EUR", maximumFractionDigits: 2 } as const;
-// §12 specifies minimumFractionDigits 0, which prints €3,100.5; §4 specifies €3,100.50.
-// Whole-euro amounts use the first formatter, amounts with cents the second, so both examples hold.
+// §4 and §12: cents are shown only when non-zero, and then always with two digits.
+// Whole-euro amounts use the first formatter (€3,100), amounts with cents the second (€3,100.50).
 const eurWhole = new Intl.NumberFormat("en-IE", { ...eurOptions, minimumFractionDigits: 0 });
 const eurCents = new Intl.NumberFormat("en-IE", { ...eurOptions, minimumFractionDigits: 2 });
 
