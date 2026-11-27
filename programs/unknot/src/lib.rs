@@ -69,4 +69,14 @@ pub mod unknot {
     pub fn deposit_budget(ctx: Context<DepositBudget>, amount: u64) -> Result<()> {
         instructions::deposit_budget::handler(ctx, amount)
     }
+
+    /// 7. The round's solver closes the round in one transaction.
+    /// remaining_accounts: MemberRound accounts, then one invoice per leg; both
+    /// lists in strictly ascending address order.
+    pub fn settle_round<'info>(
+        ctx: Context<'info, SettleRound<'info>>,
+        legs: Vec<Leg>,
+    ) -> Result<()> {
+        instructions::settle_round::handler(ctx, legs)
+    }
 }
