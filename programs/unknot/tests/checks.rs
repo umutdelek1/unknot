@@ -1,4 +1,4 @@
-//! Checks of instructions 1-6 outside the attack matrix.
+//! Checks of instructions 1-7 outside the attack matrix.
 
 mod common;
 
@@ -6,7 +6,7 @@ use anchor_lang::solana_program::system_program;
 use common::*;
 use solana_keypair::Keypair;
 use solana_signer::Signer;
-use unknot::errors::UnknotError;
+use unknot::{constants::CENT, errors::UnknotError, state::RoundState};
 
 #[test]
 fn test_duplicate_vat_rejected() {
@@ -264,4 +264,146 @@ fn test_prefunded_round_pda_ok() {
     f.open_round(1).assert_success();
     assert_eq!(f.round_account(1).id, 1);
     assert_eq!(f.token_balance(&vault), 0);
+}
+
+/// settle_round only inside [funding_deadline, settle_deadline) and only once
+/// (plan 1.4 step 1). Settling unlocks the cluster for the next round.
+#[test]
+fn test_settle_window_and_phase() {
+    let mut f = Fixture::with_accepted_invoices();
+    f.warp(ELIGIBILITY_DELAY);
+    f.open_round(1).assert_success();
+    for m in 0..5 {
+        f.deposit(1, m, 0).assert_success();
+    }
+    let r = f.round_account(1);
+    let args = f.settle_args(1, &f.demo_fills("round1"));
+
+    set_clock(&mut f.svm, r.funding_deadline - 1);
+    f.assert_settle_rejected(1, &args, UnknotError::DeadlineNotReached);
+    set_clock(&mut f.svm, r.settle_deadline);
+    f.assert_settle_rejected(1, &args, UnknotError::DeadlinePassed);
+
+    // The last second of the window.
+    set_clock(&mut f.svm, r.settle_deadline - 1);
+    f.settle(1, &args).assert_success();
+    assert_eq!(f.round_account(1).state, RoundState::Settled);
+    f.assert_settle_rejected(1, &args, UnknotError::WrongPhase);
+
+    assert_eq!(f.cluster_account().active_round, 0);
+    f.open_round(2).assert_success();
+}
+
+/// Counts and the hand validation of remaining accounts (plan 1.4 steps 2-4,
+/// 1.5, P3, P9). Every bad variant fails with its error and changes nothing;
+/// the honest settlement goes through at the end.
+#[test]
+fn test_settle_account_checks() {
+    let mut f = Fixture::with_accepted_invoices();
+    let (other_cluster, _) = f.other_cluster();
+    let pending = f.add_invoice(L, D, "PENDING-1", 3_000 * EUR, T0 - DAY); // never accepted
+    f.warp(ELIGIBILITY_DELAY);
+    f.ready_round(1, &demo_budgets("round1"));
+    let solver = f.solver.insecure_clone();
+    let honest = f.settle_args(1, &f.demo_fills("round1"));
+    let (n_mr, n_inv) = (honest.member_rounds.len(), honest.invoices.len());
+    assert_eq!((n_mr, n_inv), (5, 6));
+    let first_mr = 3; // solver, cluster, round come first
+    let first_inv = first_mr + n_mr;
+
+    // Seven invoices.
+    let mut fills = f.demo_fills("round1");
+    fills.push(Fill {
+        invoice: f.invoices[f.inv(D, L)].address,
+        x: CENT,
+    });
+    let args = f.settle_args(1, &fills);
+    f.assert_settle_rejected(1, &args, UnknotError::TooManyInvoices);
+
+    // Fewer remaining accounts than legs.
+    let mut args = honest.clone();
+    args.member_rounds.clear();
+    args.invoices.pop();
+    f.assert_settle_rejected(1, &args, UnknotError::InvalidAccount);
+
+    // More than 12 MemberRound accounts (counted before any is read).
+    let mut args = honest.clone();
+    args.member_rounds.extend([honest.member_rounds[0]; 8]);
+    f.assert_settle_rejected(1, &args, UnknotError::InvalidAccount);
+
+    // A read-only MemberRound, a read-only invoice (P9).
+    for k in [first_mr, first_inv] {
+        let mut ix = f.settle_ix(1, &honest);
+        ix.accounts[k].is_writable = false;
+        f.assert_rejected_unchanged(ix, &[&solver], UnknotError::InvalidAccount, &[]);
+    }
+
+    // Wrong owner (the vault: a token account; an empty system account) and wrong
+    // discriminator (a Member account, the Round itself) in the MemberRound list;
+    // a MemberRound in the invoice list.
+    let mr_impostors = [
+        f.vault(1),
+        Keypair::new().pubkey(),
+        f.members[M].address,
+        f.round(1),
+    ];
+    for impostor in mr_impostors {
+        let mut args = honest.clone();
+        args.member_rounds[0] = impostor;
+        f.assert_settle_rejected(1, &args, UnknotError::InvalidAccount);
+    }
+    let mut args = honest.clone();
+    args.invoices[0] = honest.member_rounds[0];
+    f.assert_settle_rejected(1, &args, UnknotError::InvalidAccount);
+
+    // Descending order in either list.
+    let mut args = honest.clone();
+    args.member_rounds.reverse();
+    let last = u8::try_from(n_mr - 1).unwrap();
+    for leg in &mut args.legs {
+        leg.debtor_mr = last - leg.debtor_mr;
+        leg.seller_mr = last - leg.seller_mr;
+    }
+    f.assert_settle_rejected(1, &args, UnknotError::AccountsNotSorted);
+    let mut args = honest.clone();
+    args.invoices.reverse();
+    args.legs.reverse();
+    f.assert_settle_rejected(1, &args, UnknotError::AccountsNotSorted);
+
+    // Leg indices: debtor and seller swapped, out of range, a third member.
+    let mut args = honest.clone();
+    let leg = &mut args.legs[0];
+    std::mem::swap(&mut leg.debtor_mr, &mut leg.seller_mr);
+    f.assert_settle_rejected(1, &args, UnknotError::MemberMismatch);
+    let mut args = honest.clone();
+    args.legs[0].debtor_mr = u8::try_from(n_mr).unwrap();
+    f.assert_settle_rejected(1, &args, UnknotError::MemberMismatch);
+    let mut args = honest.clone();
+    let leg = args.legs[0];
+    let third = (0..n_mr as u8)
+        .find(|k| *k != leg.debtor_mr && *k != leg.seller_mr)
+        .unwrap();
+    args.legs[0].seller_mr = third;
+    f.assert_settle_rejected(1, &args, UnknotError::MemberMismatch);
+
+    // An invoice that was never accepted.
+    let fills = [
+        Fill {
+            invoice: f.invoices[f.inv(L, D)].address,
+            x: 3_000 * EUR,
+        },
+        Fill {
+            invoice: f.invoices[pending].address,
+            x: 3_000 * EUR,
+        },
+    ];
+    let args = f.settle_args(1, &fills);
+    f.assert_settle_rejected(1, &args, UnknotError::InvalidInvoiceStatus);
+
+    // Another cluster in the cluster position.
+    let mut ix = f.settle_ix(1, &honest);
+    ix.accounts[1].pubkey = other_cluster;
+    f.assert_rejected_unchanged(ix, &[&solver], UnknotError::WrongCluster, &[other_cluster]);
+
+    f.settle(1, &honest).assert_success();
 }
