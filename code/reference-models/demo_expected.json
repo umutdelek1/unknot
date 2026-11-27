@@ -1,0 +1,180 @@
+{
+  "_note": "Fictional demo data. Amounts in EUR (multiply by 1_000_000 for 6-decimal token units). Invoice ids are list indices; on-chain order is by account address, so map by (debtor, creditor, amount).",
+  "members": [
+    "M",
+    "S1",
+    "S2",
+    "L",
+    "D"
+  ],
+  "invoices": [
+    {
+      "id": 0,
+      "debtor": "M",
+      "creditor": "S1",
+      "amount_eur": 48000,
+      "days_overdue": 40
+    },
+    {
+      "id": 1,
+      "debtor": "M",
+      "creditor": "S2",
+      "amount_eur": 31000,
+      "days_overdue": 25
+    },
+    {
+      "id": 2,
+      "debtor": "D",
+      "creditor": "M",
+      "amount_eur": 62000,
+      "days_overdue": 35
+    },
+    {
+      "id": 3,
+      "debtor": "S1",
+      "creditor": "L",
+      "amount_eur": 9000,
+      "days_overdue": 20
+    },
+    {
+      "id": 4,
+      "debtor": "S2",
+      "creditor": "L",
+      "amount_eur": 7500,
+      "days_overdue": 15
+    },
+    {
+      "id": 5,
+      "debtor": "S1",
+      "creditor": "S2",
+      "amount_eur": 12000,
+      "days_overdue": 30
+    },
+    {
+      "id": 6,
+      "debtor": "M",
+      "creditor": "L",
+      "amount_eur": 15000,
+      "days_overdue": 10
+    },
+    {
+      "id": 7,
+      "debtor": "S2",
+      "creditor": "M",
+      "amount_eur": 6000,
+      "days_overdue": 45
+    },
+    {
+      "id": 8,
+      "debtor": "D",
+      "creditor": "L",
+      "amount_eur": 5500,
+      "days_overdue": 12
+    },
+    {
+      "id": 9,
+      "debtor": "L",
+      "creditor": "D",
+      "amount_eur": 3000,
+      "days_overdue": 18
+    }
+  ],
+  "W": 10000,
+  "round1": {
+    "budgets_eur": {
+      "M": 0,
+      "S1": 0,
+      "S2": 0,
+      "L": 0,
+      "D": 0
+    },
+    "x_eur": [
+      9000,
+      0,
+      3000,
+      0,
+      3000,
+      9000,
+      0,
+      6000,
+      0,
+      3000
+    ],
+    "closed_eur": 33000,
+    "cash_used_eur": 0,
+    "claims_eur": {
+      "M": 0,
+      "S1": 0,
+      "S2": 0,
+      "L": 0,
+      "D": 0
+    },
+    "invoices_touched": 6
+  },
+  "round2": {
+    "budgets_eur": {
+      "M": 8500,
+      "S1": 1200,
+      "S2": 450,
+      "L": 0,
+      "D": 6450
+    },
+    "x_eur": [
+      13900,
+      1050,
+      6450,
+      9000,
+      4500,
+      3000,
+      0,
+      0,
+      0,
+      0
+    ],
+    "closed_eur": 37900,
+    "cash_used_eur": 15400,
+    "claims_eur": {
+      "M": 0,
+      "S1": 3100,
+      "S2": 0,
+      "L": 13500,
+      "D": 0
+    },
+    "vault_in_eur": 16600,
+    "vault_out_eur": 16600,
+    "invoices_touched": 6
+  },
+  "total_closed_eur": 70900,
+  "slider_single_round_from_scratch": [
+    {
+      "budget_pct": 0,
+      "closed_eur": 33000,
+      "cash_eur": 0
+    },
+    {
+      "budget_pct": 5,
+      "closed_eur": 57250,
+      "cash_eur": 9800
+    },
+    {
+      "budget_pct": 10,
+      "closed_eur": 72400,
+      "cash_eur": 17500
+    },
+    {
+      "budget_pct": 20,
+      "closed_eur": 95300,
+      "cash_eur": 33800
+    },
+    {
+      "budget_pct": 30,
+      "closed_eur": 118200,
+      "cash_eur": 48450
+    },
+    {
+      "budget_pct": 50,
+      "closed_eur": 164000,
+      "cash_eur": 80750
+    }
+  ]
+}

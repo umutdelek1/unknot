@@ -1,0 +1,21 @@
+{
+  "name": "@unknot/solver",
+  "version": "0.1.0",
+  "description": "Deterministic multilateral set-off solver for Unknot (negative-cycle canceling with a vault node).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p .",
+    "lp-crosscheck": "node scripts/dump-cases.ts > /tmp/unknot-cases.json && python3 scripts/lp_crosscheck.py /tmp/unknot-cases.json"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}
