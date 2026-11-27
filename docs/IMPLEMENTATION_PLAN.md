@@ -243,10 +243,10 @@ Komutlar (CLAUDE.md ile aynı): `anchor build && cargo test -p unknot`, `pnpm -r
 
 - **P0, iskelet (Oturum 1, ilk 30 dk, doğrudan main'e):** kök `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `Cargo.toml` workspace, `Anchor.toml`, `rust-toolchain.toml`, boş `programs/unknot` (Anchor'ın "hello" artıkları olmadan), CI iskeleti. Oturum 2 bu commit main'e girdikten sonra açılır. Böylece paylaşılan kök dosyalar iki dalda çakışmaz.
 - Her oturum kendi `claude/…` dalında çalışır, main'den dallanır ve PR ile main'e girer. Main'e force-push yapılmaz. Birleştirmeden önce main'e rebase edilir. Merge commit kullanılır; geçmiş hackathon işini göstersin diye squash yok.
-- **Oturum 1'in sahip olduğu yerler:** `programs/**`, `Anchor.toml`, `Cargo.*`, `packages/client/**`, `scripts/` (zincir betikleri), `app/api/**` (cumartesi; relayer ve sandbox zincir ağırlıklı olduğu için).
-- **Oturum 2'nin sahip olduğu yerler:** `packages/ubl/**`, `scripts/gen-ubl-fixtures.ts`, `app/**` (`app/api` hariç).
+- **Oturum 1'in sahip olduğu yerler:** `programs/**`, `Anchor.toml`, `Cargo.*`, `scripts/` (zincir betikleri).
+- **Oturum 2'nin sahip olduğu yerler:** `packages/ubl/**`, `scripts/gen-ubl-fixtures.ts`, `app/**`, ayrıca `packages/client/**` ve `app/api/**` (27 Kasım'da Oturum 1'den devralındı, çünkü Oturum 1 programla meşgul). Oturum 2 `programs/`'a dokunmaz; IDL değişince `pnpm codama` ile istemciyi yeniden üretir.
 - Kök dosyalar ve `CLAUDE.md` yalnızca küçük, ayrı commit'lerle değişir; diğer oturum hemen rebase eder.
-- IDL'i değiştiren her program PR'ı, `pnpm codama` ile yeniden üretilmiş istemciyi de içerir.
+- IDL'i değiştiren her program PR'ı, `pnpm codama` ile yeniden üretilmiş istemciyi de içerir (Oturum 1 üretemiyorsa Oturum 2 main'e girdikten sonra tek komutla üretir).
 
 ### 5.2 Takvim
 
