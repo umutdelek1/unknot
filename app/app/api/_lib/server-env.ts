@@ -91,6 +91,12 @@ function isLocalUrl(url: string): boolean {
   }
 }
 
+/** True when SOLANA_RPC_URL points at a local validator (the UI then labels the network "localnet"). */
+export function isLocalRpc(): boolean {
+  const url = process.env[ENV.rpcUrl];
+  return url !== undefined && isLocalUrl(url);
+}
+
 /** RPC for SOLANA_RPC_URL. Refuses any cluster other than devnet (or a local validator). */
 export async function serverRpc(): Promise<Rpc<SolanaRpcApi>> {
   const url = process.env[ENV.rpcUrl];

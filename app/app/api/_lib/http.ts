@@ -6,6 +6,12 @@ import { RelayRejection } from "./relay-policy.ts";
 
 export class BadRequest extends Error {}
 
+/** Positive integer from an environment variable; unset, empty or invalid values give `fallback`. */
+export function envInt(name: string, fallback: number): number {
+  const n = Number(process.env[name]);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
 export function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body, (_k, v: unknown) => (typeof v === "bigint" ? v.toString() : v)), {
     status,

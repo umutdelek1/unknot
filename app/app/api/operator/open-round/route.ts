@@ -1,4 +1,5 @@
 // POST /api/operator/open-round { cluster } → { signature, round, roundId, vault }
+// Header x-cluster-token (issued by /api/sandbox/cluster) is required; the reply comes after confirmation.
 //
 // Server-built template (plan section 6a-7): the operator opens the round and
 // fixes the sandbox solver; the relayer pays. Windows follow plan section 6d.
@@ -13,6 +14,8 @@ import {
   signTransactionMessageWithSigners,
 } from "@solana/kit";
 import { deriveRoundPda, deriveVaultAddress, fetchMaybeCluster, getOpenRoundInstruction } from "@unknot/client";
+import { confirmSignature } from "../../_lib/confirm.ts";
+import { requireClusterToken } from "../../_lib/cluster-token.ts";
 import { addr, BadRequest, errorResponse, json, limited, readJson } from "../../_lib/http.ts";
 import { RelayRejection } from "../../_lib/relay-policy.ts";
 import { serverRpc, serverSigner } from "../../_lib/server-env.ts";
@@ -30,6 +33,7 @@ export async function POST(req: Request): Promise<Response> {
   try {
     const body = await readJson(req);
     const cluster = addr(body, "cluster");
+    requireClusterToken(req, cluster);
     const [rpc, operator, solver, relayer] = await Promise.all([
       serverRpc(),
       serverSigner("operator"),
@@ -75,6 +79,7 @@ export async function POST(req: Request): Promise<Response> {
     } catch (e) {
       throw new RelayRejection("SEND_FAILED", e instanceof Error ? e.message : String(e), 502);
     }
+    await confirmSignature(rpc, signature);
     return json({ signature, round, roundId, vault });
   } catch (e) {
     return errorResponse(e);

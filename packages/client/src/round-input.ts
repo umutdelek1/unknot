@@ -24,12 +24,16 @@ import {
   getInvoiceDecoder,
   getInvoiceDiscriminatorBytes,
   getInvoiceSize,
+  getMemberDecoder,
+  getMemberDiscriminatorBytes,
+  getMemberSize,
   getMemberRoundDecoder,
   getMemberRoundDiscriminatorBytes,
   getMemberRoundSize,
   InvoiceStatus,
   type Cluster,
   type Invoice,
+  type Member,
   type MemberRound,
   type Round,
 } from "./generated/index.ts";
@@ -149,6 +153,27 @@ async function programAccounts<T>(
   }));
 }
 
+/** Members of a cluster (Member.cluster is the first field after the discriminator). */
+export function fetchMembers(rpc: ProgramAccountsRpc, cluster: Address): Promise<Keyed<Member>[]> {
+  return programAccounts(rpc, new Uint8Array(getMemberDiscriminatorBytes()), getMemberSize(), cluster, (b) =>
+    getMemberDecoder().decode(b),
+  );
+}
+
+/** Invoices of a cluster, any status. */
+export function fetchInvoices(rpc: ProgramAccountsRpc, cluster: Address): Promise<Keyed<Invoice>[]> {
+  return programAccounts(rpc, new Uint8Array(getInvoiceDiscriminatorBytes()), getInvoiceSize(), cluster, (b) =>
+    getInvoiceDecoder().decode(b),
+  );
+}
+
+/** MemberRound accounts of one round (mr.round == round). */
+export function fetchMemberRounds(rpc: ProgramAccountsRpc, round: Address): Promise<Keyed<MemberRound>[]> {
+  return programAccounts(rpc, new Uint8Array(getMemberRoundDiscriminatorBytes()), getMemberRoundSize(), round, (b) =>
+    getMemberRoundDecoder().decode(b),
+  );
+}
+
 /** Reads the round, its cluster, its MemberRounds and the cluster's invoices (live state). */
 export async function fetchRoundSnapshot(
   rpc: Parameters<typeof fetchMaybeRound>[0] & ProgramAccountsRpc,
@@ -158,14 +183,7 @@ export async function fetchRoundSnapshot(
   if (!r.exists) throw new Error(`round ${round} does not exist`);
   const c = await fetchMaybeCluster(rpc, r.data.cluster, { commitment: "confirmed" });
   if (!c.exists) throw new Error(`cluster ${r.data.cluster} does not exist`);
-  const [memberRounds, invoices] = await Promise.all([
-    programAccounts(rpc, new Uint8Array(getMemberRoundDiscriminatorBytes()), getMemberRoundSize(), round, (b) =>
-      getMemberRoundDecoder().decode(b),
-    ),
-    programAccounts(rpc, new Uint8Array(getInvoiceDiscriminatorBytes()), getInvoiceSize(), r.data.cluster, (b) =>
-      getInvoiceDecoder().decode(b),
-    ),
-  ]);
+  const [memberRounds, invoices] = await Promise.all([fetchMemberRounds(rpc, round), fetchInvoices(rpc, r.data.cluster)]);
   return {
     round: { address: round, data: r.data },
     cluster: { address: r.data.cluster, data: c.data },

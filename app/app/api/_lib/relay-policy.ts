@@ -77,6 +77,7 @@ export type RelayErrorCode =
   | "RELAYER_LOW_BALANCE"
   | "RATE_LIMITED"
   | "SEND_FAILED"
+  | "CLUSTER_TOKEN_INVALID"
   | "NOT_CONFIGURED";
 
 export class RelayRejection extends Error {

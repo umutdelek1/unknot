@@ -1,0 +1,237 @@
+"use client";
+
+// DESIGN §8.1. The cluster: outstanding debt as the big figure, five account cards, who owes whom, the ledger of
+// every invoice, upload and the debtor's desk. Every figure is computed from chain accounts.
+// (The rope graph and the animated closing belong to the round screen work; the static debt table stands in here.)
+
+import { InvoiceStatus, SANDBOX_ROLES } from "@unknot/client";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { AccountCard, Button, EmptyState, LedgerTable, LoadingLedger, type LedgerRow } from "@/components/ui";
+import { EM_DASH, formatCountdown, formatUnits, shortKey } from "@/lib/format";
+import {
+  debtMatrix,
+  eligibleInvoices,
+  hex,
+  memberName,
+  memberTotals,
+  memberVat,
+  secondsUntilEligible,
+  sortMembers,
+  totalOutstanding,
+} from "@/lib/sandbox/derive";
+import { loadDemoData } from "@/lib/sandbox/demo";
+import { findTx } from "@/lib/sandbox/meta";
+import { openRound } from "@/lib/sandbox/round";
+import { createSandbox, planSteps, type SetupStep } from "@/lib/sandbox/setup";
+import { toUiError, type UiError } from "@/lib/sandbox/tx";
+import { AwaitingAcceptance } from "./AwaitingAcceptance";
+import { DebtTable } from "./DebtTable";
+import { InvoiceUpload } from "./InvoiceUpload";
+import { Notice } from "./Notice";
+import { useSandbox } from "./SandboxProvider";
+import { SetupProgress } from "./SetupProgress";
+
+type Setup = { state: "idle" | "running" | "done" | "failed"; steps: SetupStep[] };
+
+export function ClusterScreen() {
+  const sb = useSandbox();
+  const router = useRouter();
+  const [setup, setSetup] = useState<Setup>({ state: "idle", steps: [] });
+  const [error, setError] = useState<UiError | null>(null);
+  const [opening, setOpening] = useState(false);
+  const view = sb.view;
+  const creating = setup.state === "running";
+
+  async function createNew() {
+    if (!sb.tx) return;
+    setError(null);
+    try {
+      const demo = await loadDemoData();
+      setSetup({ state: "running", steps: planSteps(demo) });
+      await createSandbox(
+        sb.tx,
+        demo,
+        (steps) => setSetup((s) => ({ ...s, steps })),
+        (handle) => sb.adopt(handle),
+      );
+      setSetup((s) => ({ ...s, state: "done" }));
+    } catch (e) {
+      setSetup((s) => ({ ...s, state: "failed" }));
+      setError(toUiError(e));
+    } finally {
+      await sb.refresh(true);
+    }
+  }
+
+  async function open() {
+    if (!sb.cluster || !sb.token) {
+      setError({ text: "This browser has no token for this cluster. Create a new cluster.", program: false });
+      return;
+    }
+    setOpening(true);
+    setError(null);
+    try {
+      await openRound(sb.token, sb.cluster, sb.now);
+      await sb.refresh();
+      router.push("/round");
+    } catch (e) {
+      setError(toUiError(e));
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  if (!sb.ready) return <Page><LoadingLedger rows={4} /></Page>;
+
+  const hasCluster = !!sb.cluster && !sb.missing;
+  const delay = view?.cluster.data.eligibilityDelayS ?? 0n;
+  const eligible = view ? eligibleInvoices(view.invoices, delay, sb.now) : [];
+  const waiting = view ? secondsUntilEligible(view.invoices, delay, sb.now) : null;
+  const total = view ? totalOutstanding(view.invoices) : null;
+  const activeRound = view?.cluster.data.activeRound ?? 0n;
+
+  // One green button per screen: creating a cluster when there is none, opening a round when there is one.
+  const createVariant = hasCluster ? "secondary" : "primary";
+
+  return (
+    <Page>
+      <section className="flex items-end justify-between gap-8" aria-labelledby="hero-h">
+        <div>
+          <h1 id="hero-h" className="sr-only">Cluster</h1>
+          <p className="font-serif text-display opsz-display figures" data-testid="outstanding" data-units={total?.amount.toString() ?? ""}>
+            {total ? formatUnits(total.amount) : EM_DASH}
+          </p>
+          <p className="text-body text-ink-muted">
+            {total ? (
+              <>
+                outstanding across <span className="font-mono tabular-nums">{total.count}</span> {total.count === 1 ? "invoice" : "invoices"}
+                {total.awaiting > 0 && <> · <span className="font-mono tabular-nums">{total.awaiting}</span> awaiting acceptance</>}
+              </>
+            ) : (
+              "No cluster is open in this browser."
+            )}
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex gap-3">
+            <Button variant={createVariant} onClick={createNew} loading={creating ? "confirming" : null} disabled={!sb.tx || opening}>
+              Create new cluster
+            </Button>
+            {hasCluster && view &&
+              (activeRound !== 0n ? (
+                <Button onClick={() => router.push("/round")}>Go to round {activeRound.toString()}</Button>
+              ) : (
+                <Button onClick={open} loading={opening ? "confirming" : null} disabled={eligible.length === 0 || creating}>
+                  Open round
+                </Button>
+              ))}
+          </div>
+          {hasCluster && view && activeRound === 0n && eligible.length === 0 && (
+            <p className="text-small text-amber-ink" data-testid="eligibility">
+              {waiting !== null ? (
+                <>Invoices become eligible in <span className="font-mono tabular-nums">{formatCountdown(waiting)}</span></>
+              ) : (
+                "No accepted invoice is due yet."
+              )}
+            </p>
+          )}
+        </div>
+      </section>
+
+      <Notice error={error} />
+      {setup.steps.length > 0 && <SetupProgress steps={setup.steps} open={setup.state !== "done"} />}
+
+      {sb.missing && (
+        <EmptyState>The cluster stored in this browser does not exist on this chain. Create a new one.</EmptyState>
+      )}
+      {!hasCluster && !sb.missing && setup.steps.length === 0 && (
+        <EmptyState>No cluster yet. Create one to register five companies and ten Peppol UBL invoices on-chain.</EmptyState>
+      )}
+
+      {hasCluster && !view && <LoadingLedger rows={5} />}
+      {hasCluster && view && (
+        <ClusterBody />
+      )}
+    </Page>
+  );
+}
+
+function ClusterBody() {
+  const sb = useSandbox();
+  const view = sb.view!;
+  const preferred = sb.signers ? SANDBOX_ROLES.map((r) => sb.signers![r].ops.address as string) : [];
+  const members = sortMembers(view.members, preferred);
+  const totals = memberTotals(members, view.invoices);
+  const nameOf = (address: string) => {
+    const m = members.find((x) => x.address === address);
+    return m ? memberName(m.data) : EM_DASH;
+  };
+  const cells = debtMatrix(members, view.invoices);
+  const settleTx = findTx(sb.meta, "settle")?.signature ?? null;
+
+  const rows: LedgerRow[] = [...view.invoices]
+    .sort((a, b) => Number(a.data.dueTs - b.data.dueTs))
+    .map(({ address, data: inv }) => ({
+      id: address,
+      date: Number(inv.dueTs),
+      invoice: sb.meta?.invoices[address]?.invoiceNo ?? shortKey(hex(inv.invKey)),
+      seller: nameOf(inv.seller),
+      debtor: nameOf(inv.debtor),
+      debit: inv.amount,
+      credit: inv.amount - inv.outstanding,
+      outstanding: inv.outstanding,
+      settled: inv.status === InvoiceStatus.Accepted && inv.outstanding === 0n,
+      txSig: inv.outstanding < inv.amount ? (settleTx ?? findTx(sb.meta, "invoice", address)?.signature) : findTx(sb.meta, "invoice", address)?.signature,
+    }));
+
+  return (
+    <>
+      <section aria-labelledby="accounts-h" className="flex flex-col gap-4">
+        <h2 id="accounts-h" className="font-serif text-h2">Accounts</h2>
+        {members.length === 0 ? (
+          <LoadingLedger rows={2} />
+        ) : (
+          <ul className="grid grid-cols-3 gap-6" data-testid="accounts">
+            {members.map((m) => {
+              const t = totals.get(m.address);
+              return (
+                <li key={m.address}>
+                  <AccountCard name={memberName(m.data)} vat={memberVat(m.data) || null} owes={t?.owes ?? null} owed={t?.owed ?? null} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <div className="grid grid-cols-12 gap-6">
+        <section aria-labelledby="debt-h" className="col-span-7 flex flex-col gap-4">
+          <h2 id="debt-h" className="font-serif text-h2">Who owes whom</h2>
+          <DebtTable names={members.map((m) => memberName(m.data))} cells={cells} />
+        </section>
+        <div className="col-span-5">
+          <InvoiceUpload />
+        </div>
+      </div>
+
+      <section aria-labelledby="ledger-h" className="flex flex-col gap-4">
+        <h2 id="ledger-h" className="font-serif text-h2">Ledger</h2>
+        {rows.length === 0 ? (
+          <EmptyState>No invoices yet. Upload a Peppol UBL file to start.</EmptyState>
+        ) : (
+          <>
+            <LedgerTable rows={rows} caption="Every invoice of the cluster. Date is the due date." />
+            <p className="text-small text-ink-muted">Date is the due date. Credit is what has been set off so far.</p>
+          </>
+        )}
+      </section>
+
+      <AwaitingAcceptance />
+    </>
+  );
+}
+
+function Page({ children }: { children: React.ReactNode }) {
+  return <main className="mx-auto flex max-w-page flex-col gap-12 px-6 py-12">{children}</main>;
+}

@@ -4,11 +4,14 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/sync-fixtures.mjs && next dev",
+    "build": "node scripts/sync-fixtures.mjs && next build",
     "start": "next start",
     "test": "node --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "chain:up": "node scripts/local-chain.mjs up",
+    "chain:down": "node scripts/local-chain.mjs down",
+    "e2e": "node e2e/run.mjs"
   },
   "dependencies": {
     "@solana/kit": "8.6.0",

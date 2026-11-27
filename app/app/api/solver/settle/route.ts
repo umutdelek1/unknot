@@ -8,6 +8,7 @@
 
 import { getBase64EncodedWireTransaction, address, type Base64EncodedWireTransaction } from "@solana/kit";
 import { customErrorCode, fetchRoundSnapshot, planSettlement, RoundState, unknotErrorName } from "@unknot/client";
+import { confirmSignature } from "../../_lib/confirm.ts";
 import { addr, BadRequest, errorResponse, json, limited, readJson } from "../../_lib/http.ts";
 import { RelayRejection } from "../../_lib/relay-policy.ts";
 import { serverRpc, serverSigner } from "../../_lib/server-env.ts";
@@ -68,6 +69,7 @@ export async function POST(req: Request): Promise<Response> {
     } catch (e) {
       throw new RelayRejection("SEND_FAILED", e instanceof Error ? e.message : String(e), 502);
     }
+    await confirmSignature(rpc, signature);
     return json({
       signature,
       legs: plan.args.invoices.map((invoice, i) => ({ invoice, x: plan.args.legs[i]!.x })),
