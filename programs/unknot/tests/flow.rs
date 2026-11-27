@@ -212,7 +212,8 @@ fn test_demo_round1_matches_reference() {
 
 /// Demo Round 2 (demo_expected.json round2): budgets M 8,500, S1 1,200, S2 450,
 /// L 0, D 6,450; EUR 37,900 closed with EUR 15,400 of cash; every net equals
-/// claim - budget (S1 claims 3,100, L 13,500, the others 0).
+/// claim - budget (S1 claims 3,100, L 13,500, the others 0). Then every member
+/// claims and the vault ends at 0.
 #[test]
 fn test_demo_round2_matches_reference() {
     let json = demo_json();
@@ -253,6 +254,33 @@ fn test_demo_round2_matches_reference() {
     assert_eq!(left, 199_000 * EUR - total_closed);
     assert_eq!(left, 128_100 * EUR);
     assert!(report.tx_bytes <= PACKET_DATA_SIZE);
+
+    // Everyone claims (any order, anyone may trigger): S1 EUR 3,100 and
+    // L EUR 13,500 into their payout accounts, the other three 0 with no
+    // account opened. What went into the vault comes out, to the cent.
+    assert_eq!((claims[S1], claims[L]), (3_100 * EUR, 13_500 * EUR));
+    assert_eq!(f.token_balance(&f.vault(2)), 16_600 * EUR);
+    let mut paid = 0u64;
+    for m in [L, M, S1, D, S2] {
+        let result = f.claim(2, m);
+        result.assert_success();
+        let event = result.claimed().expect("Claimed event");
+        assert_eq!(
+            (event.round, event.member, event.amount),
+            (f.round(2), f.members[m].address, claims[m]),
+            "claim of {}",
+            MEMBER_CODES[m]
+        );
+        assert!(f.member_round_account(2, m).claimed);
+        if claims[m] > 0 {
+            assert_eq!(f.token_balance(&f.payout_ata(m)), claims[m]);
+        } else {
+            assert!(f.svm.get_account(&f.payout_ata(m)).is_none());
+        }
+        paid += event.amount;
+    }
+    assert_eq!(paid, vault_in);
+    assert_eq!(f.token_balance(&f.vault(2)), 0, "the vault is empty after all claims");
 }
 
 /// Largest settle_round the program allows (plan sections 2 and 4.3): six
