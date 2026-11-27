@@ -233,7 +233,7 @@ Geçişli renkler · mor/mavi/neon · parlayan kenarlar ve "glow" · buzlu cam /
 - Tailwind v4: renkler, fontlar ve ölçek CSS değişkeni olarak `app/globals.css` içinde `@theme` altında; bileşenlerde ham hex yok.
 - shadcn/ui yalnızca erişilebilir ilkel parçalar için (Dialog, Tooltip, Slider'ın mantığı); görünümleri bu kılavuza göre tamamen yeniden stillendirilir. Varsayılan shadcn görünümü ekrana çıkmaz.
 - Kâğıt dokusu, kaşe aşınması ve tırtıklı kenar SVG/CSS ile; görsel dosya kullanılmaz.
-- Rakamlar: `Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2, minimumFractionDigits: 0 })`.
+- Rakamlar (§4 ile aynı; `app/lib/format.ts`): iki `Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 })` biçimlendiricisi. Kuruş sıfırsa `minimumFractionDigits: 0` (`€3,100`), değilse `minimumFractionDigits: 2` (`€3,100.50`; tek haneli `€3,100.5` asla çıkmaz).
 - Erişilebilirlik: tüm etkileşimler klavyeyle; odak halkası 2 px `ink` dış çizgi, 2 px boşluk; kaşelerin metni ekran okuyucuya `aria-label` ile verilir.
 
 ## 13. Bitirme kontrolü (her arayüz promptunun sonunda)

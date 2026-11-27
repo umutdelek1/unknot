@@ -17,3 +17,4 @@ __pycache__/
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
+app/AGENTS.md
