@@ -11,9 +11,14 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@unknot/ubl": "workspace:*",
+    "motion": "14.14.0",
     "next": "16.4.6",
+    "postcss": "8.5.34",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

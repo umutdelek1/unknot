@@ -1,0 +1,154 @@
+@import "tailwindcss";
+
+/*
+ * Unknot — "The Ledger". Source of truth: docs/DESIGN.md.
+ * Every color, font, type size, radius and spacing step lives under @theme.
+ * Components use the generated utilities; there are no raw hex values outside this block.
+ * Tailwind defaults for colors, radii and shadows are cleared so that off-spec utilities do not exist.
+ */
+@theme {
+  /* §3 colors */
+  --color-*: initial;
+  --color-paper: #f4f0e6;
+  --color-paper-raised: #fbf8f1;
+  --color-paper-sunk: #eae4d6;
+  --color-rule: #d8d0be;
+  --color-rule-strong: #b9ae96;
+  --color-ink: #1c1b19;
+  --color-ink-muted: #5e5a50;
+  --color-ink-faint: #8c8676;
+  --color-green-ink: #14532d;
+  --color-green-wash: #e3ede3;
+  --color-stamp-red: #b42318;
+  --color-red-wash: #f6e3df;
+  --color-amber-ink: #8a5a00;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* §4 fonts (the CSS variables are set by next/font in app/layout.tsx) */
+  --font-*: initial;
+  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-serif--font-variation-settings: "opsz" 96, "SOFT" 0;
+  --font-sans: var(--font-plex-sans), sans-serif;
+  --font-mono: var(--font-plex-mono), monospace;
+
+  /* §4 type scale: size / line height, weight and tracking per role */
+  --text-*: initial;
+  --text-display: 4.5rem;
+  --text-display--line-height: 4.75rem;
+  --text-display--font-weight: 600;
+  --text-h1: 2.5rem;
+  --text-h1--line-height: 2.75rem;
+  --text-h1--font-weight: 500;
+  --text-h2: 1.75rem;
+  --text-h2--line-height: 2.125rem;
+  --text-h2--font-weight: 500;
+  --text-h3: 1.25rem;
+  --text-h3--line-height: 1.75rem;
+  --text-h3--font-weight: 600;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.25rem;
+  --text-label: 0.75rem;
+  --text-label--line-height: 1rem;
+  --text-label--font-weight: 600;
+  --text-label--letter-spacing: 0.08em;
+  --text-mono: 0.9375rem;
+  --text-mono--line-height: 1.375rem;
+  --text-mono-small: 0.8125rem;
+  --text-mono-small--line-height: 1.125rem;
+  --text-button: 0.9375rem;
+  --text-button--line-height: 1.25rem;
+  --text-button--font-weight: 600;
+
+  /* §5 spacing: 4 px base. Used as p-4 = 16 px, gap-6 = 24 px, … */
+  --spacing: 0.25rem;
+
+  /* §5 radii: 2 px (inputs, buttons), 4 px (cards, slips). Nothing larger, except the seal circle. */
+  --radius-*: initial;
+  --radius-input: 2px;
+  --radius-card: 4px;
+  --radius-seal: 50%;
+
+  /* §11 no shadows, no blur */
+  --shadow-*: initial;
+  --blur-*: initial;
+  --drop-shadow-*: initial;
+
+  --container-page: 75rem;
+  --container-audit: 47.5rem;
+
+  /* §9 motion */
+  --ease-ink: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@layer base {
+  html {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5rem;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* §3 paper texture: 3 % SVG noise (feTurbulence, baseFrequency 0.9) over `paper`. */
+  body {
+    min-height: 100vh;
+    background-color: var(--color-paper);
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.03'/></svg>");
+    background-repeat: repeat;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  figure,
+  dl,
+  dd {
+    margin: 0;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* §12 focus ring: 2 px ink outline, 2 px offset */
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-paper-sunk);
+    color: var(--color-ink);
+  }
+}
+
+/* §4 figures: lining, tabular numerals wherever a number is the point */
+@utility figures {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Fraunces display: optical size 144 (§4: opsz 96-144) */
+@utility opsz-display {
+  font-variation-settings: "opsz" 144, "SOFT" 0;
+}
+
+/*
+ * §7.3 invoice slip: torn top edge. A row of 8 px half-circle teeth (16 px pitch) joined to a solid body,
+ * used as a CSS mask. Pure CSS/SVG, no image files.
+ */
+@utility slip-edge {
+  mask-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='8' viewBox='0 0 16 8'><path d='M0 8A8 8 0 0 1 16 8Z'/></svg>"),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1' viewBox='0 0 1 1' preserveAspectRatio='none'><rect width='1' height='1'/></svg>");
+  mask-repeat: repeat-x, no-repeat;
+  mask-position: top left, bottom left;
+  mask-size: 16px 8px, 100% calc(100% - 8px);
+}
