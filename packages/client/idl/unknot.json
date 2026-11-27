@@ -1,0 +1,1515 @@
+{
+  "address": "EKint63YteFp17EZtBtJSTK7kjcAEGKvyE9haJVQri6k",
+  "metadata": {
+    "name": "unknot",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Unknot: multilateral invoice set-off, verified on Solana"
+  },
+  "instructions": [
+    {
+      "name": "accept_invoice",
+      "docs": [
+        "4. Debtor's ops key accepts an invoice."
+      ],
+      "discriminator": [
+        251,
+        220,
+        98,
+        141,
+        138,
+        145,
+        2,
+        24
+      ],
+      "accounts": [
+        {
+          "name": "debtor_ops",
+          "signer": true
+        },
+        {
+          "name": "debtor"
+        },
+        {
+          "name": "invoice",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "add_member",
+      "docs": [
+        "2. Register a member (operator + the member's admin sign)."
+      ],
+      "discriminator": [
+        13,
+        116,
+        123,
+        130,
+        126,
+        198,
+        57,
+        34
+      ],
+      "accounts": [
+        {
+          "name": "operator",
+          "signer": true,
+          "relations": [
+            "cluster"
+          ]
+        },
+        {
+          "name": "admin",
+          "docs": [
+            "The member's admin key co-signs its registration."
+          ],
+          "signer": true
+        },
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "cluster"
+        },
+        {
+          "name": "member",
+          "docs": [
+            "A second registration of the same VAT hash fails with the System Program's",
+            "\"already in use\" error."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "cluster"
+              },
+              {
+                "kind": "arg",
+                "path": "vat_hash"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "vat_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "name",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "vat",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        },
+        {
+          "name": "ops_key",
+          "type": "pubkey"
+        },
+        {
+          "name": "payout_owner",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "create_invoice",
+      "docs": [
+        "3. Seller's ops key records an invoice."
+      ],
+      "discriminator": [
+        154,
+        170,
+        31,
+        135,
+        134,
+        100,
+        156,
+        146
+      ],
+      "accounts": [
+        {
+          "name": "seller_ops",
+          "signer": true
+        },
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "cluster"
+        },
+        {
+          "name": "seller"
+        },
+        {
+          "name": "debtor"
+        },
+        {
+          "name": "invoice",
+          "docs": [
+            "The seller's Member address is part of the seeds, so no other seller can",
+            "take this address; a second invoice with the same key fails with the",
+            "System Program's \"already in use\" error."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  105,
+                  110,
+                  118
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "cluster"
+              },
+              {
+                "kind": "account",
+                "path": "seller"
+              },
+              {
+                "kind": "arg",
+                "path": "inv_key"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "inv_key",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        },
+        {
+          "name": "due_ts",
+          "type": "i64"
+        },
+        {
+          "name": "ubl_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "deposit_budget",
+      "docs": [
+        "6. Member deposits (or tops up) its budget for the round; 0 is allowed."
+      ],
+      "discriminator": [
+        223,
+        255,
+        39,
+        1,
+        248,
+        232,
+        174,
+        183
+      ],
+      "accounts": [
+        {
+          "name": "ops",
+          "signer": true
+        },
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "round",
+          "writable": true
+        },
+        {
+          "name": "cluster"
+        },
+        {
+          "name": "member"
+        },
+        {
+          "name": "member_round",
+          "docs": [
+            "Opened by the first deposit of this member in this round; topping up is allowed."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "round"
+              },
+              {
+                "kind": "account",
+                "path": "member"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "mint are verified when the balance is read."
+          ],
+          "writable": true
+        },
+        {
+          "name": "source",
+          "docs": [
+            "program checks its mint and that `ops` owns it."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "init_cluster",
+      "docs": [
+        "1. Create a cluster; mint and token program are fixed here."
+      ],
+      "discriminator": [
+        144,
+        230,
+        5,
+        18,
+        93,
+        71,
+        133,
+        187
+      ],
+      "accounts": [
+        {
+          "name": "operator",
+          "signer": true
+        },
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "cluster",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  117,
+                  115,
+                  116,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "operator"
+              },
+              {
+                "kind": "arg",
+                "path": "cluster_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "cluster_id",
+          "type": "u64"
+        },
+        {
+          "name": "eligibility_delay_s",
+          "type": "i64"
+        },
+        {
+          "name": "min_window_s",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "open_round",
+      "docs": [
+        "5. Operator opens a round and fixes its solver; the vault is created idempotently."
+      ],
+      "discriminator": [
+        66,
+        235,
+        123,
+        240,
+        8,
+        35,
+        185,
+        159
+      ],
+      "accounts": [
+        {
+          "name": "operator",
+          "signer": true,
+          "relations": [
+            "cluster"
+          ]
+        },
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "cluster",
+          "writable": true
+        },
+        {
+          "name": "round",
+          "docs": [
+            "round_id = ++round_counter; the caller cannot choose it."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  117,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "cluster"
+              },
+              {
+                "kind": "account",
+                "path": "cluster.round_counter.saturating_add(1)",
+                "account": "Cluster"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "after the checks above, then its owner and mint are verified, so a vault",
+            "created in advance by anyone cannot block the round."
+          ],
+          "writable": true
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "solver",
+          "type": "pubkey"
+        },
+        {
+          "name": "funding_window_s",
+          "type": "i64"
+        },
+        {
+          "name": "settle_window_s",
+          "type": "i64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Cluster",
+      "discriminator": [
+        236,
+        225,
+        118,
+        228,
+        173,
+        106,
+        18,
+        60
+      ]
+    },
+    {
+      "name": "Invoice",
+      "discriminator": [
+        51,
+        194,
+        250,
+        114,
+        6,
+        104,
+        18,
+        164
+      ]
+    },
+    {
+      "name": "Member",
+      "discriminator": [
+        54,
+        19,
+        162,
+        21,
+        29,
+        166,
+        17,
+        198
+      ]
+    },
+    {
+      "name": "MemberRound",
+      "discriminator": [
+        71,
+        66,
+        204,
+        87,
+        106,
+        224,
+        252,
+        179
+      ]
+    },
+    {
+      "name": "Round",
+      "discriminator": [
+        87,
+        127,
+        165,
+        51,
+        73,
+        78,
+        116,
+        174
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "BudgetDeposited",
+      "discriminator": [
+        138,
+        228,
+        209,
+        153,
+        90,
+        187,
+        190,
+        103
+      ]
+    },
+    {
+      "name": "Claimed",
+      "discriminator": [
+        217,
+        192,
+        123,
+        72,
+        108,
+        150,
+        248,
+        33
+      ]
+    },
+    {
+      "name": "InvoiceAccepted",
+      "discriminator": [
+        59,
+        162,
+        55,
+        137,
+        181,
+        100,
+        73,
+        91
+      ]
+    },
+    {
+      "name": "InvoiceCreated",
+      "discriminator": [
+        189,
+        114,
+        235,
+        219,
+        193,
+        125,
+        47,
+        54
+      ]
+    },
+    {
+      "name": "InvoiceDisputed",
+      "discriminator": [
+        238,
+        232,
+        225,
+        251,
+        26,
+        254,
+        124,
+        208
+      ]
+    },
+    {
+      "name": "InvoiceReduced",
+      "discriminator": [
+        76,
+        4,
+        167,
+        223,
+        73,
+        254,
+        221,
+        198
+      ]
+    },
+    {
+      "name": "InvoiceVetoed",
+      "discriminator": [
+        251,
+        29,
+        63,
+        75,
+        74,
+        47,
+        53,
+        51
+      ]
+    },
+    {
+      "name": "MemberAdded",
+      "discriminator": [
+        198,
+        220,
+        228,
+        196,
+        92,
+        235,
+        240,
+        79
+      ]
+    },
+    {
+      "name": "RoundAborted",
+      "discriminator": [
+        90,
+        160,
+        161,
+        65,
+        133,
+        85,
+        69,
+        76
+      ]
+    },
+    {
+      "name": "RoundSettled",
+      "discriminator": [
+        249,
+        225,
+        66,
+        54,
+        157,
+        200,
+        234,
+        222
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "InvalidTokenProgram",
+      "msg": "Token program must be SPL Token or Token-2022 and own the mint"
+    },
+    {
+      "code": 6001,
+      "name": "UnsupportedMint",
+      "msg": "Mint is not supported (Token-2022 mints must have no extensions) or does not match the cluster"
+    },
+    {
+      "code": 6002,
+      "name": "SelfInvoice",
+      "msg": "Seller and debtor are the same member"
+    },
+    {
+      "code": 6003,
+      "name": "NotCentMultiple",
+      "msg": "Amount must be a positive multiple of one cent"
+    },
+    {
+      "code": 6004,
+      "name": "NotDebtor",
+      "msg": "Signer is not the debtor of this invoice"
+    },
+    {
+      "code": 6005,
+      "name": "Unauthorized",
+      "msg": "Signer is not authorized for this action"
+    },
+    {
+      "code": 6006,
+      "name": "MemberNotActive",
+      "msg": "Member is not active"
+    },
+    {
+      "code": 6007,
+      "name": "WrongCluster",
+      "msg": "Account belongs to another cluster"
+    },
+    {
+      "code": 6008,
+      "name": "InvalidInvoiceStatus",
+      "msg": "Invoice status does not allow this action"
+    },
+    {
+      "code": 6009,
+      "name": "RoundAlreadyActive",
+      "msg": "Cluster already has an active round"
+    },
+    {
+      "code": 6010,
+      "name": "WindowTooShort",
+      "msg": "Window or delay is shorter than allowed"
+    },
+    {
+      "code": 6011,
+      "name": "WrongPhase",
+      "msg": "Round is not in the required state"
+    },
+    {
+      "code": 6012,
+      "name": "DeadlinePassed",
+      "msg": "Deadline has passed"
+    },
+    {
+      "code": 6013,
+      "name": "DeadlineNotReached",
+      "msg": "Deadline has not been reached"
+    },
+    {
+      "code": 6014,
+      "name": "NotSolver",
+      "msg": "Signer is not the round's solver"
+    },
+    {
+      "code": 6015,
+      "name": "AccountsNotSorted",
+      "msg": "Accounts are not in strictly ascending address order"
+    },
+    {
+      "code": 6016,
+      "name": "TooManyInvoices",
+      "msg": "Too many invoices in one settlement"
+    },
+    {
+      "code": 6017,
+      "name": "InvalidAccount",
+      "msg": "Invalid account (owner, discriminator, writability or count)"
+    },
+    {
+      "code": 6018,
+      "name": "WrongRound",
+      "msg": "Account belongs to another round"
+    },
+    {
+      "code": 6019,
+      "name": "MemberMismatch",
+      "msg": "Member accounts do not match the invoice"
+    },
+    {
+      "code": 6020,
+      "name": "NotYetEligible",
+      "msg": "Invoice is not yet eligible"
+    },
+    {
+      "code": 6021,
+      "name": "NotDue",
+      "msg": "Invoice is not due"
+    },
+    {
+      "code": 6022,
+      "name": "ExceedsOutstanding",
+      "msg": "Amount exceeds the outstanding amount"
+    },
+    {
+      "code": 6023,
+      "name": "BudgetDeficit",
+      "msg": "Settlement exceeds a member's budget"
+    },
+    {
+      "code": 6024,
+      "name": "NonZeroNetSum",
+      "msg": "Net positions do not sum to zero"
+    },
+    {
+      "code": 6025,
+      "name": "AlreadyClaimed",
+      "msg": "Already claimed"
+    },
+    {
+      "code": 6026,
+      "name": "WrongPayoutAccount",
+      "msg": "Destination is not the member's payout account"
+    },
+    {
+      "code": 6027,
+      "name": "BadVault",
+      "msg": "Vault is not the round's associated token account"
+    },
+    {
+      "code": 6028,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow"
+    }
+  ],
+  "types": [
+    {
+      "name": "BudgetDeposited",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "member",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "docs": [
+              "Increase of the vault balance caused by this deposit."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "budget",
+            "docs": [
+              "Member's budget in this round after the deposit."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Claimed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "member",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cluster",
+      "docs": [
+        "Seeds: [\"cluster\", operator, cluster_id (u64 LE)]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "operator",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "docs": [
+              "Fixed at init: the only mint this cluster's rounds accept."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "token_program",
+            "docs": [
+              "Fixed at init: SPL Token or Token-2022 (no extensions)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "eligibility_delay_s",
+            "type": "i64"
+          },
+          {
+            "name": "min_window_s",
+            "type": "i64"
+          },
+          {
+            "name": "round_counter",
+            "type": "u64"
+          },
+          {
+            "name": "active_round",
+            "docs": [
+              "Id of the round in Funding, 0 = none."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Invoice",
+      "docs": [
+        "Seeds: [\"inv\", cluster, seller Member, inv_key]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "cluster",
+            "type": "pubkey"
+          },
+          {
+            "name": "inv_key",
+            "docs": [
+              "sha256(normalize(invoice number) || 0x00 || year)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "seller",
+            "docs": [
+              "Seller (creditor) Member account."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "debtor",
+            "docs": [
+              "Debtor Member account."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "docs": [
+              "6-decimal base units, cent multiple."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "outstanding",
+            "type": "u64"
+          },
+          {
+            "name": "due_ts",
+            "type": "i64"
+          },
+          {
+            "name": "ubl_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "InvoiceStatus"
+              }
+            }
+          },
+          {
+            "name": "accepted_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InvoiceAccepted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "invoice",
+            "type": "pubkey"
+          },
+          {
+            "name": "debtor",
+            "type": "pubkey"
+          },
+          {
+            "name": "accepted_at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InvoiceCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "cluster",
+            "type": "pubkey"
+          },
+          {
+            "name": "invoice",
+            "type": "pubkey"
+          },
+          {
+            "name": "seller",
+            "type": "pubkey"
+          },
+          {
+            "name": "debtor",
+            "type": "pubkey"
+          },
+          {
+            "name": "inv_key",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "due_ts",
+            "type": "i64"
+          },
+          {
+            "name": "ubl_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "InvoiceDisputed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "invoice",
+            "type": "pubkey"
+          },
+          {
+            "name": "disputed",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InvoiceReduced",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "invoice",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "new_outstanding",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InvoiceStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Created"
+          },
+          {
+            "name": "Accepted"
+          },
+          {
+            "name": "Vetoed"
+          },
+          {
+            "name": "Disputed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InvoiceVetoed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "invoice",
+            "type": "pubkey"
+          },
+          {
+            "name": "debtor",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Member",
+      "docs": [
+        "Seeds: [\"member\", cluster, vat_hash]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "cluster",
+            "type": "pubkey"
+          },
+          {
+            "name": "vat_hash",
+            "docs": [
+              "sha256(normalize(VAT number)); normalization happens on the client."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "name",
+            "docs": [
+              "Display name written by the operator (UTF-8, zero-padded)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "vat",
+            "docs": [
+              "Normalized VAT number (ASCII, zero-padded); sha256 of it equals `vat_hash`."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "ops_key",
+            "type": "pubkey"
+          },
+          {
+            "name": "payout_owner",
+            "docs": [
+              "Fixed at registration: claims go only to ATA(payout_owner, mint, token_program)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "MemberStatus"
+              }
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MemberAdded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "cluster",
+            "type": "pubkey"
+          },
+          {
+            "name": "member",
+            "type": "pubkey"
+          },
+          {
+            "name": "vat_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "name",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "vat",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "ops_key",
+            "type": "pubkey"
+          },
+          {
+            "name": "payout_owner",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MemberRound",
+      "docs": [
+        "Seeds: [\"mr\", round, member]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "member",
+            "type": "pubkey"
+          },
+          {
+            "name": "budget",
+            "type": "u64"
+          },
+          {
+            "name": "net",
+            "type": "i128"
+          },
+          {
+            "name": "claimed",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MemberStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Active"
+          },
+          {
+            "name": "Suspended"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Round",
+      "docs": [
+        "Seeds: [\"round\", cluster, round_id (u64 LE)]. round_id = ++cluster.round_counter."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "cluster",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "state",
+            "type": {
+              "defined": {
+                "name": "RoundState"
+              }
+            }
+          },
+          {
+            "name": "solver",
+            "type": "pubkey"
+          },
+          {
+            "name": "cutoff_ts",
+            "type": "i64"
+          },
+          {
+            "name": "funding_deadline",
+            "type": "i64"
+          },
+          {
+            "name": "settle_deadline",
+            "type": "i64"
+          },
+          {
+            "name": "total_budget",
+            "type": "u64"
+          },
+          {
+            "name": "total_x",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RoundAborted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RoundSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round",
+            "type": "pubkey"
+          },
+          {
+            "name": "invoices",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "SettledInvoice"
+                }
+              }
+            }
+          },
+          {
+            "name": "total_x",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RoundState",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Funding"
+          },
+          {
+            "name": "Settled"
+          },
+          {
+            "name": "Aborted"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SettledInvoice",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "invoice",
+            "type": "pubkey"
+          },
+          {
+            "name": "x",
+            "type": "u64"
+          },
+          {
+            "name": "prev_outstanding",
+            "docs": [
+              "Outstanding amount before this settlement."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    }
+  ]
+}
