@@ -1,0 +1,21 @@
+{
+  "name": "@unknot/client",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p .",
+    "codama": "echo \"codama: no IDL-based client yet\""
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

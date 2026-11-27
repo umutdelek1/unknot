@@ -149,7 +149,7 @@ Varsayımlar: v0 işlem, ALT yok, relayer ücret ödeyici + çözücü imzacı, 
 | S16 | Demo akışı | Video kancasındaki €260 / €20 grafiği zincirden gelmiyor, oysa DESIGN "sabit demo rakamı yok" diyor | Kanca ürün ekranı değil, "illustration" etiketli bir slayt; kural ürün ekranları için geçerli |
 | S17 | Arayüz (ip grafiği) | "Kapanan döngüler sırayla" isteniyor ama olayda döngü yok | İstemci tarafında akış ayrıştırma (x'leri ve kasa düğümü K'yi döngülere böl, adres sırasıyla deterministik); `packages/client` içinde küçük bir fonksiyon. SPEC değişikliği gerekmez |
 | S18 | Repo kontrol listesi | `solana-verify` doğrulanabilir derlemesi Docker istiyor; bulut konteynerinde Docker yok | Doğrulanabilir derleme pazar günü GitHub Actions'ta (Docker var) ya da yerel WSL'de |
-| S19 | (operasyon) | Program kimliği ve güncelleme yetkisi anahtarları bulut konteyneri silinince kaybolur, repoya da konamaz | Deploy kullanıcının bilgisayarından (WSL, `~/.config/unknot/`) ya da oturuma bağlanan bilgisayar klasöründen yapılır; bulut oturumları yalnızca derler ve test eder. Sunucu anahtarları Vercel ortam değişkenlerinde (§6b) |
+| S19 | (operasyon) | Program kimliği ve güncelleme yetkisi anahtarları bulut konteyneri silinince kaybolur, repoya da konamaz | Deploy bulut oturumundan yapılır. Program anahtarı ve deploy cüzdanı anahtarı repoya girmez; bulut ortamının environment variables alanında `UNKNOT_PROGRAM_KEYPAIR` ve `UNKNOT_DEPLOYER_KEYPAIR` (JSON dizi) olarak saklanır. `scripts/cloud-setup.sh` bunlar tanımlıysa `target/deploy/unknot-keypair.json` ve `~/.config/solana/id.json` dosyalarına yazar (izin 600). Sunucu anahtarları (relayer, çözücü, operatör, musluk) Vercel ortam değişkenlerinde (§6b) |
 
 ## 4. Monorepo ve test stratejisi
 
@@ -244,7 +244,7 @@ Komutlar (CLAUDE.md ile aynı): `anchor build && cargo test -p unknot`, `pnpm -r
 | --- | --- | --- |
 | Cuma öğleden önce | P0 iskelet → state, hatalar, olaylar → talimat 1–6 + mutlu yol testleri | `packages/ubl`: ayrıştırıcı (yalnızca PayableAmount; EUR değilse ret; DueDate, satıcı ve alıcı KDV numarası zorunlu; Credit Note), normalize, invKey, vatHash, ublHash. Testler: `~/unknot-refs/peppol-bis-invoice-3/rules/examples/*.xml` dosyaları ve hatalı örnekler |
 | Cuma öğleden sonra | Talimat 7–10 → çekirdek üçlü (1, 3, 5) + demo turu testleri → CU ölçümü | 10 demo UBL dosyası `gen-ubl-fixtures.ts` ile `demo_expected.json`'dan üretilir: kurgusal Belçika firmaları, geçerli BE KDV (mod 97), vadeler gün tablosuna uygun, "fictional" notu. Peppol doğrulayıcısından geçirilir (çevrimiçi; ya da Java mevcut olduğu için yerelde Schematron) |
-| Cuma akşamı | Devnet deploy (kullanıcının makinesinden, S19) + `bootstrap-devnet.ts`: Tur 1 €33,000 | `app/` iskeleti: Tailwind v4 `@theme` token'ları, fontlar, kâğıt dokusu; Masthead, Stamp, InvoiceSlip, LedgerTable, AccountCard, RoundRail, düğmeler, boş/yükleniyor/hata durumları; yalnızca geliştirmede açık `/styleguide` sayfası; DESIGN §13 taraması |
+| Cuma akşamı | Devnet deploy (bulut oturumundan, S19) + `bootstrap-devnet.ts`: Tur 1 €33,000 | `app/` iskeleti: Tailwind v4 `@theme` token'ları, fontlar, kâğıt dokusu; Masthead, Stamp, InvoiceSlip, LedgerTable, AccountCard, RoundRail, düğmeler, boş/yükleniyor/hata durumları; yalnızca geliştirmede açık `/styleguide` sayfası; DESIGN §13 taraması |
 | **22:00 kapısı** | Testler 1, 3, 5 geçiyor; devnet'te Tur 1 €33,000 kapanıyor | (Kapı geçilemezse Oturum 2 Should işlere başlamaz) |
 | Cumartesi | Kalan 15 saldırı testi ve ek testler; Codama istemcisi; `round-input.ts`; relayer ve sandbox API'leri; IDL yükleme; EURC turu; (Should) reduce ve set_ops_key | Sabah ilk iş: likidite sürgüsü (çözücü tarayıcıda) ve ip grafiği. Ardından Cluster, Round, Fraud desk ve Audit ekranları `packages/client` ile bağlanır |
 | **21:00 kapısı** | Devnet'te uçtan uca kesintisiz akış; video taslağı | |
@@ -323,19 +323,19 @@ SPEC'i yalnızca proje sahibi değiştirir. "Kabul edildi" olan maddeler SPEC'e 
 | --- | --- | --- | --- | --- |
 | P1 | Member'a `name: [u8;32]` ve `vat: [u8;16]` (düz metin, gösterim için); `add_member`'da operatör yazar, üyenin admin imzası zaten talimatta var | "Satıcının doğrulanmış adı zincirden" ve kartta KDV no (S5) | Kabul | **Kabul edildi (27 Kasım)** |
 | P2 | Olaylar: InvoiceReduced {invoice, amount, new_outstanding}, InvoiceVetoed, InvoiceDisputed {disputed}, MemberAdded | Doğrulama sayfasının geriye doğru kurulumu (S4) | Kabul | **Kabul edildi (27 Kasım)**: eksik olayların hepsi eklenir |
-| P3 | settle_round verisinin biçimi: `legs: Vec<{debtor_mr: u8, seller_mr: u8, x: u64}>`; `n_mr = remaining − legs`; MemberRound sınırı 12 | Belirsizlik (S1, S13) | Kabul (çözücü zaten bu biçimde) | Karar bekliyor |
-| P4 | Gün tanımı `floor((cutoff_ts − due_ts)/86400)`; due_ts = DueDate 00:00 UTC; inv_key yılı = IssueDate yılı; çözücü `oldest-first` | S8, S9, §6c | Kabul | Karar bekliyor |
+| P3 | settle_round verisinin biçimi: `legs: Vec<{debtor_mr: u8, seller_mr: u8, x: u64}>`; `n_mr = remaining − legs`; MemberRound sınırı 12 | Belirsizlik (S1, S13) | Kabul (çözücü zaten bu biçimde) | **Kabul edildi (27 Kasım)** |
+| P4 | Gün tanımı `floor((cutoff_ts − due_ts)/86400)`; due_ts = DueDate 00:00 UTC; inv_key yılı = IssueDate yılı; çözücü `oldest-first` | S8, S9, §6c | Kabul | **Kabul edildi (27 Kasım)** |
 | P5 | `ZeroAmount` hatası (amount ya da x = 0) | Hata listesinde karşılığı yok (S10) | Ekleme; yerine NotCentMultiple kullan (liste sabit kalsın) | **Karar verildi (27 Kasım)**: yeni hata yok, NotCentMultiple |
 | P6 | (geri çekildi) | Peppol yanıtları arasında çelişki yok (S6) | — | **Geri çekildi** |
 | P7 | Gerçek EURC turu 1/1000 ölçekli demo faturalarıyla | Musluk sınırı (S7) | Kabul; musluk sınırı bugün doğrulanır | **Kabul edildi (27 Kasım)** |
-| P8 | Kum havuzu pencereleri: uygunluk 15, fon 30, kapanış 600 sn | §6d | Kabul | Karar bekliyor |
-| P9 | settle_round'da faturalar için de yazılabilirlik kontrolü; hata eşlemesi §1.5 | S2, S3 | Kabul | Karar bekliyor |
-| P10 | `dispute`/`undispute` tek talimat: `set_dispute(bool)` | Sade IDL | Kabul | Karar bekliyor |
+| P8 | Kum havuzu pencereleri: uygunluk 15, fon 30, kapanış 600 sn | §6d | Kabul | **Kabul edildi (27 Kasım)** |
+| P9 | settle_round'da faturalar için de yazılabilirlik kontrolü; hata eşlemesi §1.5 | S2, S3 | Kabul | **Kabul edildi (27 Kasım)** |
+| P10 | `dispute`/`undispute` tek talimat: `set_dispute(bool)` | Sade IDL | Kabul | **Kabul edildi (27 Kasım)** |
 
 ## 8. Açık riskler ve bugün doğrulanacaklar
 
 1. **Devnet SOL:** program deploy (yaklaşık 2–3 SOL) + relayer (3–5 SOL). Musluk sınırları nedeniyle hemen toplanmaya başlanmalı.
-2. **Anahtar saklama (S19):** program, güncelleme yetkisi ve sunucu anahtarları kullanıcının makinesinde oluşturulup saklanır; bulut oturumu silinince kaybolmamalı.
+2. **Anahtar saklama (S19):** deploy bulut oturumundan yapılır; program anahtarı ve deploy cüzdanı anahtarı repoya girmez, bulut ortamının environment variables alanında `UNKNOT_PROGRAM_KEYPAIR` ve `UNKNOT_DEPLOYER_KEYPAIR` (JSON dizi) olarak saklanır; `scripts/cloud-setup.sh` bunları `target/deploy/unknot-keypair.json` ve `~/.config/solana/id.json` dosyalarına yazar (izin 600).
 3. **anchor-litesvm 0.4.0 çalışma zamanı:** derleme uyumu doğrulandı; altındaki LiteSVM 0.11'in SIMD-0312'yi çalıştırıp çalıştırmadığı ilk testte görülecek. Desteklemiyorsa §4.3'teki yedek.
 4. **EURC devnet mint'inin token programı ve musluk sınırı:** `scripts/` içinde bir kontrol.
 5. **Codama `renderers-js` sürümü ile `@solana/kit` ana sürümü** eşleşmeli; ilk `pnpm codama` çalıştırmasında sabitlenir.

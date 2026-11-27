@@ -6,6 +6,8 @@
 # Installs: Solana CLI 4.1.2, Anchor 1.2.2 (avm, built from source),
 # platform-tools v1.57, numpy/scipy/networkx, reference repos in
 # ~/unknot-refs (anchor pinned to v1.2.2) and the solana-dev skill.
+# If UNKNOT_PROGRAM_KEYPAIR / UNKNOT_DEPLOYER_KEYPAIR (JSON arrays) are set, it
+# writes target/deploy/unknot-keypair.json and ~/.config/solana/id.json (mode 600).
 #
 # Runs from the SessionStart hook in .claude/settings.json (in background,
 # log: /tmp/cloud-setup.log). Can also be run by hand.
@@ -42,6 +44,28 @@ flock -n 9 || { echo "another cloud-setup run is in progress; exiting"; exit 0; 
 
 log() { echo "[cloud-setup $(date +%H:%M:%S)] $*"; }
 START=$(date +%s)
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# --- Deploy keypairs from environment variables ----------------------------
+# Keypairs never live in the repo. They are stored in the cloud environment's
+# environment variables as JSON arrays (64 bytes) and written to disk here.
+# Values are never printed.
+write_keypair() { # <env var name> <destination file>
+  local var="$1" dest="$2" content="${!1:-}"
+  [ -n "$content" ] || return 0
+  if ! printf '%s' "$content" | python3 -I -c 'import json,sys; a=json.load(sys.stdin); assert isinstance(a,list) and len(a)==64 and all(type(b) is int and 0<=b<256 for b in a)' 2>/dev/null; then
+    log "$var is set but is not a JSON array of 64 bytes; ignoring it"
+    return 0
+  fi
+  if [ "$(cat "$dest" 2>/dev/null)" != "$content" ]; then
+    mkdir -p "$(dirname "$dest")"
+    (umask 077; printf '%s\n' "$content" > "$dest")
+    log "wrote $dest from $var"
+  fi
+  chmod 600 "$dest"
+}
+write_keypair UNKNOT_PROGRAM_KEYPAIR "$REPO_ROOT/target/deploy/unknot-keypair.json"
+write_keypair UNKNOT_DEPLOYER_KEYPAIR "$HOME/.config/solana/id.json"
 
 # --- PATH in shell profiles ------------------------------------------------
 for rc in "$HOME/.bashrc" "$HOME/.profile"; do
