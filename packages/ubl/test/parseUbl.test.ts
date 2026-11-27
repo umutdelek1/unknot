@@ -197,3 +197,11 @@ test("Peppol examples: every file in rules/examples is either parsed or rejected
     }
   }
 });
+
+test("freeTextNames reads the names the file writes, and never throws", async () => {
+  const { freeTextNames } = await import("../src/index.ts");
+  const { readFileSync } = await import("node:fs");
+  const xml = readFileSync(new URL("../fixtures/demo/inv-00-S1-to-M.xml", import.meta.url));
+  assert.deepEqual(freeTextNames(new Uint8Array(xml)), { seller: "Ravelstein Staal BV", buyer: "Kantelberg Machinebouw NV" });
+  assert.deepEqual(freeTextNames(new TextEncoder().encode("not xml")), { seller: null, buyer: null });
+});

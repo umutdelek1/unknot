@@ -1,0 +1,98 @@
+// Browser → server calls. Errors carry the Anchor error name (SPEC "Hata kodları") when the
+// program refused something, so the screens can show it by name.
+
+import type { Address } from "@solana/kit";
+import { customErrorCode, unknotErrorName } from "@unknot/client";
+
+export interface SandboxConfig {
+  program: Address;
+  /** Fee payer of every relayed transaction. */
+  relayer: Address;
+  mint: Address;
+  network: "devnet" | "localnet";
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  /** SPEC error name (e.g. "BudgetDeficit", "DuplicateInvoice") when the program refused the transaction. */
+  readonly programError: string | null;
+  constructor(status: number, code: string, message: string, programError: string | null) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.programError = programError;
+  }
+  /** What the screen prints: the program's name for a rejection, the message otherwise. */
+  get display(): string {
+    return this.programError ?? this.message;
+  }
+}
+
+/** System Program "already in use" (a second create_invoice with the same number) is shown as DuplicateInvoice. */
+export function programErrorName(details: { err?: unknown; logs?: readonly string[] | null; error?: unknown } | undefined): string | null {
+  if (!details) return null;
+  const code = customErrorCode(details.err);
+  if (code !== null) {
+    const name = unknotErrorName(code);
+    if (name) return name;
+    if (code === 0 && details.logs?.some((l) => /already in use/i.test(l))) return "DuplicateInvoice";
+  }
+  return typeof details.error === "string" && /^[A-Z][a-z]+(?:[A-Z][a-z]+)*$/.test(details.error) ? details.error : null;
+}
+
+async function call<T>(method: "GET" | "POST", path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: body === undefined ? headers : { "content-type": "application/json", ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "NETWORK", "The server did not answer.", null);
+  }
+  const text = await res.text();
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    // not JSON: reported below
+  }
+  if (!res.ok) {
+    const b = (parsed ?? {}) as { error?: string; message?: string; details?: { err?: unknown; logs?: string[] | null; error?: unknown }; logs?: string[] };
+    const programError = programErrorName(b.details ?? { error: b.error, logs: b.logs });
+    throw new ApiError(res.status, b.error ?? "HTTP_ERROR", b.message ?? `Request failed (${res.status}).`, programError);
+  }
+  return parsed as T;
+}
+
+export const getConfig = () => call<SandboxConfig>("GET", "/api/sandbox/config");
+
+export interface CreatedCluster {
+  cluster: Address;
+  signature: string;
+  token: string;
+}
+export const createClusterOnServer = () => call<CreatedCluster>("POST", "/api/sandbox/cluster", {});
+
+export const TOKEN_HEADER = "x-cluster-token";
+
+export interface MemberRequest {
+  cluster: Address;
+  admin: Address;
+  opsKey: Address;
+  name: string;
+  vat: string;
+}
+export const addMemberOnServer = (token: string, req: MemberRequest) =>
+  call<{ transaction: string; member: Address }>("POST", "/api/operator/add-member", req, { [TOKEN_HEADER]: token });
+
+export const openRoundOnServer = (token: string, cluster: Address) =>
+  call<{ signature: string; round: Address; roundId: string }>("POST", "/api/operator/open-round", { cluster }, { [TOKEN_HEADER]: token });
+
+export const settleOnServer = (round: Address) =>
+  call<{ signature: string; closed: string; cashUsed: string }>("POST", "/api/solver/settle", { round });
+
+export const relayOnServer = (transaction: string) => call<{ signature: string }>("POST", "/api/relay", { transaction });

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Fraunces, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import type { ReactNode } from "react";
+import { AppChrome } from "@/components/sandbox/AppChrome";
+import { SandboxProvider } from "@/components/sandbox/SandboxProvider";
 import { InkDefs } from "@/components/ui/InkDefs";
 import "./globals.css";
 
@@ -37,7 +39,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${fraunces.variable} ${plexSans.variable} ${plexMono.variable}`}>
       <body className="font-sans text-body text-ink">
         <InkDefs />
-        {children}
+        <SandboxProvider>
+          <AppChrome>{children}</AppChrome>
+        </SandboxProvider>
       </body>
     </html>
   );

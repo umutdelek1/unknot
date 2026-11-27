@@ -1,4 +1,4 @@
-// POST /api/operator/add-member
+// POST /api/operator/add-member   (header x-cluster-token, issued by /api/sandbox/cluster)
 //   { cluster, admin, opsKey, payoutOwner?, name, vat } → { transaction, member }
 //
 // add_member needs the operator, the member's admin and the payer (plan section 6b):
@@ -20,6 +20,7 @@ import {
 import { deriveMemberPda, fetchMaybeCluster, getAddMemberInstruction } from "@unknot/client";
 import { normalizeVat, vatHash } from "@unknot/ubl";
 import { addr, BadRequest, errorResponse, json, limited, readJson, str } from "../../_lib/http.ts";
+import { requireClusterToken } from "../../_lib/cluster-token.ts";
 import { serverRpc, serverSigner } from "../../_lib/server-env.ts";
 
 export const runtime = "nodejs";
@@ -43,6 +44,7 @@ export async function POST(req: Request): Promise<Response> {
   try {
     const body = await readJson(req);
     const cluster = addr(body, "cluster");
+    requireClusterToken(req, cluster);
     const admin = addr(body, "admin");
     const opsKey = addr(body, "opsKey");
     const payoutOwner = body.payoutOwner === undefined ? admin : addr(body, "payoutOwner");

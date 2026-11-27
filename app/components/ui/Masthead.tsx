@@ -25,7 +25,7 @@ export function Masthead({ clusterName, network = "devnet", chainTime, untieKey,
       <div className="mx-auto grid max-w-page grid-cols-[1fr_auto_1fr] items-center gap-6 px-6 py-4">
         <Logo untieKey={untieKey} className="justify-self-start" />
         <p className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
-          Cluster · {clusterName === null ? EM_DASH : clusterName} · {network}
+          Cluster · <span className="font-mono normal-case tracking-normal">{clusterName === null ? EM_DASH : clusterName}</span> · {network}
         </p>
         <div className="flex items-center gap-4 justify-self-end">
           <ChainClock unixSeconds={chainTime} />

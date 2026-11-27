@@ -68,7 +68,6 @@ import {
   getClaimInstruction,
   getCreateInvoiceInstruction,
   getDepositBudgetInstruction,
-  getInitClusterInstruction,
   loadOrCreateSandbox,
   RoundState,
   sandboxSigners,
@@ -183,15 +182,19 @@ async function waitForChainTime(t: bigint): Promise<void> {
 
 // Route handlers, imported after the environment is set.
 type Handler = (request: Request) => Promise<Response>;
-let routes: { addMember: Handler; relay: Handler; openRound: Handler; settle: Handler };
+let routes: { cluster: Handler; addMember: Handler; relay: Handler; openRound: Handler; settle: Handler };
 let relayerAddress: Address;
 const relayerPlaceholder = (a: Address) => createNoopSigner(a);
 
-async function call(handler: Handler, body: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
+async function call(
+  handler: Handler,
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<{ status: number; json: Record<string, unknown> }> {
   const response = await handler(
     new Request("http://localhost/api", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify(body),
     }),
   );
@@ -272,42 +275,43 @@ test("sandbox end to end on a local validator: two demo rounds through the API r
     UNKNOT_RELAYER_KEYPAIR: relayer.json,
     UNKNOT_FAUCET_KEYPAIR: faucet.json,
     NEXT_PUBLIC_TEURC_MINT: mint.signer.address,
+    UNKNOT_CLUSTER_TOKEN_SECRET: "e2e-local-validator-cluster-token-secret-0123456789",
   });
   relayerAddress = relayer.signer.address;
   routes = {
+    cluster: (await import("../app/api/sandbox/cluster/route.ts")).POST,
     addMember: (await import("../app/api/operator/add-member/route.ts")).POST,
     relay: (await import("../app/api/relay/route.ts")).POST,
     openRound: (await import("../app/api/operator/open-round/route.ts")).POST,
     settle: (await import("../app/api/solver/settle/route.ts")).POST,
   };
 
-  // ---- cluster (as the operator), browser keys, add_member ---------------------------
-  const clusterId = 7n;
-  const [cluster] = await deriveClusterPda(operator.signer.address, clusterId);
-  await sendDirect(relayer.signer, [
-    getInitClusterInstruction({
-      operator: operator.signer,
-      payer: relayer.signer,
-      cluster,
-      mint: mint.signer.address,
-      tokenProgram: TOKEN_PROGRAM_ADDRESS,
-      systemProgram: SYSTEM_PROGRAM,
-      clusterId,
-      eligibilityDelayS: 15n,
-      minWindowS: 15n,
-    }),
-  ]);
+  // ---- cluster (POST /api/sandbox/cluster: operator signs, relayer pays), browser keys, add_member ----
+  const created = await call(routes.cluster, {});
+  assert.equal(created.status, 200, JSON.stringify(created.json));
+  const cluster = created.json.cluster as Address;
+  const [expectedCluster] = await deriveClusterPda(operator.signer.address, BigInt(created.json.clusterId as string));
+  assert.equal(cluster, expectedCluster);
+  const token = { "x-cluster-token": created.json.token as string };
+  // Without the token the operator routes refuse to act for the cluster.
+  const noToken = await call(routes.openRound, { cluster }, { "x-forwarded-for": "198.51.100.200" });
+  assert.equal(noToken.status, 401);
+  assert.equal(noToken.json.error, "CLUSTER_TOKEN_INVALID");
   const keys: Record<SandboxRole, MemberSigners> = await sandboxSigners(loadOrCreateSandbox(null));
   const vats: Record<SandboxRole, string> = { M: "BE 0100.000.001", S1: "BE0100111112", S2: "BE0100222223", L: "BE0100333334", D: "BE0100444445" };
   const member = {} as Record<SandboxRole, Address>;
   for (const role of SANDBOX_ROLES) {
-    const prepared = await call(routes.addMember, {
-      cluster,
-      admin: keys[role].admin.address,
-      opsKey: keys[role].ops.address,
-      name: `Fictional ${role} BV`,
-      vat: vats[role],
-    });
+    const prepared = await call(
+      routes.addMember,
+      {
+        cluster,
+        admin: keys[role].admin.address,
+        opsKey: keys[role].ops.address,
+        name: `Fictional ${role} BV`,
+        vat: vats[role],
+      },
+      token,
+    );
     assert.equal(prepared.status, 200, JSON.stringify(prepared.json));
     member[role] = prepared.json.member as Address;
     // The admin co-signs in the browser; the relayer signs last.
@@ -353,11 +357,18 @@ test("sandbox end to end on a local validator: two demo rounds through the API r
 
   // ---- a round: open, deposit, settle, claim ---------------------------------------------
   async function runRound(roundId: bigint, budgets: Record<SandboxRole, bigint>) {
-    const opened = await call(routes.openRound, { cluster });
+    // Each round from its own client address: the double-click checks add requests, and the
+    // per-IP limits of open-round and settle (6 a minute) are not what this test is about.
+    const from = { "x-forwarded-for": `198.51.100.${roundId}` };
+    const asOperator = { ...token, ...from };
+    // A double click: both requests answer after confirmation with the same single transaction.
+    const [opened, twin] = await Promise.all([call(routes.openRound, { cluster }, asOperator), call(routes.openRound, { cluster }, asOperator)]);
     assert.equal(opened.status, 200, JSON.stringify(opened.json));
+    assert.equal(twin.status, 200, JSON.stringify(twin.json));
+    assert.equal(twin.json.signature, opened.json.signature);
     assert.equal(opened.json.roundId, String(roundId));
     await confirm(opened.json.signature as Signature);
-    const again = await call(routes.openRound, { cluster });
+    const again = await call(routes.openRound, { cluster }, asOperator);
     assert.equal(again.status, 409);
     assert.equal(again.json.error, "RoundAlreadyActive");
     const [round] = await deriveRoundPda(cluster, roundId);
@@ -391,14 +402,19 @@ test("sandbox end to end on a local validator: two demo rounds through the API r
     }
 
     // Too early: the program's own check, reported by name.
-    const early = await call(routes.settle, { round });
+    const early = await call(routes.settle, { round }, from);
     assert.equal(early.status, 422, JSON.stringify(early.json));
     assert.equal(early.json.error, "DeadlineNotReached");
 
     await waitForChainTime(fundingDeadline);
-    const settled = await call(routes.settle, { round });
+    const [settled, settledTwin] = await Promise.all([call(routes.settle, { round }, from), call(routes.settle, { round }, from)]);
     assert.equal(settled.status, 200, JSON.stringify(settled.json));
+    assert.equal(settledTwin.status, 200, JSON.stringify(settledTwin.json));
+    assert.equal(settledTwin.json.signature, settled.json.signature);
     await confirm(settled.json.signature as Signature);
+    const settledAgain = await call(routes.settle, { round }, from);
+    assert.equal(settledAgain.status, 409);
+    assert.equal(settledAgain.json.error, "WrongPhase");
     const r = (await fetchRound(rpc, round)).data;
     assert.equal(r.state, RoundState.Settled);
     return { round, vault, settled: settled.json };

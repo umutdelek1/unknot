@@ -9,7 +9,7 @@ import {
   unknotInstructionName,
   UNKNOT_PROGRAM_ADDRESS,
 } from "@unknot/client";
-import { BadRequest, errorResponse, json, limited, readJson, str } from "../_lib/http.ts";
+import { BadRequest, envInt, errorResponse, json, limited, readJson, str } from "../_lib/http.ts";
 import { kitRelayRpc } from "../_lib/kit-rpc.ts";
 import { relayTransaction } from "../_lib/relay.ts";
 import { serverRpc, serverSigner } from "../_lib/server-env.ts";
@@ -18,7 +18,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Per IP per minute. A full sandbox setup is about 15 relayed transactions. */
-const RELAY_LIMIT_PER_MINUTE = 40;
+const RELAY_LIMIT_PER_MINUTE = envInt("UNKNOT_RELAY_LIMIT_PER_MINUTE", 40);
 
 export async function POST(req: Request): Promise<Response> {
   const blocked = limited(req, "relay", RELAY_LIMIT_PER_MINUTE);

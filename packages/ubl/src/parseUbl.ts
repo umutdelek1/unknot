@@ -182,6 +182,27 @@ export function parseUbl(rawXml: Uint8Array): ParsedUbl {
 }
 
 /**
+ * Party names as the file writes them: PartyLegalEntity/RegistrationName, else PartyName/Name.
+ * Free text, not verified by anything: the app shows it as secondary information next to the
+ * name the operator wrote on chain (Member.name). Never throws; unreadable → null.
+ */
+export function freeTextNames(rawXml: Uint8Array): { seller: string | null; buyer: string | null } {
+  try {
+    const root = parseXml(decode(rawXml)).documentElement;
+    const nameOf = (role: "AccountingSupplierParty" | "AccountingCustomerParty"): string | null => {
+      const party = child(child(root, CAC, role), CAC, "Party");
+      const registered = child(child(party, CAC, "PartyLegalEntity"), CBC, "RegistrationName");
+      const named = child(child(party, CAC, "PartyName"), CBC, "Name");
+      const el = registered ?? named;
+      return el ? textOf(el) || null : null;
+    };
+    return { seller: nameOf("AccountingSupplierParty"), buyer: nameOf("AccountingCustomerParty") };
+  } catch {
+    return { seller: null, buyer: null };
+  }
+}
+
+/**
  * Decimal EUR string → 6-decimal units. Accepts "1656.25", "1656.250000", "12". Rejects
  * signs, exponents, separators, anything that is not a whole number of cents, zero, and
  * values above u64::MAX.

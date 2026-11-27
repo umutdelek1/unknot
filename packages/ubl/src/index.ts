@@ -7,6 +7,7 @@ export {
   vatHash,
 } from "./normalize.ts";
 export {
+  freeTextNames,
   parseAmount,
   parseUbl,
   UblError,

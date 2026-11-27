@@ -1,10 +1,26 @@
 // Shared helpers for the API route handlers.
 
 import { address, type Address } from "@solana/kit";
+import { ProgramRejection } from "./confirm.ts";
 import { clientIp, rateLimit } from "./rate-limit.ts";
 import { RelayRejection } from "./relay-policy.ts";
 
 export class BadRequest extends Error {}
+
+/** The request does not fit the chain state; `code` is the SPEC name the program would answer with. */
+export class Conflict extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+/** Positive integer from an environment variable; unset, empty or invalid values give `fallback`. */
+export function envInt(name: string, fallback: number): number {
+  const n = Number(process.env[name]);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
 
 export function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body, (_k, v: unknown) => (typeof v === "bigint" ? v.toString() : v)), {
@@ -52,7 +68,10 @@ export function addr(body: Record<string, unknown>, key: string): Address {
 
 /** Maps thrown errors to JSON responses without leaking internals. */
 export function errorResponse(e: unknown): Response {
+  // The program's own refusal: `error` is its SPEC name, so the screens show it as such.
+  if (e instanceof ProgramRejection) return json({ error: e.errorName, message: e.message, details: e.details }, 422);
   if (e instanceof RelayRejection) return json({ error: e.code, message: e.message, details: e.details }, e.status);
+  if (e instanceof Conflict) return json({ error: e.code, message: e.message }, 409);
   if (e instanceof BadRequest) return json({ error: "BAD_REQUEST", message: e.message }, 400);
   console.error(e);
   return json({ error: "INTERNAL", message: "Unexpected server error." }, 500);
