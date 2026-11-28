@@ -6,8 +6,10 @@
 # Installs: Solana CLI 4.1.2, Anchor 1.2.2 (avm, built from source),
 # platform-tools v1.57, numpy/scipy/networkx, reference repos in
 # ~/unknot-refs (anchor pinned to v1.2.2) and the solana-dev skill.
-# If UNKNOT_PROGRAM_KEYPAIR / UNKNOT_DEPLOYER_KEYPAIR (JSON arrays) are set, it
-# writes target/deploy/unknot-keypair.json and ~/.config/solana/id.json (mode 600).
+# If UNKNOT_PROGRAM_KEYPAIR / UNKNOT_DEPLOYER_KEYPAIR / UNKNOT_UPGRADE_AUTHORITY_KEYPAIR
+# (JSON arrays) are set, it writes target/deploy/unknot-keypair.json,
+# ~/.config/solana/id.json and ~/.config/solana/upgrade-authority.json (mode 600).
+# Program upgrades: scripts/upgrade-program.sh (signs with the upgrade authority file).
 #
 # Runs from the SessionStart hook in .claude/settings.json (in background,
 # log: /tmp/cloud-setup.log). Can also be run by hand.
@@ -66,6 +68,7 @@ write_keypair() { # <env var name> <destination file>
 }
 write_keypair UNKNOT_PROGRAM_KEYPAIR "$REPO_ROOT/target/deploy/unknot-keypair.json"
 write_keypair UNKNOT_DEPLOYER_KEYPAIR "$HOME/.config/solana/id.json"
+write_keypair UNKNOT_UPGRADE_AUTHORITY_KEYPAIR "$HOME/.config/solana/upgrade-authority.json"
 
 # --- PATH in shell profiles ------------------------------------------------
 for rc in "$HOME/.bashrc" "$HOME/.profile"; do

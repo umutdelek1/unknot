@@ -40,8 +40,28 @@ Not: "Include source files outside of the Root Directory" ayarı (Project Settin
 ## Güvenlik notu
 
 `UNKNOT_DEPLOYER_KEYPAIR` sunucuda çalışma anında okunur; tarayıcıya gitmez ve değişken adı `NEXT_PUBLIC_` ile başlamaz.
-Bu cüzdan program yükseltme yetkisini taşıyorsa, jüri sonrası yetkiyi başka bir anahtara devret ya da Vercel'den değişkeni sil.
 Yalnızca devnet anahtarı kullan.
+
+**Vercel'deki deploy anahtarı artık programı yükseltemez.** Program `EKint63YteFp17EZtBtJSTK7kjcAEGKvyE9haJVQri6k`
+için yükseltme yetkisi ayrı bir anahtardadır (`HuNjr1WzeNbDGhTXfSx9F4HqydSykhMNHKuPp83zxpJ`). Bu anahtarın JSON dizisi
+Vercel'e **eklenmez**; yalnızca Claude bulut ortamının environment variables alanında
+`UNKNOT_UPGRADE_AUTHORITY_KEYPAIR` olarak durur. `scripts/cloud-setup.sh` onu `~/.config/solana/upgrade-authority.json`
+dosyasına yazar (izin 600). Vercel'den sızan bir anahtar yalnızca devnet tEURC ve relayer SOL'una erişir, program koduna değil.
+
+Yükseltme (bulut oturumunda):
+
+```bash
+anchor build
+scripts/upgrade-program.sh
+```
+
+Yetkiyi yeniden devretmek için yeni anahtar da imzalamalıdır (`--skip-new-upgrade-authority-signer-check` kullanılmaz):
+
+```bash
+solana program set-upgrade-authority EKint63YteFp17EZtBtJSTK7kjcAEGKvyE9haJVQri6k \
+  --upgrade-authority ~/.config/solana/upgrade-authority.json \
+  --new-upgrade-authority <yeni-anahtar.json>
+```
 
 ## Sunucusuz ortam: sınırlamalar
 
