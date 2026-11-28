@@ -74,19 +74,20 @@ export function AuditScreen() {
       setLoad({ state: "idle" });
       return;
     }
-    let live = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     const round = target.round;
     let selection;
     try {
-      selection = auditRpc(window.location.origin, selectedRpc.current);
+      selection = auditRpc(window.location.origin, selectedRpc.current, signal);
     } catch (e) {
       setLoad({ state: "error", round, message: e instanceof Error && isMessageKey(e.message) ? t(e.message) : t("The RPC URL is invalid.") });
       return;
     }
     const { rpc, source, custom } = selection;
     setLoad({ state: "loading", round });
-    void readAudit(rpc, round, custom, t).then((data) => {
-      if (!live) return;
+    void readAudit(rpc, round, custom, t, signal).then((data) => {
+      if (signal.aborted) return;
       if (custom && !data.round) {
         setLoad({ state: "error", round, message: t("No round was found on this RPC. Check the round address and make sure the RPC is on the correct network.") });
         return;
@@ -94,7 +95,7 @@ export function AuditScreen() {
       const errors = custom && data.errors.length ? [t("Some data could not be read from your RPC. Check that the endpoint supports the required Solana reads.")] : data.errors;
       setLoad({ state: "done", round, source, report: auditRound(custom ? { ...data, errors } : data, t), errors });
     }).catch(() => {
-      if (live) setLoad({
+      if (!signal.aborted) setLoad({
         state: "error",
         round,
         message: custom
@@ -102,9 +103,7 @@ export function AuditScreen() {
           : t("The sandbox RPC could not read this round. Try again."),
       });
     });
-    return () => {
-      live = false;
-    };
+    return () => controller.abort();
   }, [target, attempt, t]);
 
   const submit = useCallback(

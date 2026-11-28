@@ -1,9 +1,9 @@
 import { createDefaultRpcTransport, createSolanaRpcFromTransport } from "@solana/kit";
 import { browserRpc } from "../sandbox/chain.ts";
 
-export function auditRpc(origin: string, input: string) {
+export function auditRpc(origin: string, input: string, scope?: AbortSignal) {
   const value = input.trim();
-  if (!value) return { rpc: browserRpc(origin), source: "Sandbox RPC", custom: false };
+  if (!value) return { rpc: browserRpc(origin, scope), source: "Sandbox RPC", custom: false };
 
   let url: URL;
   try {
@@ -18,8 +18,12 @@ export function auditRpc(origin: string, input: string) {
 
   const transport = createDefaultRpcTransport({ url: url.href });
   const rpc = createSolanaRpcFromTransport(({ payload, signal }) => {
+    scope?.throwIfAborted();
     const timeout = AbortSignal.timeout(15_000);
-    return transport({ payload, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    const signals = [timeout];
+    if (signal) signals.push(signal);
+    if (scope) signals.push(scope);
+    return transport({ payload, signal: AbortSignal.any(signals) });
   });
   return { rpc, source: url.host, custom: true };
 }

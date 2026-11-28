@@ -451,6 +451,14 @@ const en = [
   "The demo relayer is low on devnet SOL, so no new transaction can be sent. The screens stay readable and nothing is lost; sending resumes once it is refilled.",
   "The solver could not run on the rebuilt input.",
   "Read failed",
+  "Start over",
+  "Start a new demo?",
+  "This browser forgets the demo keys and returns to the start. The current cluster stays on devnet and can still be audited.",
+  "A round is still open; its test tokens stay in the vault.",
+  "Cancel",
+  "Copy address",
+  "Address copied.",
+  "Could not copy the address.",
 ] as const;
 export type MessageKey = (typeof en)[number];
 
@@ -902,6 +910,14 @@ const tr = {
   "The demo relayer is low on devnet SOL, so no new transaction can be sent. The screens stay readable and nothing is lost; sending resumes once it is refilled.": "Demo aktarıcısının devnet SOL bakiyesi düşük. Yeni işlem gönderilemiyor. Kayıtlar okunabilir. Bakiye yüklenince işlem gönderimi sürer.",
   "The solver could not run on the rebuilt input.": "Çözücü yeniden oluşturulan verilerle çalışmadı.",
   "Read failed": "Okuma başarısız",
+  "Start over": "Baştan başla",
+  "Start a new demo?": "Yeni bir demo başlatılsın mı?",
+  "This browser forgets the demo keys and returns to the start. The current cluster stays on devnet and can still be audited.": "Bu tarayıcı demo anahtarlarını unutur ve başa döner. Mevcut küme devnet'te kalır ve denetlenmeye devam edebilir.",
+  "A round is still open; its test tokens stay in the vault.": "Açık bir tur var; test token'ları kasada kalır.",
+  "Cancel": "Vazgeç",
+  "Copy address": "Adresi kopyala",
+  "Address copied.": "Adres kopyalandı.",
+  "Could not copy the address.": "Adres kopyalanamadı.",
 } as const satisfies Record<MessageKey, string>;
 
 type EnglishDictionary = { [Key in MessageKey]: Key };

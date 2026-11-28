@@ -47,11 +47,26 @@ async function pool<T, R>(items: readonly T[], limit: number, fn: (item: T) => P
   return out;
 }
 
+async function waitForTransaction(signal?: AbortSignal): Promise<void> {
+  signal?.throwIfAborted();
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    }, 500);
+    function abort() {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+  });
+}
+
 /**
  * Successful transactions for an account, in chronological order, with their Unknot events.
  * Throws when relevant logs cannot be read, since missing events can change the verdict.
  */
-export async function readAccountHistory(rpc: AuditRpc, account: Address, t: Translate = english): Promise<ChainTx[]> {
+export async function readAccountHistory(rpc: AuditRpc, account: Address, t: Translate = english, signal?: AbortSignal): Promise<ChainTx[]> {
   const signatures: { signature: Signature; err: unknown }[] = [];
   let before: Signature | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
@@ -80,7 +95,7 @@ export async function readAccountHistory(rpc: AuditRpc, account: Address, t: Tra
         const events = parseUnknotEvents(tx.meta.logMessages);
         return { signature, slot: tx.slot, blockTime: tx.blockTime === null ? null : Number(tx.blockTime), events };
       }
-      await new Promise((r) => setTimeout(r, 500));
+      if (attempt < 2) await waitForTransaction(signal);
     }
     throw new Error(t("transaction {0} could not be read", signature));
   });
@@ -94,11 +109,12 @@ export async function readSolverOutstanding(
   invoices: readonly Keyed<Invoice>[],
   settled: LocatedEvent,
   t: Translate = english,
+  signal?: AbortSignal,
 ): Promise<ReturnType<typeof outstandingAtRound>> {
   let clusterHistory: Promise<LocatedEvent[]> | undefined;
   const balances = await pool(invoices, 2, async (invoice) => {
     if (invoice.data.amount === invoice.data.outstanding) return outstandingAtRound([invoice], [], 0, t);
-    const history = await readAccountHistory(rpc, invoice.address, t);
+    const history = await readAccountHistory(rpc, invoice.address, t, signal);
     let located = flatten(history);
     const isSettlement = ({ tx, event }: LocatedEvent) => tx.signature === settled.tx.signature &&
       event.name === "RoundSettled" && settled.event.name === "RoundSettled" && event.data.round === settled.event.data.round;
@@ -107,7 +123,7 @@ export async function readSolverOutstanding(
       // A settlement that did not touch this invoice won't be indexed under its address.
       // A reduction or other settlement in the same slot needs the cluster's transaction ordering.
       if (located.some(({ tx }) => tx.slot === settled.tx.slot)) {
-        clusterHistory ??= readAccountHistory(rpc, cluster, t).then(flatten);
+        clusterHistory ??= readAccountHistory(rpc, cluster, t, signal).then(flatten);
         located = await clusterHistory;
         settleIndex = located.findIndex(isSettlement);
         if (settleIndex < 0) return { reason: t("The settlement is missing from the cluster's transaction history.") };
@@ -134,7 +150,13 @@ export async function roundAddressOf(cluster: Address, roundNo: bigint): Promise
   return (await deriveRoundPda(cluster, roundNo))[0];
 }
 
-export async function readAudit(rpc: AuditRpc, roundAddress: Address, throwOnRoundReadError = false, t: Translate = english): Promise<AuditData> {
+export async function readAudit(
+  rpc: AuditRpc,
+  roundAddress: Address,
+  throwOnRoundReadError = false,
+  t: Translate = english,
+  signal?: AbortSignal,
+): Promise<AuditData> {
   const data: AuditData = {
     roundAddress,
     round: null,
@@ -154,7 +176,7 @@ export async function readAudit(rpc: AuditRpc, roundAddress: Address, throwOnRou
     }
     data.round = { address: roundAddress, data: r.data };
   } catch (e) {
-    if (throwOnRoundReadError) throw e;
+    if (throwOnRoundReadError || signal?.aborted) throw e;
     data.errors.push(t("The round account could not be read: {0}", message(e, t)));
     return data;
   }
@@ -164,6 +186,7 @@ export async function readAudit(rpc: AuditRpc, roundAddress: Address, throwOnRou
     try {
       return await fn();
     } catch (e) {
+      signal?.throwIfAborted();
       data.errors.push(t("{0} could not be read: {1}", t(what), message(e, t)));
       return null;
     }
@@ -178,7 +201,7 @@ export async function readAudit(rpc: AuditRpc, roundAddress: Address, throwOnRou
     part("The members", () => fetchMembers(rpc, clusterAddress)),
     part("The MemberRound accounts", () => fetchMemberRounds(rpc, roundAddress)),
     part("The invoices", () => fetchInvoices(rpc, clusterAddress)),
-    part("The round transaction history", () => readAccountHistory(rpc, roundAddress, t)),
+    part("The round transaction history", () => readAccountHistory(rpc, roundAddress, t, signal)),
   ]);
   Object.assign(data, { cluster, members, memberRounds, invoices, history });
 
@@ -186,7 +209,7 @@ export async function readAudit(rpc: AuditRpc, roundAddress: Address, throwOnRou
     event.name === "RoundSettled" && event.data.round === roundAddress);
   if (invoices && settled) {
     data.solverOutstanding = await part("The invoice transaction history", () =>
-      readSolverOutstanding(rpc, clusterAddress, invoices, settled, t))
+      readSolverOutstanding(rpc, clusterAddress, invoices, settled, t, signal))
       ?? { reason: t("The invoice transaction history could not be read.") };
   }
 

@@ -55,11 +55,11 @@ function load(): Meta | null {
   }
 }
 
-function set(next: Meta | null): void {
+function set(next: Meta | null, store: Pick<Storage, "setItem" | "removeItem"> | null = storage()): void {
   current = next;
   try {
-    if (next) storage()?.setItem(KEY, JSON.stringify(next));
-    else storage()?.removeItem(KEY);
+    if (next) store?.setItem(KEY, JSON.stringify(next));
+    else store?.removeItem(KEY);
   } catch {
     // quota or blocked storage: keep going from memory
   }
@@ -86,8 +86,8 @@ export function noteInvoice(cluster: string, invoiceAddress: string, note: Invoi
   set({ ...m, invoices: { ...m.invoices, [invoiceAddress]: note } });
 }
 
-export function clearMeta(): void {
-  set(null);
+export function clearMeta(store: Pick<Storage, "setItem" | "removeItem"> | null = storage()): void {
+  set(null, store);
 }
 
 function subscribe(cb: () => void): () => void {

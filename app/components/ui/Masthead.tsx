@@ -3,7 +3,7 @@
 import { useLanguage, useT } from "@/components/LanguageProvider";
 import { LANGUAGES } from "@/lib/i18n";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { EM_DASH, formatClock, shortKey } from "@/lib/format";
 import { Logo } from "./Logo";
 
@@ -22,9 +22,10 @@ export interface MastheadProps {
   untieKey?: number;
   /** Explorer link for the "Verified on Solana" seal (e.g. the program or round address). */
   verifiedHref?: string;
+  demoAction?: ReactNode;
 }
 
-export function Masthead({ clusterName, clusterAddress, network = "devnet", chainTime, untieKey, verifiedHref }: MastheadProps) {
+export function Masthead({ clusterName, clusterAddress, network = "devnet", chainTime, untieKey, verifiedHref, demoAction }: MastheadProps) {
   const t = useT();
   return (
     <header className="bg-paper">
@@ -44,6 +45,7 @@ export function Masthead({ clusterName, clusterAddress, network = "devnet", chai
         <div className="col-start-2 row-start-1 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 justify-self-end md:col-start-3">
           <ChainClock unixSeconds={chainTime} />
           <LanguageToggle />
+          {demoAction}
           <VerifiedSeal href={verifiedHref} />
         </div>
       </div>

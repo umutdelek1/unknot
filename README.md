@@ -15,6 +15,8 @@ program enforces every leg, budget and payout of the result; anyone can audit a 
 
 Open the sandbox. Every key lives in your browser and only signs; a server-side relayer pays all fees and rent.
 The interface defaults to English. Use the EN | TR control in the masthead to switch to Turkish.
+Refresh keeps your cluster because state lives on-chain; use "Start over" for a fresh demo.
+Each IP can create up to 10 clusters per hour.
 
 1. **Create new cluster.** Five fictional Belgian companies and nine of the ten demo invoices are registered on-chain
    (15 transactions, each with an Explorer link).

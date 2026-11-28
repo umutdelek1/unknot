@@ -2,7 +2,8 @@
 // the Cluster, its Members and Invoices, and the latest Round with its MemberRounds.
 
 import {
-  createSolanaRpc,
+  createDefaultRpcTransport,
+  createSolanaRpcFromTransport,
   getBase64Encoder,
   type Address,
   type Rpc,
@@ -38,8 +39,12 @@ const CLOCK_TIMESTAMP_OFFSET = 32;
 export type BrowserRpc = Rpc<SolanaRpcApi>;
 
 /** The browser never sees the RPC URL; it reads through the server's read-only proxy. */
-export function browserRpc(origin = location.origin): BrowserRpc {
-  return createSolanaRpc(`${origin}/api/rpc`);
+export function browserRpc(origin = location.origin, scope?: AbortSignal): BrowserRpc {
+  const transport = createDefaultRpcTransport({ url: `${origin}/api/rpc` });
+  return createSolanaRpcFromTransport(({ payload, signal }) => {
+    scope?.throwIfAborted();
+    return transport({ payload, signal: scope && signal ? AbortSignal.any([scope, signal]) : (scope ?? signal) });
+  });
 }
 
 export interface ChainView {

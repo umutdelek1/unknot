@@ -53,6 +53,8 @@ export function InvoiceUpload({ suggested, onUpload, onCreated }: {
       setError({ text: "This browser does not hold the seller's key for this cluster.", program: false });
       return;
     }
+    const finish = sb.beginAction();
+    if (!finish) return;
     setBusy(true);
     setError(null);
     try {
@@ -63,6 +65,7 @@ export function InvoiceUpload({ suggested, onUpload, onCreated }: {
     } catch (e) {
       setError(toUiError(e));
     } finally {
+      finish();
       setBusy(false);
     }
   }
