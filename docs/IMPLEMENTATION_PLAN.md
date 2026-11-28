@@ -184,7 +184,7 @@ unknot/
   packages/solver/        HAZIR, dokunulmaz
   packages/ubl/           parse(), normalizeVat(), normalizeInvoiceNo(), invKey(), vatHash(), ublHash(); fixtures/demo/*.xml
   packages/client/        codama.ts, src/generated/ (elle düzenlenmez), src/{pdas.ts, round-input.ts, events.ts, errors.ts, cycles.ts}
-  app/                    Next.js (App Router) + Tailwind v4; app/api/{relay, operator/add-member, operator/open-round, solver/settle, sandbox/*, attack/*}
+  app/                    Next.js (App Router) + Tailwind v4; app/api/{relay, rpc, operator/add-member, operator/open-round, solver/settle, sandbox/{config,cluster,fund}, attack}; sayfalar: /, /round, /round/next, /audit?round=<tur adresi>
   scripts/                setup-mint.ts, bootstrap-devnet.ts, eurc-round.ts, gen-ubl-fixtures.ts, cloud-setup.sh
   reference-models/  docs/
 ```
@@ -292,13 +292,15 @@ Komutlar (CLAUDE.md ile aynı): `anchor build && cargo test -p unknot`, `pnpm -r
   2. Tarayıcı 5 üye için `deposit_budget` gönderir (Tur 1'de 0, `source` yok).
   3. Fon süresi dolunca "Settle in one transaction" → `POST /api/solver/settle {round}`. Sunucu girdiyi zincirden **kendisi** kurar (`buildSolverInput`), çözer, çözücü olarak imzalar. Tarayıcıdan x kabul edilmez.
   4. Çekimleri herkes gönderebilir (relayer).
-- **Tur 2 bütçesi:** "Fund wallets" → `POST /api/sandbox/faucet {cluster}`. Sunucu her üyenin bütçesini zincirden hesaplar (kalan borcun %10'u, kuruşa aşağı yuvarlanmış; arayüzle aynı fonksiyon). Ops anahtarlarının ATA'larını açar (relayer öder) ve `FAUCET` ile `mint_to` yapar. Sınırlar: yalnızca operatörü sandbox operatörü olan kümeler; küme ve tur başına bir kez; üye başına en fazla 100.000 tEURC. Sonra open_round → deposit (ops imzalı `transfer_checked`).
+- **Tur 2 bütçesi:** "Fund wallets" → `POST /api/sandbox/fund {cluster, budgets?}` (kümenin `x-cluster-token` başlığı gerekir; faucet adlı bir rota yok). Sunucu her üyenin bütçesini zincirden hesaplar (kalan borcun %10'u, kuruşa aşağı yuvarlanmış; arayüzle aynı fonksiyon). Ops anahtarlarının ATA'larını açar (relayer öder) ve `FAUCET` ile `mint_to` yapar. Sınırlar: yalnızca operatörü sandbox operatörü olan kümeler; küme ve tur başına bir kez; üye başına en fazla 100.000 tEURC. Sonra open_round → deposit (ops imzalı `transfer_checked`).
 - **Saldırı paneli:**
   - "Claim someone else's share": tarayıcı, saldırganın ATA'sına claim kurar.
-  - "Exceed the budget": `POST /api/attack/overbudget`. Sunucu, kötü niyetli çözücü olarak bütçeyi aşan bir settle imzalar.
-  - "Slip in an ineligible invoice": tarayıcı tur içinde "ele geçirilmiş" ops anahtarıyla sahte fatura oluşturup kabul eder; `POST /api/attack/ineligible` bu faturayı içeren bir settle imzalar.
+  - "Exceed the budget": `POST /api/attack {cluster, round, scenario: "overbudget", record?}`. Sunucu, kötü niyetli çözücü olarak bütçeyi aşan bir settle imzalar.
+  - "Slip in an ineligible invoice": tarayıcı tur içinde "ele geçirilmiş" ops anahtarıyla sahte fatura oluşturup kabul eder; `POST /api/attack {…, scenario: "ineligible"}` bu faturayı içeren bir settle imzalar.
   - "Register the same number again": tarayıcı aynı inv_key ile `create_invoice` gönderir.
+  - `/api/attack` tek rotadır; `scenario` yalnızca `overbudget` ya da `ineligible` olabilir ve sunucu yalnızca bu iki sabit settle'ı imzalar. Diğer iki saldırı `/api/relay` üzerinden (`attack: true`) gider.
   - Her biri önce simüle edilir; "Record on-chain" seçilirse (a)-5 kuralıyla gönderilir. Sunucu yalnızca bu sabit saldırı türlerini imzalar.
+- **Denetim:** `/audit?round=<tur adresi>` herkese açıktır (jeton gerekmez). Turu zincirden (hesaplar, MemberRound'lar, olaylar) yeniden hesaplar, girdiyi geriye doğru kurup çözücüyü yeniden çalıştırır ve 9 satırı doğrular; hepsi yeşilse AUDITED mührü görünür. Zincir okunamazsa satırlar gri (`unknown`) kalır.
 - **Gerçek EURC turu:** `scripts/eurc-round.ts`, kullanıcının makinesindeki anahtarlarla (repoya girmez); 1/1000 ölçek (S7, §7-P7 kabul edildi).
 
 #### Devnet kurulumu (28 Kas 2026)

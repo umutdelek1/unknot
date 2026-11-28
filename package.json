@@ -12,6 +12,7 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
+    "e2e:local": "node scripts/e2e-local.mjs",
     "codama": "pnpm --filter ./packages/client codama"
   },
   "devDependencies": {

@@ -47,6 +47,8 @@ const shot = async (name, full = false) => shots && (await page.screenshot({ pat
 async function ropeChecks(rounds) {
   const x = demo.invoices.map((inv, i) => demo.round1.x_eur[i] + (rounds >= 2 ? demo.round2.x_eur[i] : 0));
   const left = demo.invoices.map((inv, i) => inv.amount_eur - x[i]);
+  // React Flow draws edges only after it has measured the nodes: wait for the ropes instead of racing the layout.
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="rope"]').length > 0, null, { timeout: 15_000 }).catch(() => {});
   const ropes = await page.locator('[data-testid="rope"]').evaluateAll((els) => els.map((e) => ({ remaining: e.getAttribute("data-remaining"), closed: e.getAttribute("data-closed") })));
   check(ropes.length === 10, `rope graph draws 10 ropes after round ${rounds} (got ${ropes.length})`);
   check(JSON.stringify(ropes.map((r) => r.remaining).sort()) === JSON.stringify(left.map(units).sort()), `rope amounts after round ${rounds} equal the reference`);

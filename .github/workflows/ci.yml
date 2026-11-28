@@ -2,7 +2,6 @@ name: ci
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 env:
@@ -29,6 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Rust toolchain (from rust-toolchain.toml)
         run: rustup show
       - uses: actions/cache@v4
@@ -58,3 +60,5 @@ jobs:
         run: cargo clippy -p unknot --all-targets -- -D warnings
       - name: Test
         run: cargo test -p unknot
+      - name: Attack matrix is up to date
+        run: node scripts/attack-matrix.ts --check
