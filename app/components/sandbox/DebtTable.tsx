@@ -21,7 +21,7 @@ export function DebtTable({ names, cells }: DebtTableProps) {
   const colTotals = names.map((_, s) => cells.reduce((a, row) => a + row[s]!, 0n));
   const grand = rowTotals.reduce((a, b) => a + b, 0n);
   return (
-    <div className="relative overflow-x-auto overscroll-x-contain rounded-card border border-rule bg-paper-raised">
+    <div className="relative overflow-x-auto overscroll-x-contain rounded-card border border-rule bg-paper-raised shadow-slip">
       <table className="w-full min-w-[40.75rem] table-fixed border-collapse text-small" data-testid="debt-table">
         <caption className="sr-only">{t("Who owes whom, by accepted invoices outstanding")}</caption>
         <colgroup>

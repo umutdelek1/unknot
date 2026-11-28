@@ -145,7 +145,7 @@ export function AuditScreen() {
           <label className="flex flex-col gap-2">
             <span className="text-label text-ink-muted">{t("Round address")}</span>
             <input
-              className="h-11 rounded-input border border-ink bg-paper px-3 font-mono text-mono-small"
+              className="h-11 rounded-input border border-rule-strong bg-paper-sunk px-3 shadow-inset placeholder:text-ink-faint focus:border-ink focus:bg-paper-raised font-mono text-mono-small"
               value={roundText}
               onChange={(e) => setRoundText(e.target.value)}
               spellCheck={false}
@@ -158,7 +158,7 @@ export function AuditScreen() {
             <label className="flex flex-col gap-2">
               <span className="text-label text-ink-muted">{t("Cluster")}</span>
               <input
-                className="h-11 rounded-input border border-ink bg-paper px-3 font-mono text-mono-small"
+                className="h-11 rounded-input border border-rule-strong bg-paper-sunk px-3 shadow-inset placeholder:text-ink-faint focus:border-ink focus:bg-paper-raised font-mono text-mono-small"
                 value={clusterText}
                 onChange={(e) => {
                   setClusterText(e.target.value);
@@ -173,7 +173,7 @@ export function AuditScreen() {
               <span className="text-label text-ink-muted">{t("Round no.")}</span>
               <input
                 inputMode="numeric"
-                className="h-11 rounded-input border border-ink bg-paper px-3 text-right font-mono text-mono tabular-nums"
+                className="h-11 rounded-input border border-rule-strong bg-paper-sunk px-3 shadow-inset placeholder:text-ink-faint focus:border-ink focus:bg-paper-raised text-right font-mono text-mono tabular-nums"
                 value={nText}
                 onChange={(e) => {
                   setNText(e.target.value);
@@ -188,7 +188,7 @@ export function AuditScreen() {
           <span className="text-label text-ink-muted">{t("Use my own RPC (optional)")}</span>
           <input
             type="password"
-            className="h-11 rounded-input border border-ink bg-paper px-3 font-mono text-mono-small"
+            className="h-11 rounded-input border border-rule-strong bg-paper-sunk px-3 shadow-inset placeholder:text-ink-faint focus:border-ink focus:bg-paper-raised font-mono text-mono-small"
             value={rpcInput}
             onChange={(e) => setRpcInput(e.target.value)}
             spellCheck={false}

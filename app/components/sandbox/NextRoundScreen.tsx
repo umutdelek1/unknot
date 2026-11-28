@@ -134,10 +134,10 @@ export function NextRoundScreen() {
           <table className="w-full min-w-[40rem] border-collapse text-small" data-testid="next-budgets">
             <thead>
               <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">
-                <th scope="col" className="h-8 px-3">{t("Member")}</th>
-                <th scope="col" className="h-8 px-3 text-right">{t("Still owes")}</th>
-                <th scope="col" className="h-8 px-3 text-right">{t("Budget (EUR)")}</th>
-                <th scope="col" className="h-8 px-3 text-right">{t("Largest budget")}</th>
+                <th scope="col" className="h-9 px-3">{t("Member")}</th>
+                <th scope="col" className="h-9 px-3 text-right">{t("Still owes")}</th>
+                <th scope="col" className="h-9 px-3 text-right">{t("Budget (EUR)")}</th>
+                <th scope="col" className="h-9 px-3 text-right">{t("Largest budget")}</th>
               </tr>
             </thead>
             <tbody>
@@ -148,7 +148,7 @@ export function NextRoundScreen() {
                   <td className="h-10 px-3 text-right">
                     <input
                       inputMode="decimal"
-                      className="h-8 w-32 rounded-input border border-ink bg-paper px-2 text-right font-mono text-mono tabular-nums"
+                      className="h-8 w-32 rounded-input border border-rule-strong bg-paper-sunk px-2 shadow-inset focus:border-ink focus:bg-paper-raised text-right font-mono text-mono tabular-nums"
                       value={text}
                       onChange={(e) => setTyped((t) => ({ ...t, [m.address]: e.target.value }))}
                       aria-label={t("Budget of {0} in euros", memberName(m.data))}

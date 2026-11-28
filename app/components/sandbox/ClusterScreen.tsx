@@ -354,7 +354,7 @@ function ClusterSkeleton() {
       </Sheet>
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-5" aria-hidden="true">
         {Array.from({ length: 5 }, (_, i) => (
-          <li key={i} className="h-44 rounded-card border border-rule bg-paper-raised shadow-slip" />
+          <li key={i} className="h-[13rem] rounded-card border border-rule bg-paper-raised shadow-slip" />
         ))}
       </ul>
     </>

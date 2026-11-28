@@ -8,7 +8,7 @@ import { EM_DASH, formatDate, formatUnits, shortKey } from "@/lib/format";
 import { Stamp } from "./Stamp";
 
 // DESIGN §7.5 and §5. The ledger: 32 px rows ruled with 1 px `rule`, header over a 1 px ink line,
-// figures right-aligned in mono, and the stamp-red margin line at 40 % on the left edge.
+// figures right-aligned in mono, and the red double margin line at the left (the `ledger-ruled` utility).
 
 export interface LedgerRow {
   id: string;
@@ -29,14 +29,12 @@ export interface LedgerRow {
 }
 
 const NUM = "text-right font-mono text-mono tabular-nums";
-const CELL = "h-8 px-3 align-middle";
+const CELL = "h-9 px-3 align-middle";
 
 export function LedgerTable({ rows, caption }: { rows: LedgerRow[]; caption?: string }) {
   const { t, language } = useLanguage();
   return (
-    <div className="relative overflow-x-auto overscroll-x-contain rounded-card border border-rule bg-paper-raised">
-      {/* margin line */}
-      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-6 w-px bg-stamp-red/40" />
+    <div className="ledger-ruled relative overflow-x-auto overscroll-x-contain rounded-card border border-rule bg-paper-raised shadow-slip">
       <table className="w-full min-w-[56rem] border-collapse text-small">
         <caption className="sr-only">{caption ?? t("Ledger")}</caption>
         <thead>
@@ -53,7 +51,7 @@ export function LedgerTable({ rows, caption }: { rows: LedgerRow[]; caption?: st
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id} className={cx("border-b border-rule last:border-b-0", row.settled && "bg-green-wash")}>
+            <tr key={row.id} className={cx("border-b border-rule-blue last:border-b-0", row.settled && "bg-green-wash")}>
               <td className={cx(CELL, "pl-9 whitespace-nowrap text-ink-muted")}>{formatDate(row.date, language)}</td>
               <td className={cx(CELL, "whitespace-nowrap font-mono text-mono-small")}>{row.invoice}</td>
               <td className={cx(CELL, "max-w-48 truncate")}>{row.seller}</td>

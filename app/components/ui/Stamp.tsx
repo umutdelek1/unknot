@@ -84,7 +84,7 @@ export function Stamp({ kind, detail, size = "md", index = 0, animated = true, c
       role="img"
       aria-label={spoken}
       data-stamp={kind}
-      className={cx("inline-block select-none", INK[kind], className)}
+      className={cx("stamp inline-block select-none", INK[kind], className)}
       style={{ filter: INK_WEAR_FILTER, rotate: tilt }}
       initial={play ? { scale: 1.4, opacity: 0 } : false}
       animate={

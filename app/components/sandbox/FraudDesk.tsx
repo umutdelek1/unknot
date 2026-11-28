@@ -153,7 +153,7 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
                 <p className="min-w-[9rem] text-small font-medium">{t(info.title)}</p>
                 <Button
                   variant="danger"
-                  className="h-9! max-w-[12rem] px-3!"
+                  size="sm" className="max-w-[12rem]"
                   data-testid={`attack-${info.id}-button`}
                   onClick={() => void attempt(info)}
                   loading={running === info.id ? "confirming" : null}

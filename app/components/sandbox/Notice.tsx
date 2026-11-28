@@ -33,7 +33,7 @@ export function Notice({ error, onRetry }: { error: UiError | null; onRetry?: ()
     <div role="alert" data-testid="notice" data-kind={error.kind ?? "other"} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 bg-paper-sunk px-4 py-3">
       <p className={prose ? "min-w-0 flex-1 text-small text-ink" : "min-w-0 flex-1 font-mono text-mono-small text-ink"}>{copy}</p>
       {error.retryable && onRetry && (
-        <Button variant="secondary" className="h-8! px-3!" onClick={onRetry} data-testid="notice-retry">
+        <Button variant="secondary" size="sm" onClick={onRetry} data-testid="notice-retry">
           {t("Try again")}
         </Button>
       )}

@@ -224,6 +224,18 @@
   mask-size: 16px 8px, 100% calc(100% - 8px);
 }
 
+/* C.9 dialog: an ink backdrop at 35 %, no blur; the sheet fades in and settles from 98 %. */
+.start-over-dialog::backdrop {
+  background: rgb(31 38 51 / 0.35);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .start-over-dialog[open] { animation: dialog-in var(--dur-lift) var(--ease-ink) both; }
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+
 /* A.6 ink sits in the paper, not on it: stamps and rope ink multiply, so the grain shows through. */
 .stamp,
 .rope-ink {

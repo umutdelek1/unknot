@@ -459,6 +459,20 @@ const en = [
   "Copy address",
   "Address copied.",
   "Could not copy the address.",
+  "The desk, page ground",
+  "Under the masthead, sheet edges",
+  "Sheets",
+  "Stacked sheets under a sheet",
+  "Ledger row ruling",
+  "Ledger margin line",
+  "Depth",
+  "Four planes: desk, sheet, slip, ink. Light comes from the top, and ink never casts a shadow.",
+  "A sheet of ledger paper on the desk.",
+  "A sheet with two more sheets under it.",
+  "A slip on the sheet.",
+  "Figures",
+  "Fraunces with lining tabular numerals; the euro sign is small and raised. An unread figure prints a dash in the same box.",
+  "Small button",
 ] as const;
 export type MessageKey = (typeof en)[number];
 
@@ -918,6 +932,20 @@ const tr = {
   "Copy address": "Adresi kopyala",
   "Address copied.": "Adres kopyalandı.",
   "Could not copy the address.": "Adres kopyalanamadı.",
+  "The desk, page ground": "Masa, sayfa zemini",
+  "Under the masthead, sheet edges": "Başlık altı, sayfa kenarları",
+  "Sheets": "Sayfalar",
+  "Stacked sheets under a sheet": "Sayfanın altındaki yığın",
+  "Ledger row ruling": "Defter satır çizgisi",
+  "Ledger margin line": "Defter kenar çizgisi",
+  "Depth": "Derinlik",
+  "Four planes: desk, sheet, slip, ink. Light comes from the top, and ink never casts a shadow.": "Dört katman: masa, sayfa, fiş, mürekkep. Işık yukarıdan gelir; mürekkep gölge düşürmez.",
+  "A sheet of ledger paper on the desk.": "Masanın üzerinde bir defter sayfası.",
+  "A sheet with two more sheets under it.": "Altında iki sayfa daha olan bir sayfa.",
+  "A slip on the sheet.": "Sayfanın üzerinde bir fiş.",
+  "Figures": "Rakamlar",
+  "Fraunces with lining tabular numerals; the euro sign is small and raised. An unread figure prints a dash in the same box.": "Fraunces, hizalı sabit genişlikli rakamlar; euro işareti küçük ve yukarıda. Okunamayan rakam aynı kutuda tire gösterir.",
+  "Small button": "Küçük düğme",
 } as const satisfies Record<MessageKey, string>;
 
 type EnglishDictionary = { [Key in MessageKey]: Key };

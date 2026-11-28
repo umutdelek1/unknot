@@ -14,7 +14,9 @@ import {
   Logo,
   Masthead,
   Monogram,
+  Figure,
   RoundRail,
+  Sheet,
   RpcNotice,
   Stamp,
   UblIntake,
@@ -29,11 +31,16 @@ import { SAMPLE_ACCOUNTS, SAMPLE_HASH, SAMPLE_LEDGER, SAMPLE_SLIPS } from "./sam
 // Rope graph (§7.8) and liquidity slider (§7.9) are not part of this step.
 
 const COLORS: Array<{ name: string; swatch: string; use: MessageKey }> = [
-  { name: "paper", swatch: "bg-paper", use: "Page ground" },
+  { name: "desk", swatch: "bg-desk", use: "The desk, page ground" },
+  { name: "desk-deep", swatch: "bg-desk-deep", use: "Under the masthead, sheet edges" },
+  { name: "paper", swatch: "bg-paper", use: "Sheets" },
   { name: "paper-raised", swatch: "bg-paper-raised", use: "Slips, cards, tables" },
   { name: "paper-sunk", swatch: "bg-paper-sunk", use: "Selected row, input ground" },
+  { name: "paper-edge-1", swatch: "bg-paper-edge-1", use: "Stacked sheets under a sheet" },
   { name: "rule", swatch: "bg-rule", use: "Hairlines, ledger rows" },
   { name: "rule-strong", swatch: "bg-rule-strong", use: "Header underline, borders" },
+  { name: "rule-blue", swatch: "bg-rule-blue", use: "Ledger row ruling" },
+  { name: "margin-red", swatch: "bg-margin-red/45", use: "Ledger margin line" },
   { name: "ink", swatch: "bg-ink", use: "Text, figures" },
   { name: "ink-muted", swatch: "bg-ink-muted", use: "Secondary text" },
   { name: "ink-faint", swatch: "bg-ink-faint", use: "Helper text, “—”" },
@@ -45,13 +52,18 @@ const COLORS: Array<{ name: string; swatch: string; use: MessageKey }> = [
 ];
 
 const TYPE_ROWS: Array<{ token: string; spec: string; className: string; sample: string }> = [
-  { token: "display", spec: "72 / 76 · Fraunces 600", className: "font-serif text-display opsz-display figures", sample: "€37,900" },
-  { token: "h1", spec: "40 / 44 · Fraunces 500", className: "font-serif text-h1", sample: "Audit this round" },
-  { token: "h2", spec: "28 / 34 · Fraunces 500", className: "font-serif text-h2", sample: "Section heading" },
-  { token: "h3", spec: "20 / 28 · Plex Sans 600", className: "font-sans text-h3 font-semibold", sample: "Card heading" },
+  { token: "figure-hero", spec: "112 / 104 · Fraunces 600", className: "font-serif text-figure-hero opsz-144 figures", sample: "€199,000" },
+  { token: "figure", spec: "88 / 88 · Fraunces 600", className: "font-serif text-figure opsz-144 figures", sample: "€37,900" },
+  { token: "figure-sm", spec: "54 / 60 · Fraunces 600", className: "font-serif text-figure-sm opsz-144 figures", sample: "€15,400" },
+  { token: "title", spec: "64 / 64 · Fraunces 500", className: "font-serif text-title opsz-144", sample: "Untie supply-chain debt." },
+  { token: "h1", spec: "44 / 48 · Fraunces 500", className: "font-serif text-h1 opsz-96", sample: "Audit this round" },
+  { token: "h2", spec: "30 / 36 · Fraunces 500", className: "font-serif text-h2 opsz-72", sample: "Section heading" },
+  { token: "h3", spec: "18 / 24 · Plex Sans 600", className: "font-sans text-h3", sample: "Card heading" },
+  { token: "lead", spec: "18 / 28 · Plex Sans 400", className: "font-sans text-lead", sample: "Companies along a supply chain owe each other money in loops." },
   { token: "body", spec: "16 / 24 · Plex Sans 400", className: "font-sans text-body", sample: "Settlement is atomic: all invoices close, or none." },
   { token: "small", spec: "14 / 20 · Plex Sans 400", className: "font-sans text-small", sample: "Helper text sits one step below body." },
-  { token: "label", spec: "12 / 16 · Plex Sans 600, caps, 0.08em", className: "font-sans text-label font-semibold uppercase tracking-[0.08em]", sample: "Column label" },
+  { token: "label", spec: "13 / 18 · Plex Sans 500, sentence case", className: "font-sans text-label", sample: "Column label" },
+  { token: "colhead", spec: "11 / 16 · Plex Sans 600, caps, 0.06em", className: "font-sans text-colhead uppercase", sample: "Column label" },
   { token: "mono", spec: "15 / 22 · Plex Mono 400", className: "font-mono text-mono tabular-nums", sample: "€3,100.50  −€8,500" },
   { token: "mono-small", spec: "13 / 18 · Plex Mono 400", className: "font-mono text-mono-small", sample: "7xKX…9fQa" },
 ];
@@ -67,7 +79,7 @@ function Section({ id, title, note, children }: { id: string; title: string; not
 }
 
 function Sub({ children }: { children: ReactNode }) {
-  return <h3 className="mb-3 text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{children}</h3>;
+  return <h3 className="mb-3 text-label text-ink-muted">{children}</h3>;
 }
 
 export function Styleguide() {
@@ -90,7 +102,7 @@ export function Styleguide() {
 
       <div className="bg-paper-sunk">
         <p className="mx-auto max-w-page px-6 py-2 text-small">
-          <span className="font-mono text-mono-small font-semibold uppercase tracking-[0.08em]">{t("styleguide — sample data")}</span>
+          <span className="font-mono text-mono-small font-semibold">{t("styleguide — sample data")}</span>
           <span className="text-ink-muted">{" "}{t("· Development only. Every figure on this page is made up for the styleguide and is not read from chain.")}</span>
         </p>
       </div>
@@ -148,6 +160,34 @@ export function Styleguide() {
           </div>
         </Section>
 
+        <Section id="depth" title={t("Depth")} note={t("Four planes: desk, sheet, slip, ink. Light comes from the top, and ink never casts a shadow.")}>
+          <div className="grid grid-cols-1 gap-10 md:grid-cols-3">
+            <Sheet pad="sm">
+              <p className="text-body">{t("A sheet of ledger paper on the desk.")}</p>
+              <p className="mt-2 font-mono text-mono-small text-ink-muted">shadow-sheet</p>
+            </Sheet>
+            <Sheet stack={2} pad="sm">
+              <p className="text-body">{t("A sheet with two more sheets under it.")}</p>
+              <p className="mt-2 font-mono text-mono-small text-ink-muted">stack=2</p>
+            </Sheet>
+            <Sheet pad="sm">
+              <div className="rounded-card border border-rule bg-paper-raised p-4 shadow-slip">
+                <p className="text-body">{t("A slip on the sheet.")}</p>
+                <p className="mt-2 font-mono text-mono-small text-ink-muted">shadow-slip</p>
+              </div>
+            </Sheet>
+          </div>
+        </Section>
+
+        <Section id="figures" title={t("Figures")} note={t("Fraunces with lining tabular numerals; the euro sign is small and raised. An unread figure prints a dash in the same box.")}>
+          <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
+            <Figure units={199_000_000_000n} size="hero" />
+            <Figure units={37_900_000_000n} size="figure" />
+            <Figure units={15_400_000_000n} size="sm" />
+            <Figure units={null} size="figure" />
+          </div>
+        </Section>
+
         <Section id="stamp" title={t("Stamp")} note={t("Presses in over 180 ms; several stamps land 90 ms apart.")}>
           <div key={stampKey} className="flex flex-wrap items-center gap-10">
             <Stamp kind="settled" index={0} />
@@ -175,6 +215,7 @@ export function Styleguide() {
             <Button variant="secondary" disabled>
               {t("Disabled")}
             </Button>
+            <Button variant="secondary" size="sm">{t("Small button")}</Button>
           </div>
           <div className="mt-4 flex flex-wrap gap-3">
             <Button variant="secondary" onClick={() => setLoading(null)}>{t("Idle")}</Button>

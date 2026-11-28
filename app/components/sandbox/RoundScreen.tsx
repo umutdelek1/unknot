@@ -491,11 +491,11 @@ function SettlementTable({ fills, confirmed = false, animate = false, view, meta
         <table className="w-full min-w-[40rem] border-collapse text-small" data-testid={confirmed ? "confirmed-settlement" : "preview"}>
           <thead>
             <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">
-              <th scope="col" className="h-8 px-3">{t("Invoice")}</th>
-              <th scope="col" className="h-8 px-3">{t("Seller")}</th>
-              <th scope="col" className="h-8 px-3">{t("Debtor")}</th>
-              <th scope="col" className="h-8 px-3 text-right">{t("Outstanding")}</th>
-              <th scope="col" className="h-8 px-3 pr-[6.5rem] text-right">{t("Closes")}</th>
+              <th scope="col" className="h-9 px-3">{t("Invoice")}</th>
+              <th scope="col" className="h-9 px-3">{t("Seller")}</th>
+              <th scope="col" className="h-9 px-3">{t("Debtor")}</th>
+              <th scope="col" className="h-9 px-3 text-right">{t("Outstanding")}</th>
+              <th scope="col" className="h-9 px-3 pr-[6.5rem] text-right">{t("Closes")}</th>
             </tr>
           </thead>
           <tbody>
@@ -511,11 +511,11 @@ function SettlementTable({ fills, confirmed = false, animate = false, view, meta
                   animate={press ? { y: [0, 2, 0] } : { y: 0 }}
                   transition={press ? { duration: STAMP_PRESS_SECONDS, delay: stamp * STAMP_STAGGER_SECONDS, times: [0, 2 / 3, 1] } : { duration: 0 }}
                 >
-                  <td className="h-8 px-3 font-mono text-mono-small">{meta?.invoices[f.invoice]?.invoiceNo ?? (inv ? shortKey(hex(inv.data.invKey)) : EM_DASH)}</td>
-                  <td className="h-8 px-3">{inv ? name(inv.data.seller) : EM_DASH}</td>
-                  <td className="h-8 px-3">{inv ? name(inv.data.debtor) : EM_DASH}</td>
-                  <td className="h-8 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(confirmed ? (f.prevOutstanding ?? null) : (inv?.data.outstanding ?? null))}</td>
-                  <td className="relative h-8 px-3 pr-[6.5rem] text-right font-mono text-mono tabular-nums text-green-ink">
+                  <td className="h-9 px-3 font-mono text-mono-small">{meta?.invoices[f.invoice]?.invoiceNo ?? (inv ? shortKey(hex(inv.data.invKey)) : EM_DASH)}</td>
+                  <td className="h-9 px-3">{inv ? name(inv.data.seller) : EM_DASH}</td>
+                  <td className="h-9 px-3">{inv ? name(inv.data.debtor) : EM_DASH}</td>
+                  <td className="h-9 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(confirmed ? (f.prevOutstanding ?? null) : (inv?.data.outstanding ?? null))}</td>
+                  <td className="relative h-9 px-3 pr-[6.5rem] text-right font-mono text-mono tabular-nums text-green-ink">
                     {formatUnits(f.x)}
                     {stamp !== null && <Stamp kind="settled" size="sm" index={stamp} animated={animate} className="absolute top-1/2 right-2 -translate-y-1/2" />}
                   </td>
@@ -548,12 +548,12 @@ function BudgetsTable(props: {
         <table className="w-full min-w-[40rem] border-collapse text-small" data-testid="budgets">
           <thead>
             <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">
-              <th scope="col" className="h-8 px-3">{t("Member")}</th>
-              <th scope="col" className="h-8 px-3 text-right">{t("Budget")}</th>
-              <th scope="col" className="h-8 px-3 text-right">{t("Net")}</th>
-              <th scope="col" className="h-8 px-3 text-right">{t("Takes out")}</th>
-              <th scope="col" className="h-8 px-3">{t("Tx")}</th>
-              <th scope="col" className="h-8 px-3"><span className="sr-only">{t("Claim")}</span></th>
+              <th scope="col" className="h-9 px-3">{t("Member")}</th>
+              <th scope="col" className="h-9 px-3 text-right">{t("Budget")}</th>
+              <th scope="col" className="h-9 px-3 text-right">{t("Net")}</th>
+              <th scope="col" className="h-9 px-3 text-right">{t("Takes out")}</th>
+              <th scope="col" className="h-9 px-3">{t("Tx")}</th>
+              <th scope="col" className="h-9 px-3"><span className="sr-only">{t("Claim")}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -563,14 +563,14 @@ function BudgetsTable(props: {
               const net = mr && closedOut && round.state === RoundState.Settled ? mr.data.net : null;
               return (
                 <tr key={m.address} className="border-b border-rule last:border-b-0" data-member={m.address} data-claimed={mr?.data.claimed ?? ""}>
-                  <th scope="row" className="h-8 px-3 text-left font-normal">{memberName(m.data)}</th>
-                  <td className="h-8 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(mr?.data.budget ?? null)}</td>
-                  <td className="h-8 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(net)}</td>
-                  <td className="h-8 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(amount)}</td>
-                  <td className="h-8 px-3"><TxLink sig={mr ? (props.claimTx(mr) ?? props.depositTx(mr)) : null} /></td>
-                  <td className="h-8 px-3 text-right">
+                  <th scope="row" className="h-9 px-3 text-left font-normal">{memberName(m.data)}</th>
+                  <td className="h-9 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(mr?.data.budget ?? null)}</td>
+                  <td className="h-9 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(net)}</td>
+                  <td className="h-9 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(amount)}</td>
+                  <td className="h-9 px-3"><TxLink sig={mr ? (props.claimTx(mr) ?? props.depositTx(mr)) : null} /></td>
+                  <td className="h-9 px-3 text-right">
                     {mr && amount !== null && !mr.data.claimed && (
-                      <Button variant="secondary" className="h-8! px-3!" onClick={() => props.onClaim(m)} disabled={props.busy !== null}>
+                      <Button variant="secondary" size="sm" onClick={() => props.onClaim(m)} disabled={props.busy !== null}>
                         {t("Claim")}{" "} {formatUnits(amount)}
                       </Button>
                     )}
