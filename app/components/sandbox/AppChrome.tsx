@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/components/LanguageProvider";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -17,6 +19,7 @@ const SCREENS = [
 ] as const;
 
 export function AppChrome({ children }: { children: ReactNode }) {
+  const { language, t } = useLanguage();
   const sb = useSandbox();
   const pathname = usePathname();
   const round = sb.view?.round?.data;
@@ -28,7 +31,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
   return (
     <>
       <Masthead
-        clusterName={sb.cluster ? "Demo cluster" : null}
+        clusterName={sb.cluster ? t("Demo cluster") : null}
         clusterAddress={sb.cluster}
         network={sb.config?.network ?? "devnet"}
         chainTime={sb.view?.chainTime ?? null}
@@ -36,7 +39,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
         untieKey={!sb.closing && round && round.state === RoundState.Settled ? Number(round.id) : 0}
         verifiedHref={sb.cluster ? explorerAddressUrl(sb.cluster) : undefined}
       />
-      <nav aria-label="Screens" className="mx-auto max-w-page px-6 pt-4">
+      <nav aria-label={t("Screens")} className="mx-auto max-w-page px-6 pt-4">
         <ul className="flex gap-6">
           {SCREENS.map(({ href, label }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -51,7 +54,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
                     active ? "border-b-2 border-ink pb-1 text-ink" : "pb-1 text-ink-muted hover:text-ink",
                   )}
                 >
-                  {label}
+                  {t(label)}
                 </Link>
               </li>
             );
@@ -62,16 +65,18 @@ export function AppChrome({ children }: { children: ReactNode }) {
       {sb.configError && (
         <div role="status" data-testid="config-notice" className="bg-paper-sunk">
           <p className="mx-auto max-w-page px-6 py-2 text-small text-ink">
-            The server is not ready yet ({sb.configError}). Reading again every few seconds; nothing is lost.
+            {language === "en"
+              ? t("The server is not ready yet ({0}). Reading again every few seconds; nothing is lost.", sb.configError)
+              : t("The server is not ready yet. Reading again every few seconds; nothing is lost.")}
           </p>
         </div>
       )}
       {sb.config?.relayerLow && (
         <div role="status" data-testid="relayer-low" className="bg-paper-sunk">
           <p className="mx-auto max-w-page px-6 py-2 text-small text-ink">
-            The demo relayer is low on devnet SOL
-            {sb.config.relayerLamports !== null && <> (<span className="font-mono tabular-nums">{formatSol(sb.config.relayerLamports)}</span> left)</>}
-            , so no new transaction can be sent. The screens stay readable and nothing is lost; sending resumes once it is refilled.
+            {sb.config.relayerLamports === null
+              ? t("The demo relayer is low on devnet SOL, so no new transaction can be sent. The screens stay readable and nothing is lost; sending resumes once it is refilled.")
+              : t("The demo relayer is low on devnet SOL ({0} left), so no new transaction can be sent. The screens stay readable and nothing is lost; sending resumes once it is refilled.", formatSol(sb.config.relayerLamports))}
           </p>
         </div>
       )}

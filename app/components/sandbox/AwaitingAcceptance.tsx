@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LanguageProvider";
+
 import { useState } from "react";
 import type { Address } from "@solana/kit";
 import { InvoiceStatus, type Invoice, type Keyed } from "@unknot/client";
@@ -17,6 +19,7 @@ import { useSandbox } from "./SandboxProvider";
  * Amount, due date and the seller's name are read from chain (Member.name); the file's own text is secondary and marked.
  */
 export function AwaitingAcceptance() {
+  const t = useT();
   const sb = useSandbox();
   const view = sb.view;
   const [busy, setBusy] = useState<Address | null>(null);
@@ -51,12 +54,12 @@ export function AwaitingAcceptance() {
   return (
     <section aria-labelledby="desk-h" className="flex flex-col gap-4">
       <div>
-        <h2 id="desk-h" className="font-serif text-h2">Debtor&apos;s desk</h2>
-        <p className="text-small text-ink-muted">Amounts, due dates and the seller&apos;s name below are read from the chain, not from the file.</p>
+        <h2 id="desk-h" className="font-serif text-h2">{t("Debtor's desk")}</h2>
+        <p className="text-small text-ink-muted">{t("Amounts, due dates and the seller's name below are read from the chain, not from the file.")}</p>
       </div>
       <Notice error={error} />
       {items.length === 0 ? (
-        <EmptyState>Nothing is waiting for acceptance or eligibility.</EmptyState>
+        <EmptyState>{t("Nothing is waiting for acceptance or eligibility.")}</EmptyState>
       ) : (
         <ul className="grid grid-cols-3 gap-6" data-testid="desk">
           {items.map(({ inv, slip }) => {
@@ -80,7 +83,7 @@ export function AwaitingAcceptance() {
                 {inv.data.status === InvoiceStatus.Created && (
                   <div>
                     <Button variant="secondary" onClick={() => accept(inv)} loading={busy === inv.address ? "confirming" : null} disabled={busy !== null}>
-                      Accept invoice
+                      {t("Accept invoice")}
                     </Button>
                   </div>
                 )}

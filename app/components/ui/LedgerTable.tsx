@@ -1,3 +1,7 @@
+"use client";
+
+import { useLanguage, useT } from "@/components/LanguageProvider";
+
 import { explorerTxUrl } from "@/lib/explorer";
 import { cx } from "@/lib/cx";
 import { EM_DASH, formatDate, formatUnits, shortKey } from "@/lib/format";
@@ -27,29 +31,30 @@ export interface LedgerRow {
 const NUM = "text-right font-mono text-mono tabular-nums";
 const CELL = "h-8 px-3 align-middle";
 
-export function LedgerTable({ rows, caption = "Ledger" }: { rows: LedgerRow[]; caption?: string }) {
+export function LedgerTable({ rows, caption }: { rows: LedgerRow[]; caption?: string }) {
+  const { t, language } = useLanguage();
   return (
     <div className="relative overflow-x-auto rounded-card border border-rule bg-paper-raised">
       {/* margin line */}
       <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-6 w-px bg-stamp-red/40" />
       <table className="w-full border-collapse text-small">
-        <caption className="sr-only">{caption}</caption>
+        <caption className="sr-only">{caption ?? t("Ledger")}</caption>
         <thead>
           <tr className="border-b border-ink text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
-            <th scope="col" className={cx(CELL, "pl-9")}>Date</th>
-            <th scope="col" className={CELL}>Invoice</th>
-            <th scope="col" className={CELL}>Seller</th>
-            <th scope="col" className={CELL}>Debtor</th>
-            <th scope="col" className={cx(CELL, "text-right")}>Debit</th>
-            <th scope="col" className={cx(CELL, "text-right")}>Credit</th>
-            <th scope="col" className={cx(CELL, "text-right")}>Outstanding</th>
-            <th scope="col" className={CELL}>Tx</th>
+            <th scope="col" className={cx(CELL, "pl-9")}>{t("Date")}</th>
+            <th scope="col" className={CELL}>{t("Invoice")}</th>
+            <th scope="col" className={CELL}>{t("Seller")}</th>
+            <th scope="col" className={CELL}>{t("Debtor")}</th>
+            <th scope="col" className={cx(CELL, "text-right")}>{t("Debit")}</th>
+            <th scope="col" className={cx(CELL, "text-right")}>{t("Credit")}</th>
+            <th scope="col" className={cx(CELL, "text-right")}>{t("Outstanding")}</th>
+            <th scope="col" className={CELL}>{t("Tx")}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className={cx("border-b border-rule last:border-b-0", row.settled && "bg-green-wash")}>
-              <td className={cx(CELL, "pl-9 whitespace-nowrap text-ink-muted")}>{formatDate(row.date)}</td>
+              <td className={cx(CELL, "pl-9 whitespace-nowrap text-ink-muted")}>{formatDate(row.date, language)}</td>
               <td className={cx(CELL, "whitespace-nowrap font-mono text-mono-small")}>{row.invoice}</td>
               <td className={cx(CELL, "max-w-48 truncate")}>{row.seller}</td>
               <td className={cx(CELL, "max-w-48 truncate")}>{row.debtor}</td>
@@ -82,6 +87,7 @@ export function LedgerTable({ rows, caption = "Ledger" }: { rows: LedgerRow[]; c
 }
 
 export function TxLink({ sig }: { sig: string | null }) {
+  const t = useT();
   if (!sig) return <span className="font-mono text-mono-small text-ink-faint">{EM_DASH}</span>;
   return (
     <a
@@ -89,7 +95,7 @@ export function TxLink({ sig }: { sig: string | null }) {
       target="_blank"
       rel="noopener noreferrer"
       className="whitespace-nowrap font-mono text-mono-small text-ink underline decoration-rule-strong underline-offset-2 hover:decoration-ink"
-      aria-label={`Open transaction ${shortKey(sig)} in the Solana Explorer (new tab)`}
+      aria-label={t("Open transaction {0} in the Solana Explorer (new tab)", shortKey(sig))}
     >
       {shortKey(sig)} <span aria-hidden="true">↗</span>
     </a>

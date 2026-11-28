@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LanguageProvider";
+import type { MessageKey } from "@/lib/i18n";
 import { motion, useReducedMotion } from "motion/react";
 import { cx } from "@/lib/cx";
 import { INK_WEAR_FILTER } from "./InkDefs";
@@ -10,7 +12,7 @@ import { INK_WEAR_FILTER } from "./InkDefs";
 
 export type StampKind = "settled" | "rejected" | "verified" | "failed";
 
-const LABEL: Record<StampKind, string> = {
+const LABEL: Record<StampKind, MessageKey> = {
   settled: "SETTLED",
   rejected: "REJECTED",
   verified: "VERIFIED",
@@ -43,10 +45,13 @@ export interface StampProps {
 }
 
 export function Stamp({ kind, detail, size = "md", index = 0, animated = true, className }: StampProps) {
+  const t = useT();
   const reduce = useReducedMotion();
   const tilt = TILT[kind];
-  const label = detail ? `${LABEL[kind]} · ${detail}` : LABEL[kind];
-  const spoken = detail ? `${capitalize(kind)}: ${detail}` : capitalize(kind);
+  const word = t(LABEL[kind]);
+  const label = detail ? `${word} · ${detail}` : word;
+  const spokenLabel = t(SPOKEN[kind]);
+  const spoken = detail ? `${spokenLabel}: ${detail}` : spokenLabel;
   const round = kind === "verified";
   const play = animated && !reduce;
 
@@ -87,18 +92,16 @@ export function Stamp({ kind, detail, size = "md", index = 0, animated = true, c
           ? { scale: [1.4, 0.96, 1], opacity: [0, 0.9, 0.85] }
           : { scale: 1, opacity: 0.85 }
       }
-      transition={{
+      transition={play ? {
         duration: STAMP_PRESS_SECONDS,
         times: [0, 0.12 / STAMP_PRESS_SECONDS, 1],
         ease: "easeOut",
         delay: index * STAMP_STAGGER_SECONDS,
-      }}
+      } : { duration: 0 }}
     >
       <span aria-hidden="true">{frame}</span>
     </motion.span>
   );
 }
 
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
+const SPOKEN = { settled: "Settled", rejected: "Rejected", verified: "Verified", failed: "Failed" } as const;

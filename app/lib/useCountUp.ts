@@ -1,23 +1,24 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
 /**
  * Counts toward `target` (euros) over `ms` with ease-out (DESIGN §9: big figure changes count over 600 ms).
  * `null` stays `null`; reduced motion jumps straight to the target.
  */
-export function useCountUp(target: number | null, ms = 600): number | null {
+export function useCountUp(target: number | null, ms = 600, instant = false): number | null {
   const [shown, setShown] = useState<number | null>(target);
-  const from = useRef<number>(0);
+  const from = useRef(target ?? 0);
+  const reduce = useReducedMotion();
 
   useEffect(() => {
     if (target === null) {
       setShown(null);
       return;
     }
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const start = from.current;
-    if (reduce || start === target) {
+    if (reduce || instant || start === target) {
       from.current = target;
       setShown(target);
       return;
@@ -34,7 +35,7 @@ export function useCountUp(target: number | null, ms = 600): number | null {
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [target, ms]);
+  }, [target, ms, reduce, instant]);
 
-  return shown;
+  return reduce || instant || target === null ? target : shown;
 }

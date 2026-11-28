@@ -11,15 +11,17 @@ export function CountingAmount({
   units,
   className,
   ms = 600,
+  instant = false,
   testId = "figure",
 }: {
   units: bigint | null;
   className?: string;
   ms?: number;
+  instant?: boolean;
   testId?: string;
 }) {
   const target = units === null ? null : unitsToEuros(units);
-  const shown = useCountUp(target, ms);
+  const shown = useCountUp(target, ms, instant);
   const text = shown === null ? formatEuros(null) : formatEuros(shown === target ? shown : Math.round(shown));
   return (
     <span className={className} data-testid={testId} data-units={units === null ? "" : units.toString()}>

@@ -1,5 +1,9 @@
 "use client";
 
+import { useT } from "@/components/LanguageProvider";
+import { motion, useReducedMotion } from "motion/react";
+import { STAMP_PRESS_SECONDS, STAMP_STAGGER_SECONDS } from "@/components/ui/Stamp";
+
 // DESIGN §8.2. Round: rail on the left; in the main column the round's state, the big figure, the solver preview, the
 // budgets and the single green action of the moment: Settle in one transaction, then the claims.
 // open_round → deposit_budget for every member (0 included, automatic) → Solve (browser) → Settle (server, solver key) → Claim.
@@ -47,6 +51,8 @@ import { useSandbox } from "./SandboxProvider";
 type Busy = null | "fund" | "solve" | "settle" | "claim" | "abort";
 
 export function RoundScreen() {
+  const t = useT();
+  const reduce = useReducedMotion();
   const sb = useSandbox();
   const router = useRouter();
   const view = sb.view;
@@ -56,6 +62,7 @@ export function RoundScreen() {
   const [error, setError] = useState<UiError | null>(null);
   const [retry, setRetry] = useState(0);
   const funded = useRef<string | null>(null);
+  const settledHere = useRef<Address | null>(null);
   // What "Try again" repeats after a timeout or a dropped connection.
   const lastRun = useRef<(() => void) | null>(null);
   // The closing: the settlement of this round (RoundSettled event, its transaction and chain time), and whether the rope
@@ -125,8 +132,8 @@ export function RoundScreen() {
   if (!sb.cluster || sb.missing) {
     return (
       <Page>
-        <EmptyState action={<Button variant="secondary" onClick={() => router.push("/")}>Go to the cluster</Button>}>
-          No cluster is open in this browser.
+        <EmptyState action={<Button variant="secondary" onClick={() => router.push("/")}>{t("Go to the cluster")}</Button>}>
+          {t("No cluster is open in this browser.")}
         </EmptyState>
       </Page>
     );
@@ -135,8 +142,8 @@ export function RoundScreen() {
   if (!round) {
     return (
       <Page>
-        <EmptyState action={<Button variant="secondary" onClick={() => router.push("/")}>Go to the cluster</Button>}>
-          No round has been opened yet. Open one from the cluster screen.
+        <EmptyState action={<Button variant="secondary" onClick={() => router.push("/")}>{t("Go to the cluster")}</Button>}>
+          {t("No round has been opened yet. Open one from the cluster screen.")}
         </EmptyState>
       </Page>
     );
@@ -160,7 +167,8 @@ export function RoundScreen() {
   const thisEvent = thisSettlement?.event ?? null;
   // The graph plays the closing once the event is known, only for a settlement this page watched happen.
   const playKey = settled && animating && thisEvent ? round.address : null;
-  const figure = settled && animating ? 0n : closed;
+  const holdFigure = settled && animating && !reduce;
+  const figure = holdFigure ? 0n : closed;
 
   const prev = new Map((thisEvent?.invoices ?? []).map((i) => [i.invoice as string, i]));
   const ropeInvoices: RopeInvoice[] = view.invoices
@@ -239,6 +247,7 @@ export function RoundScreen() {
       sb.setClosing(true);
       try {
         await settle(view.clusterAddress, round.address, sb.now);
+        settledHere.current = round.address;
         await sb.refresh();
       } catch (e) {
         setAnimating(false);
@@ -277,16 +286,16 @@ export function RoundScreen() {
     if (phase === "funding" && budgetsIn)
       return (
         <div className="flex flex-col items-end gap-1">
-          <Button disabled>Settle in one transaction</Button>
+          <Button disabled>{t("Settle in one transaction")}</Button>
           <p className="text-small text-amber-ink" data-testid="settle-countdown" data-left={fundingLeft ?? ""}>
-            Opens in <span className="font-mono tabular-nums">{fundingLeft === null ? EM_DASH : formatCountdown(fundingLeft)}</span>
+            {t("Opens in")}{" "} <span className="font-mono tabular-nums">{fundingLeft === null ? EM_DASH : formatCountdown(fundingLeft)}</span>
           </p>
         </div>
       );
     if (phase === "closed-funding" && !expired)
-      return <Button onClick={settleNow} loading={busy === "settle" ? "confirming" : null} disabled={!previewed || !idle}>Settle in one transaction</Button>;
+      return <Button onClick={settleNow} loading={busy === "settle" ? "confirming" : null} disabled={!previewed || !idle}>{t("Settle in one transaction")}</Button>;
     if ((settled || aborted) && unclaimed.length > 0)
-      return <Button onClick={claimAll} loading={busy === "claim" ? "confirming" : null} disabled={!idle}>Claim for all members</Button>;
+      return <Button onClick={claimAll} loading={busy === "claim" ? "confirming" : null} disabled={!idle}>{t("Claim for all members")}</Button>;
     return null;
   })();
 
@@ -302,58 +311,58 @@ export function RoundScreen() {
           <header className="flex items-start justify-between gap-6">
             <div>
               <h1 className="font-serif text-h1">
-                Round <span className="font-mono tabular-nums text-h2" data-testid="round-id" data-round={round.address}>{r.id.toString()}</span>
+                {t("Round")}{" "} <span className="font-mono tabular-nums text-h2" data-testid="round-id" data-round={round.address}>{r.id.toString()}</span>
               </h1>
               <p className="mt-1 text-body" data-testid="round-status">
                 {phase === "funding" && (
                   <span className="text-amber-ink">
-                    Funding closes in <span className="font-mono tabular-nums">{fundingLeft === null ? EM_DASH : formatCountdown(fundingLeft)}</span>
-                    {previewed && <span className="text-ink-muted"> · Preview ready. Settling opens when funding closes.</span>}
+                    {t("Funding closes in")}{" "} <span className="font-mono tabular-nums">{fundingLeft === null ? EM_DASH : formatCountdown(fundingLeft)}</span>
+                    {previewed && <span className="text-ink-muted">{" "}{t("· Preview ready. Settling opens when funding closes.")}</span>}
                   </span>
                 )}
-                {phase === "closed-funding" && !expired && <span>Funding is closed. Solve, then settle.</span>}
-                {expired && <span>The settle window has passed. Anyone may abort this round.</span>}
-                {settled && <span className="text-green-ink">Settled in one transaction.</span>}
-                {aborted && <span>Aborted. Budgets can be claimed back.</span>}
+                {phase === "closed-funding" && !expired && <span>{t("Funding is closed. Solve, then settle.")}</span>}
+                {expired && <span>{t("The settle window has passed. Anyone may abort this round.")}</span>}
+                {settled && <span className="text-green-ink">{t("Settled in one transaction.")}</span>}
+                {aborted && <span>{t("Aborted. Budgets can be claimed back.")}</span>}
               </p>
               <p className="mt-1 text-small">
                 <Link href={`/audit?round=${round.address}`} data-testid="round-audit-link" className="text-ink underline underline-offset-4 hover:text-green-ink">
-                  Audit this round
+                  {t("Audit this round")}
                 </Link>
               </p>
             </div>
             <div className="flex gap-3">
-              {canSolve && <Button variant="secondary" onClick={solve} disabled={!idle}>Solve</Button>}
+              {canSolve && <Button variant="secondary" onClick={solve} disabled={!idle}>{t("Solve")}</Button>}
               {expired && (
-                <Button variant="secondary" onClick={abort} loading={busy === "abort" ? "confirming" : null} disabled={busy !== null}>Abort round</Button>
+                <Button variant="secondary" onClick={abort} loading={busy === "abort" ? "confirming" : null} disabled={busy !== null}>{t("Abort round")}</Button>
               )}
               {primary}
             </div>
           </header>
 
-          <section aria-label="Result">
+          <section aria-label={t("Result")}>
             {thisPreview && (
               <p
                 className="mb-2 inline-block border border-dashed border-ink-muted px-3 py-1 text-label font-semibold uppercase tracking-[0.08em] text-ink-muted"
                 data-testid="preview-badge"
                 data-digest={previewDigestShort}
               >
-                Preview — nothing is written on-chain
+                {t("Preview — nothing is written on-chain")}
               </p>
             )}
-            <p className="font-serif text-display opsz-display figures"><CountingAmount units={figure} /></p>
+            <p className="font-serif text-display opsz-display figures"><CountingAmount units={figure} instant={holdFigure} /></p>
             <p className="text-body text-ink-muted" data-testid="figure-caption">
               {closed === null
-                ? settled || aborted ? "nothing was closed." : "Run Solve to see what this round would close."
+                ? settled || aborted ? t("nothing was closed.") : t("Run Solve to see what this round would close.")
                 : cash === 0n
-                  ? "closed with no cash at all."
-                  : <>closed with <span className="font-mono tabular-nums">{formatUnits(cash)}</span> of cash.</>}
-              {thisPreview && " Preview from the solver in this browser; it is made again if a budget or an invoice changes before settling."}
+                  ? t("closed with no cash at all.")
+                  : <>{t("closed with")}{" "}<span className="font-mono tabular-nums">{formatUnits(cash)}</span>{" "}{t("of cash.")}</>}
+              {thisPreview && <> {t("Preview from the solver in this browser; it is made again if a budget or an invoice changes before settling.")}</>}
             </p>
             {debt.invoiced > 0n && (
               <p className="text-small text-ink-muted" data-testid="cluster-debt" data-invoiced={debt.invoiced.toString()} data-outstanding={debt.outstanding.toString()}>
-                Cluster debt: <span className="font-mono tabular-nums">{formatUnits(debt.invoiced)}</span> invoiced →{" "}
-                <span className="font-mono tabular-nums">{formatUnits(debt.outstanding)}</span> still outstanding.
+                {t("Cluster debt:")}{" "} <span className="font-mono tabular-nums">{formatUnits(debt.invoiced)}</span>{" "}{t("invoiced →")}{" "}
+                <span className="font-mono tabular-nums">{formatUnits(debt.outstanding)}</span>{" "}{t("still outstanding.")}
               </p>
             )}
           </section>
@@ -376,25 +385,28 @@ export function RoundScreen() {
           <PendingNote
             active={busy !== null && busy !== "solve"}
             what={
-              busy === "fund" ? "Depositing budgets for every member (€0 where a member brings none)."
-              : busy === "settle" ? "Settling the round in one transaction."
-              : busy === "claim" ? "Claiming."
-              : busy === "abort" ? "Aborting the round."
+              busy === "fund" ? t("Depositing budgets for every member (€0 where a member brings none).")
+              : busy === "settle" ? t("Settling the round in one transaction.")
+              : busy === "claim" ? t("Claiming.")
+              : busy === "abort" ? t("Aborting the round.")
               : ""
             }
           />
           {error && phase === "funding" && (
-            <div><Button variant="secondary" onClick={() => { funded.current = null; setError(null); setRetry((n) => n + 1); }}>Retry funding</Button></div>
+            <div><Button variant="secondary" onClick={() => { funded.current = null; setError(null); setRetry((n) => n + 1); }}>{t("Retry funding")}</Button></div>
           )}
 
         </div>
 
-        <aside aria-label="Fraud desk" className="col-start-3 self-start">
+        <aside aria-label={t("Fraud desk")} className="col-start-3 self-start">
           <FraudDesk key={round.address} locked={busy !== null} onWorking={setAttacking} />
         </aside>
 
         <div className="col-span-2 col-start-2 flex min-w-0 flex-col gap-8">
-          {thisPreview && <PreviewTable plan={thisPreview} view={view} meta={sb.meta} />}
+          {thisPreview && <SettlementTable fills={thisPreview.result.fills} view={view} meta={sb.meta} />}
+          {settled && thisEvent && !holdFigure && (
+            <SettlementTable fills={thisEvent.invoices} confirmed animate={settledHere.current === round.address} view={view} meta={sb.meta} />
+          )}
 
           <BudgetsTable
             members={members}
@@ -421,13 +433,13 @@ export function RoundScreen() {
 
           {settled && unclaimed.length === 0 && members.length > 0 && (
             <div className="flex items-center gap-4">
-              <p className="text-small text-ink-muted">Every share has been claimed.</p>
-              <Button variant="secondary" onClick={() => router.push("/")}>Back to the cluster</Button>
+              <p className="text-small text-ink-muted">{t("Every share has been claimed.")}</p>
+              <Button variant="secondary" onClick={() => router.push("/")}>{t("Back to the cluster")}</Button>
             </div>
           )}
           {settled && (
             <p className="flex items-center gap-3 text-small text-ink-muted">
-              <Stamp kind="settled" size="sm" animated={false} /> Settlement transaction <TxLink sig={settleNote?.signature ?? null} />
+              <Stamp kind="settled" size="sm" animated={false} />{" "}{t("Settlement transaction")}{" "}<TxLink sig={settleNote?.signature ?? null} />
             </p>
           )}
         </div>
@@ -436,7 +448,16 @@ export function RoundScreen() {
   );
 }
 
-function PreviewTable({ plan, view, meta }: { plan: SettlementPlan; view: NonNullable<ReturnType<typeof useSandbox>["view"]>; meta: ReturnType<typeof useSandbox>["meta"] }) {
+function SettlementTable({ fills, confirmed = false, animate = false, view, meta }: {
+  fills: readonly { invoice: string; x: bigint; prevOutstanding?: bigint }[];
+  confirmed?: boolean;
+  animate?: boolean;
+  view: NonNullable<ReturnType<typeof useSandbox>["view"]>;
+  meta: ReturnType<typeof useSandbox>["meta"];
+}) {
+  const t = useT();
+  const reduce = useReducedMotion();
+  let stampIndex = 0;
   const name = (a: string) => {
     const m = view.members.find((x) => x.address === a);
     return m ? memberName(m.data) : shortKey(a);
@@ -444,29 +465,40 @@ function PreviewTable({ plan, view, meta }: { plan: SettlementPlan; view: NonNul
   const invoices = new Map(view.invoices.map((i) => [i.address, i]));
   return (
     <section aria-labelledby="preview-h" className="flex flex-col gap-3">
-      <h2 id="preview-h" className="font-serif text-h2">What the solver would close</h2>
+      <h2 id="preview-h" className="font-serif text-h2">{t(confirmed ? "Invoices closed" : "What the solver would close")}</h2>
       <div className="rounded-card border border-rule bg-paper-raised">
-        <table className="w-full border-collapse text-small" data-testid="preview">
+        <table className="w-full border-collapse text-small" data-testid={confirmed ? "confirmed-settlement" : "preview"}>
           <thead>
             <tr className="border-b border-ink text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
-              <th scope="col" className="h-8 px-3">Invoice</th>
-              <th scope="col" className="h-8 px-3">Seller</th>
-              <th scope="col" className="h-8 px-3">Debtor</th>
-              <th scope="col" className="h-8 px-3 text-right">Outstanding</th>
-              <th scope="col" className="h-8 px-3 text-right">Closes</th>
+              <th scope="col" className="h-8 px-3">{t("Invoice")}</th>
+              <th scope="col" className="h-8 px-3">{t("Seller")}</th>
+              <th scope="col" className="h-8 px-3">{t("Debtor")}</th>
+              <th scope="col" className="h-8 px-3 text-right">{t("Outstanding")}</th>
+              <th scope="col" className="h-8 px-3 text-right">{t("Closes")}</th>
             </tr>
           </thead>
           <tbody>
-            {plan.result.fills.map((f) => {
+            {fills.map((f) => {
               const inv = invoices.get(f.invoice as Address);
+              const stamp = confirmed && f.prevOutstanding === f.x ? stampIndex++ : null;
+              const press = animate && !reduce && stamp !== null;
               return (
-                <tr key={f.invoice} className="border-b border-rule last:border-b-0">
+                <motion.tr
+                  key={f.invoice}
+                  className="border-b border-rule last:border-b-0"
+                  initial={press ? { y: 0 } : false}
+                  animate={press ? { y: [0, 2, 0] } : { y: 0 }}
+                  transition={press ? { duration: STAMP_PRESS_SECONDS, delay: stamp * STAMP_STAGGER_SECONDS, times: [0, 2 / 3, 1] } : { duration: 0 }}
+                >
                   <td className="h-8 px-3 font-mono text-mono-small">{meta?.invoices[f.invoice]?.invoiceNo ?? (inv ? shortKey(hex(inv.data.invKey)) : EM_DASH)}</td>
                   <td className="h-8 px-3">{inv ? name(inv.data.seller) : EM_DASH}</td>
                   <td className="h-8 px-3">{inv ? name(inv.data.debtor) : EM_DASH}</td>
-                  <td className="h-8 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(inv?.data.outstanding ?? null)}</td>
-                  <td className="h-8 px-3 text-right font-mono text-mono tabular-nums text-green-ink">{formatUnits(f.x)}</td>
-                </tr>
+                  <td className="h-8 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(confirmed ? (f.prevOutstanding ?? null) : (inv?.data.outstanding ?? null))}</td>
+                  <td className="h-8 px-3 text-right font-mono text-mono tabular-nums text-green-ink">
+                    {formatUnits(f.x)}
+                    {stamp !== null && <Stamp kind="settled" size="sm" index={stamp} animated={animate} className="ml-2" />}
+                  </td>
+                </motion.tr>
               );
             })}
           </tbody>
@@ -485,21 +517,22 @@ function BudgetsTable(props: {
   claimTx: (mr: Keyed<MemberRound>) => string | null;
   depositTx: (mr: Keyed<MemberRound>) => string | null;
 }) {
+  const t = useT();
   const { members, mrOf, round } = props;
   const closedOut = round.state !== RoundState.Funding;
   return (
     <section aria-labelledby="budgets-h" className="flex flex-col gap-3">
-      <h2 id="budgets-h" className="font-serif text-h2">Budgets</h2>
+      <h2 id="budgets-h" className="font-serif text-h2">{t("Budgets")}</h2>
       <div className="rounded-card border border-rule bg-paper-raised">
         <table className="w-full border-collapse text-small" data-testid="budgets">
           <thead>
             <tr className="border-b border-ink text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
-              <th scope="col" className="h-8 px-3">Member</th>
-              <th scope="col" className="h-8 px-3 text-right">Budget</th>
-              <th scope="col" className="h-8 px-3 text-right">Net</th>
-              <th scope="col" className="h-8 px-3 text-right">Takes out</th>
-              <th scope="col" className="h-8 px-3">Tx</th>
-              <th scope="col" className="h-8 px-3"><span className="sr-only">Claim</span></th>
+              <th scope="col" className="h-8 px-3">{t("Member")}</th>
+              <th scope="col" className="h-8 px-3 text-right">{t("Budget")}</th>
+              <th scope="col" className="h-8 px-3 text-right">{t("Net")}</th>
+              <th scope="col" className="h-8 px-3 text-right">{t("Takes out")}</th>
+              <th scope="col" className="h-8 px-3">{t("Tx")}</th>
+              <th scope="col" className="h-8 px-3"><span className="sr-only">{t("Claim")}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -517,10 +550,10 @@ function BudgetsTable(props: {
                   <td className="h-8 px-3 text-right">
                     {mr && amount !== null && !mr.data.claimed && (
                       <Button variant="secondary" className="h-8! px-3!" onClick={() => props.onClaim(m)} disabled={props.busy !== null}>
-                        Claim {formatUnits(amount)}
+                        {t("Claim")}{" "} {formatUnits(amount)}
                       </Button>
                     )}
-                    {mr?.data.claimed && <span className="text-small text-green-ink">Claimed</span>}
+                    {mr?.data.claimed && <span className="text-small text-green-ink">{t("Claimed")}</span>}
                   </td>
                 </tr>
               );

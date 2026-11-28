@@ -18,6 +18,7 @@ import {
   type RoundSettledEvent,
 } from "@unknot/client";
 import { CENT, solve, W, type SolverResult } from "@unknot/solver";
+import { english, type MessageKey, type Translate } from "../i18n.ts";
 import { formatUnits, shortKey } from "../format.ts";
 import { memberName } from "../sandbox/derive.ts";
 
@@ -94,7 +95,7 @@ export interface AuditReport {
   settledAt: number | null;
 }
 
-export const CHECK_TITLES: Record<CheckId, string> = {
+export const CHECK_TITLES: Record<CheckId, MessageKey> = {
   "net-sum": "Net positions sum to zero",
   "net-legs": "Each net position follows from the set-off legs",
   budgets: "Budgets equal the deposits",
@@ -165,11 +166,11 @@ export function objectiveOf(
   return total;
 }
 
-export function auditRound(data: AuditData): AuditReport {
+export function auditRound(data: AuditData, t: Translate = english): AuditReport {
   const round = data.round;
   if (!round) {
-    const reason = data.errors[0] ?? "The round account could not be read.";
-    return { rows: ORDER.map((id) => unknown(id, reason)), allPassed: false, roundId: null, settleSignature: null, settledAt: null };
+    const reason = data.errors[0] ?? t("The round account could not be read.");
+    return { rows: ORDER.map((id) => ({ ...unknown(id, reason), title: t(CHECK_TITLES[id]) })), allPassed: false, roundId: null, settleSignature: null, settledAt: null };
   }
   const roundAddress = round.address;
   const state = round.data.state;
@@ -199,9 +200,9 @@ export function auditRound(data: AuditData): AuditReport {
   }
 
   const funding = state === RoundState.Funding;
-  const notClosed = "The round is still funding; it has not been settled or aborted.";
-  const noHistory = "The round's transaction history could not be read.";
-  const noMrs = "The round's MemberRound accounts could not be read.";
+  const notClosed = t("The round is still funding; it has not been settled or aborted.");
+  const noHistory = t("The round's transaction history could not be read.");
+  const noMrs = t("The round's MemberRound accounts could not be read.");
   const settleTx: EvidenceLink | undefined = settled ? { kind: "tx", value: settled.tx.signature } : undefined;
 
   /** Legs of this round: none for an aborted round, the event's for a settled one, null when unknown. */
@@ -209,12 +210,12 @@ export function auditRound(data: AuditData): AuditReport {
     state === RoundState.Aborted ? [] : settledEvent ? settledEvent.invoices : null;
   const legsReason =
     state === RoundState.Aborted
-      ? "The round was aborted: nothing was set off."
+      ? t("The round was aborted: nothing was set off.")
       : !data.history
         ? noHistory
         : settledEvents && settledEvents.length > 1
-          ? "More than one RoundSettled event names this round."
-          : "No RoundSettled event was found in this round's history.";
+          ? t("More than one RoundSettled event names this round.")
+          : t("No RoundSettled event was found in this round's history.");
 
   const rows: CheckRow[] = [];
 
@@ -227,10 +228,10 @@ export function auditRound(data: AuditData): AuditReport {
       judge(
         "net-sum",
         [
-          ...mrs.map((mr) => ({ text: `${who(mr.data.member)}: net ${formatUnits(mr.data.net)}`, link: { kind: "address" as const, value: mr.address } })),
-          { text: `Σ net = ${formatUnits(total)}`, ok: total === 0n },
+          ...mrs.map((mr) => ({ text: t("{0}: net {1}", who(mr.data.member), formatUnits(mr.data.net)), link: { kind: "address" as const, value: mr.address } })),
+          { text: t("Σ net = {0}", formatUnits(total)), ok: total === 0n },
         ],
-        `The net positions add up to ${formatUnits(total)}, not zero.`,
+        t("The net positions add up to {0}, not zero.", formatUnits(total)),
       ),
     );
   }
@@ -239,7 +240,7 @@ export function auditRound(data: AuditData): AuditReport {
   if (funding) rows.push(unknown("net-legs", notClosed));
   else if (!mrs) rows.push(unknown("net-legs", noMrs));
   else if (!legs) rows.push(unknown("net-legs", legsReason));
-  else if (!data.invoices) rows.push(unknown("net-legs", "The cluster's invoices could not be read."));
+  else if (!data.invoices) rows.push(unknown("net-legs", t("The cluster's invoices could not be read.")));
   else {
     const invoiceOf = new Map(data.invoices.map((i) => [i.address, i.data]));
     const delta = new Map<Address, bigint>();
@@ -253,21 +254,21 @@ export function auditRound(data: AuditData): AuditReport {
       delta.set(inv.debtor, (delta.get(inv.debtor) ?? 0n) - leg.x);
       delta.set(inv.seller, (delta.get(inv.seller) ?? 0n) + leg.x);
     }
-    if (missing) rows.push(unknown("net-legs", `Invoice ${shortKey(missing)} named in the RoundSettled event could not be read.`));
+    if (missing) rows.push(unknown("net-legs", t("Invoice {0} named in the RoundSettled event could not be read.", shortKey(missing))));
     else {
       const inRound = new Set(mrs.map((mr) => mr.data.member));
       const evidence: Evidence[] = mrs.map((mr) => {
         const expected = delta.get(mr.data.member) ?? 0n;
         return {
-          text: `${who(mr.data.member)}: net ${formatUnits(mr.data.net)}, legs give ${formatUnits(expected)}`,
+          text: t("{0}: net {1}, legs give {2}", who(mr.data.member), formatUnits(mr.data.net), formatUnits(expected)),
           ok: mr.data.net === expected,
           link: settleTx ?? { kind: "address" as const, value: mr.address },
         };
       });
       for (const [member, d] of delta) {
-        if (!inRound.has(member)) evidence.push({ text: `${who(member)} appears in a leg (${formatUnits(d)}) but has no MemberRound`, ok: false });
+        if (!inRound.has(member)) evidence.push({ text: t("{0} appears in a leg ({1}) but has no MemberRound", who(member), formatUnits(d)), ok: false });
       }
-      rows.push(judge("net-legs", evidence, "A member's net position differs from what the set-off legs give."));
+      rows.push(judge("net-legs", evidence, t("A member's net position differs from what the set-off legs give.")));
     }
   }
 
@@ -281,22 +282,22 @@ export function auditRound(data: AuditData): AuditReport {
       const ok = !!c && c.deposited === mr.data.budget && c.lastBudget === mr.data.budget;
       return {
         text: c
-          ? `${who(mr.data.member)}: budget ${formatUnits(mr.data.budget)}, deposited ${formatUnits(c.deposited)} (event says ${formatUnits(c.lastBudget)})`
-          : `${who(mr.data.member)}: budget ${formatUnits(mr.data.budget)}, no BudgetDeposited event`,
+          ? t("{0}: budget {1}, deposited {2} (event says {3})", who(mr.data.member), formatUnits(mr.data.budget), formatUnits(c.deposited), formatUnits(c.lastBudget))
+          : t("{0}: budget {1}, no BudgetDeposited event", who(mr.data.member), formatUnits(mr.data.budget)),
         ok,
         link: c?.depositTx ? { kind: "tx" as const, value: c.depositTx } : { kind: "address" as const, value: mr.address },
       };
     });
     for (const [member, c] of cash) {
-      if (!inRound.has(member) && c.deposited > 0n) evidence.push({ text: `${who(member)} deposited ${formatUnits(c.deposited)} but has no MemberRound`, ok: false });
+      if (!inRound.has(member) && c.deposited > 0n) evidence.push({ text: t("{0} deposited {1} but has no MemberRound", who(member), formatUnits(c.deposited)), ok: false });
     }
     const totalBudget = sum(mrs.map((mr) => mr.data.budget));
     evidence.push({
-      text: `Σ budgets ${formatUnits(totalBudget)}, round total ${formatUnits(round.data.totalBudget)}`,
+      text: t("Σ budgets {0}, round total {1}", formatUnits(totalBudget), formatUnits(round.data.totalBudget)),
       ok: totalBudget === round.data.totalBudget,
       link: { kind: "address", value: roundAddress },
     });
-    rows.push(judge("budgets", evidence, "A budget on chain differs from the deposits recorded in the BudgetDeposited events."));
+    rows.push(judge("budgets", evidence, t("A budget on chain differs from the deposits recorded in the BudgetDeposited events.")));
   }
 
   // 4. net ≥ −budget (budget = what was actually deposited)
@@ -310,12 +311,12 @@ export function auditRound(data: AuditData): AuditReport {
         mrs.map((mr) => {
           const deposited = cash.get(mr.data.member)?.deposited ?? 0n;
           return {
-            text: `${who(mr.data.member)}: net ${formatUnits(mr.data.net)} ≥ ${formatUnits(-deposited)} (deposited ${formatUnits(deposited)})`,
+            text: t("{0}: net {1} ≥ {2} (deposited {3})", who(mr.data.member), formatUnits(mr.data.net), formatUnits(-deposited), formatUnits(deposited)),
             ok: mr.data.net >= -deposited,
             link: { kind: "address" as const, value: mr.address },
           };
         }),
-        "A member pays out more than it deposited.",
+        t("A member pays out more than it deposited."),
       ),
     );
   }
@@ -330,23 +331,23 @@ export function auditRound(data: AuditData): AuditReport {
       const payable = (c?.deposited ?? 0n) + mr.data.net;
       const claims = c?.claims ?? [];
       const name = who(mr.data.member);
-      if (payable < 0n) return { text: `${name}: budget + net = ${formatUnits(payable)}, below zero`, ok: false };
+      if (payable < 0n) return { text: t("{0}: budget + net = {1}, below zero", name, formatUnits(payable)), ok: false };
       if (!mr.data.claimed) {
         return claims.length === 0
-          ? { text: `${name}: ${formatUnits(payable)} payable, not claimed yet`, ok: true, link: { kind: "address" as const, value: mr.address } }
-          : { text: `${name}: a Claimed event exists but the MemberRound is not marked claimed`, ok: false, link: { kind: "tx" as const, value: claims[0]!.tx } };
+          ? { text: t("{0}: {1} payable, not claimed yet", name, formatUnits(payable)), ok: true, link: { kind: "address" as const, value: mr.address } }
+          : { text: t("{0}: a Claimed event exists but the MemberRound is not marked claimed", name), ok: false, link: { kind: "tx" as const, value: claims[0]!.tx } };
       }
       if (claims.length !== 1) {
-        return { text: `${name}: marked claimed, ${claims.length} Claimed events found`, ok: false, link: { kind: "address" as const, value: mr.address } };
+        return { text: t("{0}: marked claimed, {1} Claimed events found", name, claims.length), ok: false, link: { kind: "address" as const, value: mr.address } };
       }
       const claim = claims[0]!;
       return {
-        text: `${name}: budget + net = ${formatUnits(payable)}, Claimed ${formatUnits(claim.amount)}`,
+        text: t("{0}: budget + net = {1}, Claimed {2}", name, formatUnits(payable), formatUnits(claim.amount)),
         ok: claim.amount === payable,
         link: { kind: "tx" as const, value: claim.tx },
       };
     });
-    rows.push(judge("claims", evidence, "A claim differs from budget + net, or its Claimed event is missing."));
+    rows.push(judge("claims", evidence, t("A claim differs from budget + net, or its Claimed event is missing.")));
   }
 
   // 6. x ≤ previous outstanding, whole cents
@@ -359,12 +360,12 @@ export function auditRound(data: AuditData): AuditReport {
         legs.map((leg) => {
           const cents = leg.x > 0n && leg.x % CENT === 0n;
           return {
-            text: `Invoice ${shortKey(leg.invoice)}: ${formatUnits(leg.x)} of ${formatUnits(leg.prevOutstanding)} outstanding${cents ? "" : ", not a whole number of cents"}`,
+            text: t("Invoice {0}: {1} of {2} outstanding{3}", shortKey(leg.invoice), formatUnits(leg.x), formatUnits(leg.prevOutstanding), leg.x % CENT === 0n ? "" : t(", not a whole number of cents")),
             ok: cents && leg.x <= leg.prevOutstanding,
             link: settleTx ?? { kind: "address" as const, value: leg.invoice },
           };
         }),
-        "A set-off exceeds the amount outstanding before it, or is not in whole cents.",
+        t("A set-off exceeds the amount outstanding before it, or is not in whole cents."),
       ),
     );
   }
@@ -378,11 +379,11 @@ export function auditRound(data: AuditData): AuditReport {
       judge(
         "total-x",
         [
-          { text: `Σ x over ${settledEvent.invoices.length} legs = ${formatUnits(legsTotal)}`, link: settleTx },
-          { text: `RoundSettled total_x = ${formatUnits(settledEvent.totalX)}`, ok: settledEvent.totalX === legsTotal, link: settleTx },
-          { text: `Round account total_x = ${formatUnits(round.data.totalX)}`, ok: round.data.totalX === legsTotal, link: { kind: "address", value: roundAddress } },
+          { text: t("Σ x over {0} legs = {1}", settledEvent.invoices.length, formatUnits(legsTotal)), link: settleTx },
+          { text: t("RoundSettled total_x = {0}", formatUnits(settledEvent.totalX)), ok: settledEvent.totalX === legsTotal, link: settleTx },
+          { text: t("Round account total_x = {0}", formatUnits(round.data.totalX)), ok: round.data.totalX === legsTotal, link: { kind: "address", value: roundAddress } },
         ],
-        "The recorded total differs from the sum of the legs.",
+        t("The recorded total differs from the sum of the legs."),
       ),
     );
   }
@@ -397,13 +398,13 @@ export function auditRound(data: AuditData): AuditReport {
     const vaultOut = sum([...cash.values()].flatMap((c) => c.claims.map((x) => x.amount)));
     const vaultLink: EvidenceLink | undefined = data.vault ? { kind: "address", value: data.vault.address } : undefined;
     const context: Evidence[] = [
-      { text: `In: ${formatUnits(vaultIn)} (BudgetDeposited)`, link: vaultLink },
-      { text: `Out: ${formatUnits(vaultOut)} (Claimed)`, link: vaultLink },
+      { text: t("In: {0} (BudgetDeposited)", formatUnits(vaultIn)), link: vaultLink },
+      { text: t("Out: {0} (Claimed)", formatUnits(vaultOut)), link: vaultLink },
     ];
     if (claimedCount < mrs.length) {
-      rows.push(unknown("vault", `${claimedCount} of ${mrs.length} members have claimed; checked once every member has.`, context));
+      rows.push(unknown("vault", t("{0} of {1} members have claimed; checked once every member has.", claimedCount, mrs.length), context));
     } else if (!data.vault || data.vault.amount === null) {
-      rows.push(unknown("vault", "The vault balance could not be read.", context));
+      rows.push(unknown("vault", t("The vault balance could not be read."), context));
     } else {
       // Anyone can send tokens to a token account, so the vault may hold more than in − out; that surplus is shown,
       // not judged (security review 2, M-2). Less than in − out would mean a payout the events do not show.
@@ -414,22 +415,22 @@ export function auditRound(data: AuditData): AuditReport {
           "vault",
           [
             ...context,
-            { text: `In − out = ${formatUnits(owed)}`, ok: vaultIn === vaultOut },
-            { text: `Vault holds ${formatUnits(data.vault.amount)}`, ok: surplus >= 0n, link: vaultLink },
-            ...(surplus > 0n ? [{ text: `${formatUnits(surplus)} received outside deposit_budget (a plain transfer to the vault)`, link: vaultLink }] : []),
+            { text: t("In − out = {0}", formatUnits(owed)), ok: vaultIn === vaultOut },
+            { text: t("Vault holds {0}", formatUnits(data.vault.amount)), ok: surplus >= 0n, link: vaultLink },
+            ...(surplus > 0n ? [{ text: t("{0} received outside deposit_budget (a plain transfer to the vault)", formatUnits(surplus)), link: vaultLink }] : []),
           ],
-          "The vault did not pay out exactly what it took in.",
+          t("The vault did not pay out exactly what it took in."),
         ),
       );
     }
   }
 
   // 9. solver re-run on the input rebuilt from chain (plan §6c)
-  rows.push(solverRow(data, round, settled, settledEvent, located, legsReason, notClosed));
+  rows.push(solverRow(data, round, settled, settledEvent, located, legsReason, notClosed, t));
 
   const allPassed = rows.every((r) => r.status === "pass" || r.status === "equivalent");
   return {
-    rows,
+    rows: rows.map((row) => ({ ...row, title: t(CHECK_TITLES[row.id]) })),
     allPassed,
     roundId: round.data.id,
     settleSignature: settled?.tx.signature ?? null,
@@ -447,6 +448,7 @@ export function outstandingAtRound(
   invoices: readonly Keyed<Invoice>[],
   located: readonly LocatedEvent[],
   settledIndex: number,
+  t: Translate = english,
 ): { outstanding: Map<Address, bigint> } | { reason: string } {
   const allX = new Map<string, bigint>();
   const allReduced = new Map<string, bigint>();
@@ -469,7 +471,7 @@ export function outstandingAtRound(
     const accounted = inv.data.amount - (allX.get(inv.address) ?? 0n) - (allReduced.get(inv.address) ?? 0n);
     if (accounted !== inv.data.outstanding) {
       return {
-        reason: `The history does not account for invoice ${shortKey(inv.address)}: ${formatUnits(inv.data.amount)} issued, ${formatUnits(inv.data.outstanding)} outstanding, ${formatUnits(accounted)} by the events.`,
+        reason: t("The history does not account for invoice {0}: {1} issued, {2} outstanding, {3} by the events.", shortKey(inv.address), formatUnits(inv.data.amount), formatUnits(inv.data.outstanding), formatUnits(accounted)),
       };
     }
     outstanding.set(inv.address, inv.data.outstanding + (fromK.get(inv.address) ?? 0n));
@@ -485,16 +487,17 @@ function solverRow(
   located: LocatedEvent[] | null,
   legsReason: string,
   notClosed: string,
+  t: Translate,
 ): CheckRow {
   const id: CheckId = "solver";
   if (round.data.state === RoundState.Funding) return unknown(id, notClosed);
   if (!settled || !settledEvent || !located) return unknown(id, legsReason);
-  if (!data.cluster) return unknown(id, "The cluster account could not be read.");
-  if (!data.memberRounds) return unknown(id, "The round's MemberRound accounts could not be read.");
-  if (!data.invoices) return unknown(id, "The cluster's invoices could not be read.");
+  if (!data.cluster) return unknown(id, t("The cluster account could not be read."));
+  if (!data.memberRounds) return unknown(id, t("The round's MemberRound accounts could not be read."));
+  if (!data.invoices) return unknown(id, t("The cluster's invoices could not be read."));
   const settleLink: EvidenceLink = { kind: "tx", value: settled.tx.signature };
 
-  const rebuilt = data.solverOutstanding ?? outstandingAtRound(data.invoices, located, settled.index);
+  const rebuilt = data.solverOutstanding ?? outstandingAtRound(data.invoices, located, settled.index, t);
   if ("reason" in rebuilt) return unknown(id, rebuilt.reason);
   // Cross-check: what was rebuilt must equal the event's "previous outstanding" for every touched invoice.
   for (const leg of settledEvent.invoices) {
@@ -502,7 +505,7 @@ function solverRow(
     if (value !== leg.prevOutstanding) {
       return unknown(
         id,
-        `Rebuilt outstanding of invoice ${shortKey(leg.invoice)} is ${formatUnits(value ?? null)}, the RoundSettled event says ${formatUnits(leg.prevOutstanding)}.`,
+        t("Rebuilt outstanding of invoice {0} is {1}, the RoundSettled event says {2}.", shortKey(leg.invoice), formatUnits(value ?? null), formatUnits(leg.prevOutstanding)),
       );
     }
   }
@@ -518,7 +521,9 @@ function solverRow(
   try {
     result = solve(input);
   } catch (e) {
-    return unknown(id, `The solver could not run on the rebuilt input: ${e instanceof Error ? e.message : String(e)}`);
+    return unknown(id, t === english
+      ? t("The solver could not run on the rebuilt input: {0}", e instanceof Error ? e.message : String(e))
+      : t("The solver could not run on the rebuilt input."));
   }
 
   const days = new Map(input.invoices.map((inv) => [inv.address, inv.daysOverdue]));
@@ -532,27 +537,27 @@ function solverRow(
   const budgets = sum(Object.values(input.budgets ?? {}));
   const evidence: Evidence[] = [
     {
-      text: `Rebuilt from chain: ${input.members.length} members, ${input.invoices.length} eligible invoices, budgets ${formatUnits(budgets)}, cutoff ${new Date(Number(round.data.cutoffTs) * 1000).toISOString().slice(0, 19).replace("T", " ")} UTC`,
+      text: t("Rebuilt from chain: {0} members, {1} eligible invoices, budgets {2}, cutoff {3} UTC", input.members.length, input.invoices.length, formatUnits(budgets), new Date(Number(round.data.cutoffTs) * 1000).toISOString().slice(0, 19).replace("T", " ")),
       link: { kind: "address", value: round.address },
     },
     ...touched.map((inv) => ({
-      text: `Invoice ${shortKey(inv)}: on chain ${formatUnits(chainX.get(inv) ?? 0n)}, re-run ${formatUnits(rerunX.get(inv) ?? 0n)}`,
+      text: t("Invoice {0}: on chain {1}, re-run {2}", shortKey(inv), formatUnits(chainX.get(inv) ?? 0n), formatUnits(rerunX.get(inv) ?? 0n)),
       ok: chainX.get(inv) === rerunX.get(inv) ? true : null,
       link: settleLink,
     })),
     {
-      text: `Objective Σ (W + days) × x: on chain ${chainObjective === null ? "—" : chainObjective.toLocaleString("en-US")}, re-run ${result.objective.toLocaleString("en-US")}`,
+      text: t("Objective Σ (W + days) × x: on chain {0}, re-run {1}", chainObjective === null ? "—" : chainObjective.toLocaleString("en-US"), result.objective.toLocaleString("en-US")),
       ok: chainObjective === result.objective,
       link: settleLink,
     },
-    { text: `Debt closed: on chain ${formatUnits(settledEvent.totalX)}, re-run ${formatUnits(result.closed)}`, ok: settledEvent.totalX === result.closed ? true : null },
+    { text: t("Debt closed: on chain {0}, re-run {1}", formatUnits(settledEvent.totalX), formatUnits(result.closed)), ok: settledEvent.totalX === result.closed ? true : null },
   ];
   if (chainObjective === null) {
     return {
       id,
       title: CHECK_TITLES[id],
       status: "fail",
-      reason: "The settlement touches an invoice that was not eligible at the round's cutoff.",
+      reason: t("The settlement touches an invoice that was not eligible at the round's cutoff."),
       evidence,
     };
   }
@@ -562,7 +567,7 @@ function solverRow(
       id,
       title: CHECK_TITLES[id],
       status: "equivalent",
-      reason: "Equivalent optimum: the re-run picks different amounts with the same objective value.",
+      reason: t("Equivalent optimum: the re-run picks different amounts with the same objective value."),
       evidence,
     };
   }
@@ -570,7 +575,7 @@ function solverRow(
     id,
     title: CHECK_TITLES[id],
     status: "fail",
-    reason: `The re-run reaches objective ${result.objective}, the settlement on chain ${chainObjective}.`,
+    reason: t("The re-run reaches objective {0}, the settlement on chain {1}.", result.objective, chainObjective),
     evidence,
   };
 }

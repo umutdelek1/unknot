@@ -1,3 +1,7 @@
+"use client";
+
+import { useT } from "@/components/LanguageProvider";
+
 import { cx } from "@/lib/cx";
 import { formatClock } from "@/lib/format";
 import { TxLink } from "./LedgerTable";
@@ -26,8 +30,9 @@ export interface RoundRailProps {
 }
 
 export function RoundRail({ current, steps = [] }: RoundRailProps) {
+  const t = useT();
   return (
-    <nav aria-label="Round progress">
+    <nav aria-label={t("Round progress")}>
       <ol className="flex flex-col">
         {STEPS.map((step, i) => {
           const state = current === null ? "ahead" : i < current ? "done" : i === current ? "active" : "ahead";
@@ -45,8 +50,8 @@ export function RoundRail({ current, steps = [] }: RoundRailProps) {
             >
               <p className="flex items-baseline gap-2">
                 <span className="w-9 font-serif text-h3 font-medium">{step.numeral}</span>
-                <span className="text-body font-medium">{step.name}</span>
-                <span className="sr-only">{state === "done" ? "(done)" : state === "active" ? "(current)" : "(upcoming)"}</span>
+                <span className="text-body font-medium">{t(step.name)}</span>
+                <span className="sr-only">{state === "done" ? t("(done)") : state === "active" ? t("(current)") : t("(upcoming)")}</span>
               </p>
               {state === "done" && (
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-3 pl-11 font-mono text-mono-small text-ink-muted">

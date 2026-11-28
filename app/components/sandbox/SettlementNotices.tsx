@@ -1,5 +1,8 @@
 "use client";
 
+import { useLanguage } from "@/components/LanguageProvider";
+import { localizeText } from "@/lib/i18n";
+
 // Per-member files for a settled round, built in this browser from chain data (accounts and the RoundSettled event):
 //   - a zip of Peppol BIS Invoice Responses (UBL ApplicationResponse, status PD) for the member's closed invoices,
 //   - a settlement notice as PDF.
@@ -39,6 +42,7 @@ export function SettlementNotices({
   meta: Meta | null;
   network: string;
 }) {
+  const { language, t } = useLanguage();
   const round = view.round;
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -72,20 +76,18 @@ export function SettlementNotices({
   return (
     <section aria-labelledby="notices-h" className="flex flex-col gap-3" data-testid="notices-section">
       <div>
-        <h2 id="notices-h" className="font-serif text-h2">Settlement notices</h2>
+        <h2 id="notices-h" className="font-serif text-h2">{t("Settlement notices")}</h2>
         <p className="mt-1 max-w-[62ch] text-small text-ink-muted">
-          Built in this browser from the settled round on chain; nothing is uploaded. The zip holds one Invoice Response per
-          closed invoice (status PD), Peppol BIS 3 UBL compatible. The PDF lists the invoices, what each closed, the
-          counterparty, the settlement transaction and what remains.
+          {t("Built in this browser from the settled round on chain; nothing is uploaded. The zip holds one Invoice Response per closed invoice (status PD), Peppol BIS 3 UBL compatible. The PDF lists the invoices, what each closed, the counterparty, the settlement transaction and what remains.")}
         </p>
       </div>
       <div className="rounded-card border border-rule bg-paper-raised">
         <table className="w-full border-collapse text-small" data-testid="notices">
           <thead>
             <tr className="border-b border-ink text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
-              <th scope="col" className="h-8 px-3">Member</th>
-              <th scope="col" className="h-8 px-3 text-right">Invoices closed</th>
-              <th scope="col" className="h-8 px-3"><span className="sr-only">Downloads</span></th>
+              <th scope="col" className="h-8 px-3">{t("Member")}</th>
+              <th scope="col" className="h-8 px-3 text-right">{t("Invoices closed")}</th>
+              <th scope="col" className="h-8 px-3"><span className="sr-only">{t("Downloads")}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -106,7 +108,7 @@ export function SettlementNotices({
                     {notice ? rows.length : EM_DASH}
                     {missing.length > 0 && (
                       <span className="ml-2 font-sans text-small text-ink-muted" data-testid="notice-missing">
-                        {missing.length} without a known invoice number
+                        {missing.length}{" "}{t("without a known invoice number")}
                       </span>
                     )}
                   </td>
@@ -127,7 +129,7 @@ export function SettlementNotices({
                           })
                         }
                       >
-                        Invoice Responses (.zip)
+                        {t("Invoice Responses (.zip)")}
                       </Button>
                       <Button
                         variant="secondary"
@@ -153,7 +155,7 @@ export function SettlementNotices({
                           })
                         }
                       >
-                        {busy === `${m.address}:pdf` ? "Building…" : "Notice (.pdf)"}
+                        {busy === `${m.address}:pdf` ? t("Building…") : t("Notice (.pdf)")}
                       </Button>
                     </div>
                   </td>
@@ -165,7 +167,7 @@ export function SettlementNotices({
       </div>
       {failure && (
         <p role="alert" className="bg-paper-sunk px-4 py-3 font-mono text-mono-small text-ink" data-testid="notices-error">
-          {failure}
+          {localizeText(language, t, failure, "Could not prepare the download. Try again.")}
         </p>
       )}
     </section>

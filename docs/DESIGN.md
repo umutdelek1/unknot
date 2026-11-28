@@ -219,6 +219,8 @@ Kütüphane: `motion` (Framer Motion). Hepsi `prefers-reduced-motion`'a uyar.
 
 ## 10. Metin tonu (İngilizce arayüz)
 
+UI default English; optional Turkish via EN | TR toggle (owner decision, 28 Nov 2026).
+
 - Kısa, kesin, muhasebeci gibi. "Settle in one transaction", "Claim €3,100", "Audit this round".
 - Ünlem, emoji, "Awesome!", "Oops" yok. Hata mesajı ne olduğunu ve neyin değişmediğini söyler: "Rejected by the program: BudgetDeficit. No balances changed."
 - Simülasyon her yerde "simulation" diye anılır.

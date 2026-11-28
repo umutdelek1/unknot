@@ -1,5 +1,8 @@
 "use client";
 
+import { useLanguage, useT } from "@/components/LanguageProvider";
+import { LANGUAGES } from "@/lib/i18n";
+
 import { useEffect, useState } from "react";
 import { EM_DASH, formatClock, shortKey } from "@/lib/format";
 import { Logo } from "./Logo";
@@ -22,12 +25,13 @@ export interface MastheadProps {
 }
 
 export function Masthead({ clusterName, clusterAddress, network = "devnet", chainTime, untieKey, verifiedHref }: MastheadProps) {
+  const t = useT();
   return (
     <header className="bg-paper">
-      <div className="mx-auto grid max-w-page grid-cols-[1fr_auto_1fr] items-center gap-6 px-6 py-4">
-        <Logo untieKey={untieKey} className="justify-self-start" />
-        <p className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
-          {clusterName ?? "No cluster open"}
+      <div className="mx-auto grid max-w-page grid-cols-[1fr_auto] items-center gap-x-5 gap-y-2 md:grid-cols-[1fr_auto_1fr] px-6 py-4">
+        <Logo untieKey={untieKey} className="col-start-1 row-start-1 justify-self-start" />
+        <p className="col-span-2 row-start-2 text-label font-semibold uppercase tracking-[0.08em] text-ink-muted md:col-span-1 md:col-start-2 md:row-start-1">
+          {clusterName ?? t("No cluster open")}
           {clusterName !== null && clusterAddress && (
             <>
               {" · "}
@@ -35,10 +39,11 @@ export function Masthead({ clusterName, clusterAddress, network = "devnet", chai
             </>
           )}
           {" · "}
-          {network}
+          {network === "localnet" ? t("localnet") : network}
         </p>
-        <div className="flex items-center gap-4 justify-self-end">
+        <div className="col-start-2 row-start-1 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 justify-self-end md:col-start-3">
           <ChainClock unixSeconds={chainTime} />
+          <LanguageToggle />
           <VerifiedSeal href={verifiedHref} />
         </div>
       </div>
@@ -50,6 +55,7 @@ export function Masthead({ clusterName, clusterAddress, network = "devnet", chai
 
 /** Chain clock, second by second. Renders "—" until a chain time is known and until mounted. */
 export function ChainClock({ unixSeconds }: { unixSeconds: number | null }) {
+  const t = useT();
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
@@ -66,7 +72,7 @@ export function ChainClock({ unixSeconds }: { unixSeconds: number | null }) {
 
   return (
     <time
-      aria-label="Chain time, UTC"
+      aria-label={t("Chain time, UTC")}
       className="font-mono text-mono-small tabular-nums text-ink-muted"
       dateTime={now === null ? undefined : new Date(now * 1000).toISOString()}
     >
@@ -77,6 +83,7 @@ export function ChainClock({ unixSeconds }: { unixSeconds: number | null }) {
 
 /** The small "Verified on Solana" seal: a ring around a straight line (the untied knot). */
 export function VerifiedSeal({ href }: { href?: string }) {
+  const t = useT();
   const body = (
     <>
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
@@ -84,7 +91,7 @@ export function VerifiedSeal({ href }: { href?: string }) {
         <circle cx="12" cy="12" r="8.5" strokeWidth="1" />
         <path d="M6.5 12H17.5" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
-      <span className="text-label font-semibold uppercase tracking-[0.08em]">Verified on Solana</span>
+      <span className="text-label font-semibold uppercase tracking-[0.08em]">{t("Verified on Solana")}</span>
     </>
   );
   const cls = "inline-flex items-center gap-2 text-green-ink";
@@ -94,5 +101,27 @@ export function VerifiedSeal({ href }: { href?: string }) {
     </a>
   ) : (
     <span className={cls}>{body}</span>
+  );
+}
+
+function LanguageToggle() {
+  const { language, choose, t } = useLanguage();
+  return (
+    <div role="group" aria-label={t("Language")} className="flex items-center gap-1 whitespace-nowrap">
+      {LANGUAGES.map((option, index) => (
+        <span key={option} className="inline-flex items-center gap-1">
+          {index > 0 && <span aria-hidden="true" className="text-small text-ink-faint">|</span>}
+          <button
+            type="button"
+            lang={option}
+            aria-pressed={option === language}
+            onClick={() => choose(option)}
+            className={`px-1 py-1 text-label font-semibold tracking-[0.08em] ${option === language ? "text-ink" : "text-ink-faint"}`}
+          >
+            {option.toUpperCase()}
+          </button>
+        </span>
+      ))}
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 // Relayed transactions from the browser: member keys sign, the relayer is fee payer and signs last
 // on the server after its policy and a simulation (plan sections 6a, 6b).
 
+import type { MessageKey, MessageValue } from "../i18n.ts";
 import {
   appendTransactionMessageInstructions,
   createNoopSigner,
@@ -120,6 +121,7 @@ export type UiErrorKind = "program" | "timeout" | "relayer" | "busy" | "network"
 
 export interface UiError {
   text: string;
+  localized?: { key: MessageKey; values: MessageValue[] };
   /** The program itself refused (shown with a REJECTED stamp and its SPEC name). */
   program: boolean;
   /** What went wrong, for the screens that offer "Try again" (timeouts, a busy server, a dropped connection). */

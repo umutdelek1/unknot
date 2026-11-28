@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LanguageProvider";
+
 // DESIGN §8.1. The cluster: outstanding debt as the big figure, five account cards, who owes whom (the static rope
 // graph, closed ropes faded, and the debt table), the ledger of every invoice, upload and the debtor's desk. Every
 // figure is computed from chain accounts. The animated closing plays on the round screen.
@@ -39,6 +41,7 @@ import { Welcome } from "./Welcome";
 type Setup = { state: "idle" | "running" | "done" | "failed"; steps: SetupStep[] };
 
 export function ClusterScreen() {
+  const t = useT();
   const sb = useSandbox();
   const router = useRouter();
   const [setup, setSetup] = useState<Setup>({ state: "idle", steps: [] });
@@ -139,8 +142,8 @@ export function ClusterScreen() {
       <Page>
         <Welcome onCreate={createNew} creating={creating} disabled={!sb.tx || creating || relayerLow} waiting={!sb.tx && !sb.configError} />
         <Notice error={error} onRetry={retry} />
-        <PendingNote active={creating} what="Creating the cluster." />
-        {sb.missing && <EmptyState>The cluster stored in this browser does not exist on this chain. Create a new one.</EmptyState>}
+        <PendingNote active={creating} what={t("Creating the cluster.")} />
+        {sb.missing && <EmptyState>{t("The cluster stored in this browser does not exist on this chain. Create a new one.")}</EmptyState>}
         {setup.steps.length > 0 && <SetupProgress steps={setup.steps} open={setup.state !== "done"} />}
       </Page>
     );
@@ -150,29 +153,29 @@ export function ClusterScreen() {
     <Page>
       <section className="flex items-end justify-between gap-8" aria-labelledby="hero-h">
         <div>
-          <h1 id="hero-h" className="sr-only">Cluster</h1>
+          <h1 id="hero-h" className="sr-only">{t("Cluster")}</h1>
           <p className="font-serif text-display opsz-display figures" data-testid="outstanding" data-units={total?.amount.toString() ?? ""}>
             {total ? formatUnits(total.amount) : EM_DASH}
           </p>
           <p className="text-body text-ink-muted">
             {total ? (
               <>
-                outstanding across <span className="font-mono tabular-nums">{total.count}</span> {total.count === 1 ? "invoice" : "invoices"}
-                {total.awaiting > 0 && <> · <span className="font-mono tabular-nums">{total.awaiting}</span> awaiting acceptance</>}
+                {t("outstanding across")}{" "} <span className="font-mono tabular-nums">{total.count}</span> {t(total.count === 1 ? "invoice" : "invoices")}
+                {total.awaiting > 0 && <> · <span className="font-mono tabular-nums">{total.awaiting}</span>{" "}{t("awaiting acceptance")}</>}
               </>
             ) : (
-              partial ? "Not final until every invoice has been read from the chain." : "Reading the chain."
+              partial ? t("Not final until every invoice has been read from the chain.") : t("Reading the chain.")
             )}
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">
           <div className="flex gap-3">
             <Button variant="secondary" onClick={createNew} loading={creating ? "confirming" : null} disabled={!sb.tx || opening || relayerLow}>
-              Create new cluster
+              {t("Create new cluster")}
             </Button>
             {view &&
               (activeRound !== 0n ? (
-                <Button onClick={() => router.push("/round")}>Go to round {activeRound.toString()}</Button>
+                <Button onClick={() => router.push("/round")}>{t("Go to round")}{" "}{activeRound.toString()}</Button>
               ) : (
                 // The first round opens at once (no cash). Later rounds go through the budgets screen.
                 <Button
@@ -180,20 +183,20 @@ export function ClusterScreen() {
                   loading={opening ? "confirming" : null}
                   disabled={!canOpen || partial}
                 >
-                  Open round
+                  {t("Open round")}
                 </Button>
               ))}
           </div>
           {view && !partial && activeRound === 0n && !canOpen && (
             <p className="text-small text-amber-ink" data-testid="eligibility">
               {suggestion ? (
-                "Upload the last demo invoice below, then accept it as its debtor."
+                t("Upload the last demo invoice below, then accept it as its debtor.")
               ) : awaiting > 0 ? (
-                <><span className="font-mono tabular-nums">{awaiting}</span> {awaiting === 1 ? "invoice waits" : "invoices wait"} for the debtor&apos;s acceptance below.</>
+                <><span className="font-mono tabular-nums">{awaiting}</span> {awaiting === 1 ? t("invoice waits") : t("invoices wait")}{" "}{t("for the debtor's acceptance below.")}</>
               ) : waiting !== null ? (
-                <>Invoices become eligible in <span className="font-mono tabular-nums">{formatCountdown(waiting)}</span></>
+                <>{t("Invoices become eligible in")}{" "}<span className="font-mono tabular-nums">{formatCountdown(waiting)}</span></>
               ) : (
-                "No accepted invoice is due yet."
+                t("No accepted invoice is due yet.")
               )}
             </p>
           )}
@@ -201,19 +204,19 @@ export function ClusterScreen() {
       </section>
 
       <Notice error={error} onRetry={retry} />
-      <PendingNote active={creating || opening} what={creating ? "Setting up the cluster." : "Opening the round."} />
+      <PendingNote active={creating || opening} what={creating ? t("Setting up the cluster.") : t("Opening the round.")} />
       {setup.steps.length > 0 && <SetupProgress steps={setup.steps} open={setup.state !== "done"} />}
 
       {syncing && !creating && sb.sync && (
         <p role="status" aria-live="polite" className="text-small text-ink-muted" data-testid="syncing" data-read={sb.sync.read} data-expected={sb.sync.expected}>
-          Syncing with {sb.config?.network ?? "devnet"}: <span className="font-mono tabular-nums">{sb.sync.read}</span> of{" "}
-          <span className="font-mono tabular-nums">{sb.sync.expected}</span> invoices read. Totals appear once all of them are in.
+          {t("Syncing with")} {sb.config?.network === "localnet" ? t("localnet") : "devnet"}:{" "}
+          {t("{0} of {1} invoices read. Totals appear once all of them are in.", sb.sync.read, sb.sync.expected)}
         </p>
       )}
 
       {confirmedInvoice && (
         <p role="status" className="text-small text-green-ink" data-testid="invoice-created">
-          Invoice <span className="font-mono">{confirmedInvoice}</span> is on-chain. The debtor accepts it in the desk below.
+          {t("Invoice")}{" "} <span className="font-mono">{confirmedInvoice}</span>{" "}{t("is on-chain. The debtor accepts it in the desk below.")}
         </p>
       )}
       {(!view || partial) && <LoadingLedger rows={5} />}
@@ -233,6 +236,7 @@ function ClusterBody({ suggestion, onUpload, onCreated }: {
   onUpload: () => void;
   onCreated: (invoice: Address, invoiceNo: string) => void;
 }) {
+  const t = useT();
   const sb = useSandbox();
   const view = sb.view!;
   const preferred = sb.signers ? SANDBOX_ROLES.map((r) => sb.signers![r].ops.address as string) : [];
@@ -268,7 +272,7 @@ function ClusterBody({ suggestion, onUpload, onCreated }: {
   return (
     <>
       <section aria-labelledby="accounts-h" className="flex flex-col gap-4">
-        <h2 id="accounts-h" className="font-serif text-h2">Accounts</h2>
+        <h2 id="accounts-h" className="font-serif text-h2">{t("Accounts")}</h2>
         {members.length === 0 ? (
           <LoadingLedger rows={2} />
         ) : (
@@ -287,7 +291,7 @@ function ClusterBody({ suggestion, onUpload, onCreated }: {
 
       <div className="grid grid-cols-12 gap-6">
         <section aria-labelledby="debt-h" className="col-span-7 flex flex-col gap-4">
-          <h2 id="debt-h" className="font-serif text-h2">Who owes whom</h2>
+          <h2 id="debt-h" className="font-serif text-h2">{t("Who owes whom")}</h2>
           <RopeGraph nodes={ropeNodes} invoices={ropeInvoices} cycles={null} playKey={null} />
           <DebtTable names={members.map((m) => memberName(m.data))} cells={cells} />
         </section>
@@ -297,13 +301,13 @@ function ClusterBody({ suggestion, onUpload, onCreated }: {
       </div>
 
       <section aria-labelledby="ledger-h" className="flex flex-col gap-4">
-        <h2 id="ledger-h" className="font-serif text-h2">Ledger</h2>
+        <h2 id="ledger-h" className="font-serif text-h2">{t("Ledger")}</h2>
         {rows.length === 0 ? (
-          <EmptyState>No invoices yet. Upload a Peppol UBL file to start.</EmptyState>
+          <EmptyState>{t("No invoices yet. Upload a Peppol UBL file to start.")}</EmptyState>
         ) : (
           <>
-            <LedgerTable rows={rows} caption="Every invoice of the cluster. Date is the due date." />
-            <p className="text-small text-ink-muted">Date is the due date. Credit is what has been set off so far.</p>
+            <LedgerTable rows={rows} caption={t("Every invoice of the cluster. Date is the due date.")} />
+            <p className="text-small text-ink-muted">{t("Date is the due date. Credit is what has been set off so far.")}</p>
           </>
         )}
       </section>

@@ -1,5 +1,8 @@
 "use client";
 
+import { useT } from "@/components/LanguageProvider";
+import { isMessageKey, type MessageKey } from "@/lib/i18n";
+
 import { useEffect, useState, type ReactNode } from "react";
 import {
   AccountCard,
@@ -25,7 +28,7 @@ import { SAMPLE_ACCOUNTS, SAMPLE_HASH, SAMPLE_LEDGER, SAMPLE_SLIPS } from "./sam
 // /styleguide (development only). Every component of DESIGN.md §7 with sample data.
 // Rope graph (§7.8) and liquidity slider (§7.9) are not part of this step.
 
-const COLORS: Array<{ name: string; swatch: string; use: string }> = [
+const COLORS: Array<{ name: string; swatch: string; use: MessageKey }> = [
   { name: "paper", swatch: "bg-paper", use: "Page ground" },
   { name: "paper-raised", swatch: "bg-paper-raised", use: "Slips, cards, tables" },
   { name: "paper-sunk", swatch: "bg-paper-sunk", use: "Selected row, input ground" },
@@ -68,6 +71,7 @@ function Sub({ children }: { children: ReactNode }) {
 }
 
 export function Styleguide() {
+  const t = useT();
   const [chainTime, setChainTime] = useState<number | null>(null);
   const [untieKey, setUntieKey] = useState(0);
   const [stampKey, setStampKey] = useState(0);
@@ -86,56 +90,56 @@ export function Styleguide() {
 
       <div className="bg-paper-sunk">
         <p className="mx-auto max-w-page px-6 py-2 text-small">
-          <span className="font-mono text-mono-small font-semibold uppercase tracking-[0.08em]">styleguide — sample data</span>
-          <span className="text-ink-muted"> · Development only. Every figure on this page is made up for the styleguide and is not read from chain.</span>
+          <span className="font-mono text-mono-small font-semibold uppercase tracking-[0.08em]">{t("styleguide — sample data")}</span>
+          <span className="text-ink-muted">{" "}{t("· Development only. Every figure on this page is made up for the styleguide and is not read from chain.")}</span>
         </p>
       </div>
 
       <main className="mx-auto flex max-w-page flex-col gap-12 px-6 pb-24 pt-12">
         <header>
-          <h1 className="font-serif text-h1">Styleguide — sample data</h1>
+          <h1 className="font-serif text-h1">{t("Styleguide — sample data")}</h1>
           <p className="mt-2 max-w-2xl text-body text-ink-muted">
-            The Ledger, as specified in docs/DESIGN.md. Rope graph and liquidity slider are not part of this page yet.
+            {t("The Ledger, as specified in docs/DESIGN.md. Rope graph and liquidity slider are not part of this page yet.")}
           </p>
         </header>
 
-        <Section id="color" title="Colour" note="One accent. Red appears only when the program rejects something.">
+        <Section id="color" title={t("Colour")} note={t("One accent. Red appears only when the program rejects something.")}>
           <ul className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4 lg:grid-cols-6">
             {COLORS.map((c) => (
               <li key={c.name}>
                 <span className={`block h-12 rounded-card border border-rule-strong ${c.swatch}`} />
                 <p className="mt-2 font-mono text-mono-small">{c.name}</p>
-                <p className="text-small text-ink-muted">{c.use}</p>
+                <p className="text-small text-ink-muted">{t(c.use)}</p>
               </li>
             ))}
           </ul>
         </Section>
 
-        <Section id="type" title="Type" note="Fraunces for headings and large figures, IBM Plex Sans for text, IBM Plex Mono for amounts, addresses and error names.">
+        <Section id="type" title={t("Type")} note={t("Fraunces for headings and large figures, IBM Plex Sans for text, IBM Plex Mono for amounts, addresses and error names.")}>
           <dl className="flex flex-col">
-            {TYPE_ROWS.map((t) => (
-              <div key={t.token} className="grid grid-cols-[10rem_1fr] items-baseline gap-6 border-t border-rule py-3">
+            {TYPE_ROWS.map((row) => (
+              <div key={row.token} className="grid grid-cols-[10rem_1fr] items-baseline gap-6 border-t border-rule py-3">
                 <dt>
-                  <span className="font-mono text-mono-small">{t.token}</span>
-                  <span className="block text-small text-ink-muted">{t.spec}</span>
+                  <span className="font-mono text-mono-small">{row.token}</span>
+                  <span className="block text-small text-ink-muted">{row.spec}</span>
                 </dt>
-                <dd className={t.className}>{t.sample}</dd>
+                <dd className={row.className}>{isMessageKey(row.sample) ? t(row.sample) : row.sample}</dd>
               </div>
             ))}
           </dl>
           <p className="mt-4 text-small text-ink-muted">
-            Amounts: <span className="font-mono text-mono">{formatUnits(37_900_000_000n)}</span>{" "}
+            {t("Amounts:")}{" "} <span className="font-mono text-mono">{formatUnits(37_900_000_000n)}</span>{" "}
             <span className="font-mono text-mono">{formatUnits(3_100_500_000n)}</span>{" "}
             <span className="font-mono text-mono">{formatUnits(-8_500_000_000n)}</span>{" "}
-            <span className="font-mono text-mono text-ink-faint">{formatUnits(null)}</span> (unreadable data prints “{EM_DASH}”, never 0).
+            <span className="font-mono text-mono text-ink-faint">{formatUnits(null)}</span>{" "}{t("(unreadable data prints “")}{EM_DASH}{t("”, never 0).")}
           </p>
         </Section>
 
-        <Section id="logo" title="Logo" note="The knot opens into a straight line when the page loads and after every successful settlement.">
+        <Section id="logo" title={t("Logo")} note={t("The knot opens into a straight line when the page loads and after every successful settlement.")}>
           <div className="flex flex-wrap items-center gap-8">
             <Logo untieKey={untieKey} />
             <Button variant="secondary" onClick={() => setUntieKey((n) => n + 1)}>
-              Replay
+              {t("Replay")}
             </Button>
             <div className="flex items-center gap-3">
               <Monogram name="Kantelberg Machinebouw NV" />
@@ -144,7 +148,7 @@ export function Styleguide() {
           </div>
         </Section>
 
-        <Section id="stamp" title="Stamp" note="Presses in over 180 ms; several stamps land 90 ms apart.">
+        <Section id="stamp" title={t("Stamp")} note={t("Presses in over 180 ms; several stamps land 90 ms apart.")}>
           <div key={stampKey} className="flex flex-wrap items-center gap-10">
             <Stamp kind="settled" index={0} />
             <Stamp kind="settled" index={1} />
@@ -156,30 +160,30 @@ export function Styleguide() {
           </div>
           <div className="mt-6">
             <Button variant="secondary" onClick={() => setStampKey((n) => n + 1)}>
-              Press again
+              {t("Press again")}
             </Button>
           </div>
         </Section>
 
-        <Section id="buttons" title="Buttons" note="One primary button per page. Loading keeps the width and shows a 1 px line filling beneath the text.">
+        <Section id="buttons" title={t("Buttons")} note={t("One primary button per page. Loading keeps the width and shows a 1 px line filling beneath the text.")}>
           <div className="flex flex-wrap items-center gap-4">
             <Button variant="primary" loading={loading}>
-              Settle in one transaction
+              {t("Settle in one transaction")}
             </Button>
-            <Button variant="secondary">Open round</Button>
-            <Button variant="danger">Replay a settled round</Button>
+            <Button variant="secondary">{t("Open round")}</Button>
+            <Button variant="danger">{t("Replay a settled round")}</Button>
             <Button variant="secondary" disabled>
-              Disabled
+              {t("Disabled")}
             </Button>
           </div>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Button variant="secondary" onClick={() => setLoading(null)}>Idle</Button>
-            <Button variant="secondary" onClick={() => setLoading("signing")}>Signing</Button>
-            <Button variant="secondary" onClick={() => setLoading("confirming")}>Confirming</Button>
+            <Button variant="secondary" onClick={() => setLoading(null)}>{t("Idle")}</Button>
+            <Button variant="secondary" onClick={() => setLoading("signing")}>{t("Signing")}</Button>
+            <Button variant="secondary" onClick={() => setLoading("confirming")}>{t("Confirming")}</Button>
           </div>
         </Section>
 
-        <Section id="accounts" title="Account cards" note="Net is green when positive, ink when negative.">
+        <Section id="accounts" title={t("Account cards")} note={t("Net is green when positive, ink when negative.")}>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             {SAMPLE_ACCOUNTS.map((a) => (
               <AccountCard key={a.vat} {...a} />
@@ -188,7 +192,7 @@ export function Styleguide() {
           </div>
         </Section>
 
-        <Section id="slips" title="Invoice slips" note="Created, Accepted, Eligible (live countdown), Vetoed, Settled, Partially settled.">
+        <Section id="slips" title={t("Invoice slips")} note={t("Created, Accepted, Eligible (live countdown), Vetoed, Settled, Partially settled.")}>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {SAMPLE_SLIPS.map((s, i) => (
               <InvoiceSlip
@@ -209,16 +213,16 @@ export function Styleguide() {
           </div>
           <div className="mt-6">
             <Button variant="secondary" onClick={() => setSlipKey((n) => n + 1)}>
-              Replay stamp and countdown
+              {t("Replay stamp and countdown")}
             </Button>
           </div>
         </Section>
 
-        <Section id="ledger" title="Ledger" note="32 px rows, margin line at the left, Explorer links open in a new tab. The last row shows an unreadable outstanding amount.">
+        <Section id="ledger" title={t("Ledger")} note={t("32 px rows, margin line at the left, Explorer links open in a new tab. The last row shows an unreadable outstanding amount.")}>
           <LedgerTable rows={rows} />
         </Section>
 
-        <Section id="rail" title="Round rail" note="Choose the active step.">
+        <Section id="rail" title={t("Round rail")} note={t("Choose the active step.")}>
           <div className="grid grid-cols-1 gap-8 md:grid-cols-[16rem_1fr]">
             <RoundRail
               current={railStep}
@@ -233,37 +237,37 @@ export function Styleguide() {
             <div className="flex flex-wrap content-start gap-3">
               {[0, 1, 2, 3, 4, 5].map((i) => (
                 <Button key={i} variant="secondary" onClick={() => setRailStep(i)}>
-                  {i === 5 ? "All done" : `Step ${i + 1}`}
+                  {i === 5 ? t("All done") : t("Step {0}", i + 1)}
                 </Button>
               ))}
-              <Button variant="secondary" onClick={() => setRailStep(null)}>Unknown</Button>
+              <Button variant="secondary" onClick={() => setRailStep(null)}>{t("Unknown")}</Button>
             </div>
           </div>
         </Section>
 
-        <Section id="states" title="Empty, loading, error">
+        <Section id="states" title={t("Empty, loading, error")}>
           <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
             <div>
-              <Sub>Loading</Sub>
+              <Sub>{t("Loading")}</Sub>
               <LoadingLedger rows={4} />
             </div>
             <div>
-              <Sub>Empty</Sub>
-              <EmptyState action={<Button variant="secondary">Upload a UBL file</Button>}>
-                No invoices yet. Upload a Peppol UBL file to start.
+              <Sub>{t("Empty")}</Sub>
+              <EmptyState action={<Button variant="secondary">{t("Upload a UBL file")}</Button>}>
+                {t("No invoices yet. Upload a Peppol UBL file to start.")}
               </EmptyState>
             </div>
           </div>
           <div className="mt-8">
-            <Sub>RPC notice</Sub>
+            <Sub>{t("RPC notice")}</Sub>
             <RpcNotice key={rpcKey} retryInSeconds={3} />
             <div className="mt-3">
-              <Button variant="secondary" onClick={() => setRpcKey((n) => n + 1)}>Restart countdown</Button>
+              <Button variant="secondary" onClick={() => setRpcKey((n) => n + 1)}>{t("Restart countdown")}</Button>
             </div>
           </div>
         </Section>
 
-        <Section id="ubl" title="Invoice upload" note="Drop a Peppol BIS 3 UBL XML file; it is read in the browser and turns into a slip. Demo files: packages/ubl/fixtures/demo.">
+        <Section id="ubl" title={t("Invoice upload")} note={t("Drop a Peppol BIS 3 UBL XML file; it is read in the browser and turns into a slip. Demo files: packages/ubl/fixtures/demo.")}>
           <UblIntake />
         </Section>
       </main>
