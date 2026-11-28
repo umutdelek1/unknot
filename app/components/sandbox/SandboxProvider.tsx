@@ -22,6 +22,14 @@ import { setExplorerLocalUrl } from "@/lib/explorer";
 
 /** Chain reads are sparse on purpose (public devnet limits). */
 const POLL_MS = 3_000;
+/**
+ * A poll reads every known account in one getMultipleAccounts call. Only every Nth poll (and every explicit refresh)
+ * scans the program to discover accounts nobody here knows of, which is the slow, rate-limited kind of read.
+ */
+const DISCOVER_EVERY = 5;
+/** The server config is read again after this long when it failed, or while the relayer is empty. */
+const CONFIG_RETRY_MS = 5_000;
+const CONFIG_RETRY_LOW_MS = 15_000;
 
 export interface Sandbox {
   config: SandboxConfig | null;
@@ -34,6 +42,11 @@ export interface Sandbox {
   view: ChainView | null;
   /** Chain time now (unix seconds), ticking each second between polls; null until the first read. */
   now: number | null;
+  /**
+   * Invoices this browser knows were created (confirmed) against the ones the chain has returned so far. While
+   * `read < expected` a read is partial and no screen may show its totals as final. null while nothing is expected.
+   */
+  sync: { expected: number; read: number } | null;
   /** True while reads fail (the "Devnet is slow to answer" strip). */
   slow: boolean;
   /** The cluster is unreadable for good (wrong chain or never created), not just slow. */
@@ -73,19 +86,36 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
   const rpc = useMemo(() => (typeof window === "undefined" ? null : browserRpc()), []);
   const viewRef = useRef<ChainView | null>(null);
   const cluster = state?.cluster ?? null;
+  const meta = useMeta(cluster);
+  // The invoices this browser created (each noted after its transaction confirmed): read directly on every poll.
+  const knownRef = useRef<Address[]>([]);
+  knownRef.current = Object.keys(meta?.invoices ?? {}) as Address[];
+  const pollCount = useRef(0);
 
-  // Config from the server (relayer address, mint, network label).
+  // Config from the server (relayer address, mint, network label, relayer balance). While the server cannot answer, or
+  // the relayer is below its floor, it is read again every few seconds, so the notice clears itself once things recover.
   useEffect(() => {
     let live = true;
-    getConfig()
-      .then((c) => {
-        if (!live) return;
-        setConfig(c);
-        setExplorerLocalUrl(c.network === "localnet" ? "http://localhost:8899" : null);
-      })
-      .catch((e: unknown) => live && setConfigError(e instanceof Error ? e.message : String(e)));
+    let timer: number | undefined;
+    const load = () => {
+      getConfig()
+        .then((c) => {
+          if (!live) return;
+          setConfig(c);
+          setConfigError(null);
+          setExplorerLocalUrl(c.network === "localnet" ? "http://localhost:8899" : null);
+          if (c.relayerLow) timer = window.setTimeout(load, CONFIG_RETRY_LOW_MS);
+        })
+        .catch((e: unknown) => {
+          if (!live) return;
+          setConfigError(e instanceof Error ? e.message : String(e));
+          timer = window.setTimeout(load, CONFIG_RETRY_MS);
+        });
+    };
+    load();
     return () => {
       live = false;
+      window.clearTimeout(timer);
     };
   }, []);
 
@@ -110,11 +140,12 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const refresh = useCallback(
-    async (refreshMembers = false) => {
+  // `light`: only the known accounts, one call. An explicit refresh (after an action) scans the program.
+  const read = useCallback(
+    async (refreshMembers: boolean, light: boolean) => {
       if (!rpc || !cluster) return;
       try {
-        const next = await readChain(rpc, cluster, viewRef.current, refreshMembers);
+        const next = await readChain(rpc, cluster, viewRef.current, refreshMembers, { light, known: knownRef.current });
         viewRef.current = next;
         setView(next);
         setSlow(false);
@@ -126,6 +157,7 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
     },
     [rpc, cluster],
   );
+  const refresh = useCallback((refreshMembers = false) => read(refreshMembers, false), [read]);
 
   // Poll every POLL_MS; stop while the tab is hidden and read at once when it comes back.
   useEffect(() => {
@@ -134,12 +166,13 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
       setView(null);
       return;
     }
+    pollCount.current = 0;
     let stopped = false;
     let timer: number | undefined;
     const loop = async () => {
       window.clearTimeout(timer);
       if (stopped || document.hidden) return;
-      await refresh();
+      await read(false, pollCount.current++ % DISCOVER_EVERY !== 0);
       if (!stopped && !document.hidden) timer = window.setTimeout(loop, POLL_MS);
     };
     const onVisibility = () => {
@@ -152,7 +185,7 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [cluster, refresh]);
+  }, [cluster, read]);
 
   // The chain clock between polls.
   useEffect(() => {
@@ -161,7 +194,6 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
   }, []);
   const now = useMemo(() => chainNow(view), [view, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const meta = useMeta(cluster);
   const tx = useMemo(() => (rpc && config ? makeTxContext(rpc, config.relayer) : null), [rpc, config]);
 
   const adopt = useCallback((r: ClusterHandle) => {
@@ -173,6 +205,13 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
     setMissing(false);
   }, []);
 
+  const sync = useMemo(() => {
+    const expected = Object.keys(meta?.invoices ?? {});
+    if (expected.length === 0) return null;
+    const have = new Set((view?.invoices ?? []).map((i) => i.address as string));
+    return { expected: expected.length, read: expected.filter((a) => have.has(a)).length };
+  }, [meta, view]);
+
   const value: Sandbox = {
     config,
     configError,
@@ -183,6 +222,7 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
     token,
     view,
     now,
+    sync,
     slow,
     missing,
     ready,

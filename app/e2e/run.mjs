@@ -46,6 +46,23 @@ page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 const shot = async (name, full = false) => shots && (await page.screenshot({ path: join(shots, `${name}.png`), fullPage: full }));
 
+/**
+ * DESIGN §5/§13: every screen is looked at in the demo size (1440x900) and the smaller one it must not break at
+ * (1280x800). At both sizes the page must not scroll sideways; with SHOTS_DIR the screenshot is saved as
+ * `<name>-1440x900.png` and `<name>-1280x800.png`. The viewport goes back to 1440x900 afterwards.
+ */
+async function viewShot(name) {
+  for (const [w, h] of [[1440, 900], [1280, 800]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(w === 1440 ? 200 : 600);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(wide <= 0, `${name} at ${w}x${h}: no sideways scrolling (${wide}px over)`);
+    if (shots) await page.screenshot({ path: join(shots, `${name}-${w}x${h}.png`) });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(300);
+}
+
 
 /** Ropes of the rope graph against the reference: how much is still outstanding on each invoice after `rounds` rounds. */
 async function ropeChecks(rounds) {
@@ -90,7 +107,7 @@ async function shotSliderView(name) {
   await page.locator('[data-testid="liquidity"]').scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 200));
   await page.waitForTimeout(300);
-  if (shots) await page.screenshot({ path: join(shots, `${name}.png`) });
+  await viewShot(name);
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
@@ -107,7 +124,7 @@ async function auditChecks(roundAddress, label, name) {
   check(await page.locator('[data-testid="audited-seal"]').isVisible(), `audit of ${label}: AUDITED seal shown`);
   if (shots && name) {
     await page.waitForTimeout(300);
-    await page.screenshot({ path: join(shots, `${name}-1440x900.png`) });
+    await viewShot(name);
     await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
   }
 }
@@ -202,7 +219,7 @@ async function noticeDownloads(id, name, settleSig) {
   // DESIGN §13.1: the section in one 1440x900 view.
   await page.evaluate(() => window.scrollTo(0, document.querySelector('[data-testid="notices-section"]').getBoundingClientRect().top + window.scrollY - 24));
   await page.waitForTimeout(400);
-  if (shots) await page.screenshot({ path: join(shots, "round-2-notices-1440x900.png") });
+  await viewShot("round-2-notices");
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
@@ -214,6 +231,81 @@ async function fraudDeskShutDuringFunding() {
   for (const id of ["claim", "overbudget", "ineligible", "duplicate"]) {
     check(await page.locator(`[data-testid="attack-${id}-button"]`).isDisabled(), `attack "${id}" is disabled during funding (countdown shown)`);
   }
+}
+
+/**
+ * Solve (KAPI-2 #2): available as soon as every budget is in (the funding window may still be open), answered from the
+ * screen's own reading: under 5 s and at most one RPC call through the proxy. Settling still waits for the window.
+ */
+async function solveTimed(label) {
+  const solveBtn = page.getByRole("button", { name: "Solve", exact: true });
+  await solveBtn.waitFor({ timeout: 60_000 });
+  const status = await page.locator('[data-testid="round-status"]').innerText();
+  check(/Funding closes in/.test(status), `${label}: Solve is offered while the funding window is still open (${status.split("\n")[0]})`);
+  const settleNow = page.getByRole("button", { name: "Settle in one transaction" });
+  check((await settleNow.count()) === 1 && (await settleNow.isDisabled()), `${label}: Settle is shown but closed while the funding window is open (the program would answer DeadlineNotReached)`);
+  const countdown = await page.locator('[data-testid="settle-countdown"]').innerText();
+  check(/Opens in \d+:\d\d/.test(countdown), `${label}: Settle shows a countdown (${countdown.trim()})`);
+  const rpcCalls = [];
+  const onRequest = (r) => r.url().endsWith("/api/rpc") && rpcCalls.push(JSON.parse(r.postData() ?? "{}").method);
+  page.on("request", onRequest);
+  const t0 = Date.now();
+  await solveBtn.click();
+  await page.locator('[data-testid="preview"]').waitFor({ timeout: 30_000 });
+  const ms = Date.now() - t0;
+  page.off("request", onRequest);
+  check(ms < 5_000, `${label}: Solve preview ready in ${ms} ms (< 5 s)`);
+  check(rpcCalls.length <= 1, `${label}: Solve used ${rpcCalls.length} RPC call(s) (${rpcCalls.join(", ") || "none"}); the screen's own reading is reused`);
+  const badge = (await page.locator('[data-testid="preview-badge"]').innerText()).toLowerCase();
+  check(badge.includes("preview") && badge.includes("nothing is written on-chain"), `${label}: the figure is marked "Preview"`);
+  check(await settleNow.isDisabled(), `${label}: Settle is still closed after Solve`);
+}
+
+/**
+ * The preview follows the chain until the round settles: when a budget changes before the funding window closes, it
+ * is made again (and stays marked as a preview). The change is faked in the RPC answers only (every MemberRound reads
+ * €1 richer); nothing on chain is touched, and when the answers are true again the preview returns to what it was.
+ */
+async function previewFollowsChanges(label) {
+  const { getMemberRoundDecoder, getMemberRoundEncoder, getMemberRoundDiscriminatorBytes } = await import("@unknot/client");
+  const disc = new Uint8Array(getMemberRoundDiscriminatorBytes());
+  const bump = (account) => {
+    const bytes = Buffer.from(account?.data?.[0] ?? "", "base64");
+    if (bytes.length < 8 || !disc.every((v, i) => bytes[i] === v)) return;
+    const mr = getMemberRoundDecoder().decode(bytes);
+    account.data[0] = Buffer.from(getMemberRoundEncoder().encode({ ...mr, budget: mr.budget + 1_000_000n })).toString("base64");
+  };
+  let tamper = true;
+  await page.route("**/api/rpc", async (route) => {
+    const res = await route.fetch();
+    if (!tamper) return route.fulfill({ response: res });
+    const body = await res.json();
+    const r = body.result;
+    if (Array.isArray(r)) r.forEach((e) => bump(e?.account)); // getProgramAccounts
+    else if (Array.isArray(r?.value)) r.value.forEach(bump); // getMultipleAccounts
+    await route.fulfill({ response: res, json: body });
+  });
+  const badge = page.locator('[data-testid="preview-badge"]');
+  const before = await badge.getAttribute("data-digest");
+  const changed = await page.waitForFunction((d) => document.querySelector('[data-testid="preview-badge"]')?.getAttribute("data-digest") !== d, before, { timeout: 15_000 }).then(() => true, () => false);
+  check(changed, `${label}: a budget changed before the window closed: the preview was made again`);
+  check(await badge.isVisible(), `${label}: and it is still marked as a preview`);
+  check(await page.locator('[data-testid="preview"]').isVisible(), `${label}: the preview table is still shown`);
+  tamper = false;
+  const back = await page.waitForFunction((d) => document.querySelector('[data-testid="preview-badge"]')?.getAttribute("data-digest") === d, before, { timeout: 15_000 }).then(() => true, () => false);
+  check(back, `${label}: once the chain reads as before, the preview is what it was`);
+  await page.unroute("**/api/rpc");
+}
+
+/** Settle opens when the funding window has closed; then it is clicked. */
+async function settleWhenOpen() {
+  await page.waitForFunction(
+    () => [...document.querySelectorAll("button")].some((b) => // The button holds its label and, invisibly, the loading label: match the start of the text.
+      b.textContent?.trim().startsWith("Settle in one transaction") && !b.disabled),
+    null,
+    { timeout: 60_000 },
+  );
+  await page.getByRole("button", { name: "Settle in one transaction" }).click();
 }
 
 /** What the round screen shows that a refused transaction must not change. */
@@ -261,7 +353,7 @@ async function fraudDeskAttacks() {
   // DESIGN §13.5: the whole card, heading to the last row, in one 1440x900 view.
   await page.evaluate(() => window.scrollTo(0, document.querySelector('[data-testid="fraud-desk"]').getBoundingClientRect().top + window.scrollY - 24));
   await page.waitForTimeout(500);
-  if (shots) await page.screenshot({ path: join(shots, "fraud-desk-1440x900.png") });
+  await viewShot("fraud-desk");
   await page.evaluate(() => window.scrollTo(0, 0));
   // Simulation without recording writes nothing: untick, attempt again, expect "Simulated".
   await page.locator('[data-testid="fraud-record"]').uncheck();
@@ -274,10 +366,93 @@ async function fraudDeskAttacks() {
   await ropeChecks(1);
 }
 
-try {
+/**
+ * What a juror sees on the first visit (no cluster yet): the slogan, the three steps, the devnet note; then the two
+ * ways a slow or empty devnet shows up: the relayer is below its floor (config says so), and a transaction that fails
+ * (explained, with "Try again" where trying again can help). The server answers are faked here only; the final
+ * "Try again" runs the real creation, so the rest of the flow continues from it.
+ */
+async function firstVisit() {
   await page.goto(base);
-  await page.getByRole("button", { name: "Create new cluster" }).click();
+  const welcome = page.locator('[data-testid="welcome"]');
+  await welcome.waitFor({ timeout: 20_000 });
+  const text = await welcome.innerText();
+  check((await welcome.locator("h1").innerText()) === "Untie supply-chain debt.", "first visit: the slogan is the page's heading");
+  const steps = await welcome.locator('[data-testid="welcome-steps"] > li h2').allInnerTexts();
+  check(JSON.stringify(steps) === JSON.stringify(["Create new cluster", "Round 1", "Round 2 + Fraud desk"]), `first visit: three steps (${steps.join(" → ")})`);
+  await page.waitForFunction(() => /\d+ companies and \d+ Peppol/.test(document.querySelector('[data-testid="welcome-steps"]')?.textContent ?? ""), null, { timeout: 10_000 });
+  const counted = (await welcome.locator('[data-testid="welcome-steps"]').innerText()).match(/(\d+) companies and (\d+) Peppol/);
+  check(Number(counted[1]) === fixtures.companies.length && Number(counted[2]) === fixtures.invoices.length, `first visit: counts come from the demo files (${counted[1]} companies, ${counted[2]} invoices)`);
+  const note = (await welcome.locator('[data-testid="welcome-note"]').innerText()).toLowerCase();
+  check(note.includes("devnet") && note.includes("test token") && note.includes("read from the chain"), "first visit: devnet, test token, every figure from chain");
+  // The only digits allowed are the step names ("Round 1", "Round 2"), the format name ("BIS 3") and the counted companies/invoices.
+  const figures = text.replace(/\d+ companies and \d+ Peppol/, "").replace(/Round [12]|BIS 3/g, "").match(/[€\d]/g);
+  check(figures === null || figures.length === 0, `first visit: no invented figure in the guide (found ${figures?.join("") ?? "none"})`);
+  check(!FORBIDDEN.test(await page.locator("main").innerText()), "first visit: no forbidden word");
+  check((await page.locator("main button.bg-green-ink, main button[class*='bg-green-ink']").count()) === 1, "first visit: exactly one green button");
+  check((await page.locator('[data-stamp="rejected"]').count()) === 0, "first visit: no red");
+  await viewShot("welcome");
+
+  // The relayer is below its floor: the config says so, the strip explains it, creating is switched off.
+  await page.route("**/api/sandbox/config", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), relayerLamports: "310000000", relayerLow: true } });
+  });
+  await page.reload();
+  const strip = page.locator('[data-testid="relayer-low"]');
+  await strip.waitFor({ timeout: 20_000 });
+  const stripText = await strip.innerText();
+  check(stripText.includes("0.31 SOL") && /refilled/.test(stripText), `relayer low: the strip says how much SOL is left and that it must be refilled (${stripText.slice(0, 60)}…)`);
+  check(await page.getByRole("button", { name: "Create new cluster" }).isDisabled(), "relayer low: creating a cluster is switched off");
+  check((await strip.evaluate((e) => getComputedStyle(e).backgroundColor)) !== (await page.locator("body").evaluate((e) => getComputedStyle(e).backgroundColor)) && !(await strip.evaluate((e) => /red/i.test(e.className))), "relayer low: a paper-sunk strip, not red");
+  await viewShot("welcome-relayer-low");
+  await page.unroute("**/api/sandbox/config");
+  await page.reload();
+  await page.getByRole("button", { name: "Create new cluster" }).waitFor();
+  await page.waitForFunction(() => !document.querySelector('[data-testid="relayer-low"]'));
+
+  // The relay refuses because the relayer is empty: a plain sentence, nothing to retry.
+  let calls = 0;
+  await page.route("**/api/sandbox/cluster", async (route) => {
+    calls += 1;
+    await new Promise((r) => setTimeout(r, 1500));
+    if (calls === 1) {
+      await route.fulfill({ status: 503, json: { error: "RELAYER_LOW_BALANCE", message: "The sandbox relayer is out of devnet SOL; the sandbox is read-only until it is refilled." } });
+    } else {
+      await route.fulfill({ status: 502, json: { error: "SEND_FAILED", message: "devnet node is behind" } });
+    }
+  });
+  const create = page.getByRole("button", { name: "Create new cluster" });
+  await create.click();
+  const pending = page.locator('[data-testid="pending-note"]');
+  await pending.waitFor({ timeout: 10_000 });
+  check(/Waiting for (devnet|localnet) confirmation… \d+s/.test(await pending.innerText()), "waiting state: \"Waiting for devnet confirmation… 0s\" while the transaction is on its way");
+  const notice = page.locator('[data-testid="notice"]');
+  await notice.waitFor({ timeout: 15_000 });
+  check((await notice.getAttribute("data-kind")) === "relayer" && /out of devnet SOL/.test(await notice.innerText()), "empty relayer: the notice says the relayer is out of devnet SOL");
+  check((await page.locator('[data-testid="notice-retry"]').count()) === 0 && (await notice.getAttribute("data-kind")) !== "program", "empty relayer: no retry offered, no red stamp");
+  await viewShot("devnet-relayer-empty");
+
+  // A transaction that fails for a reason that may pass: "Try again". The second try goes to the real server.
+  await create.click();
+  await page.locator('[data-testid="notice-retry"]').waitFor({ timeout: 15_000 });
+  check((await notice.innerText()).includes("devnet node is behind"), "failed transaction: the notice says what happened");
+  await viewShot("devnet-try-again");
+  await page.unroute("**/api/sandbox/cluster");
+  await page.locator('[data-testid="notice-retry"]').click();
+}
+
+try {
+  await firstVisit();
   log("creating cluster");
+  // KAPI-2 #1: while the cluster is set up and synced, the big figure is "—" or the final one, never half the debt.
+  await page.evaluate(() => {
+    window.__figures = new Set();
+    setInterval(() => {
+      const el = document.querySelector('[data-testid="outstanding"]');
+      if (el) window.__figures.add(el.textContent.trim());
+    }, 50);
+  });
   await page.locator('[data-testid="setup-progress"] [data-step]').first().waitFor();
   await page.waitForFunction(() => {
     const steps = [...document.querySelectorAll('[data-testid="setup-progress"] [data-step]')];
@@ -285,7 +460,12 @@ try {
   }, null, { timeout: 120_000 });
   log("16 setup steps done");
   // The page reads chain every 3 s: wait for the figure instead of racing the poll.
-  await page.waitForFunction(() => document.querySelector('[data-testid="outstanding"]')?.getAttribute("data-units") !== "0", null, { timeout: 30_000 });
+  await page.waitForFunction(() => {
+    const u = document.querySelector('[data-testid="outstanding"]')?.getAttribute("data-units");
+    return !!u && u !== "0";
+  }, null, { timeout: 60_000 });
+  const seen = await page.evaluate(() => [...window.__figures]);
+  check(seen.every((f) => f === "—" || f === "€199,000"), `setup: the big figure was only ever "—" or the final €199,000 (saw ${seen.join(", ")})`);
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="accounts"] li').length === 5 && document.querySelectorAll('[data-testid="ledger"] tbody tr, table tbody tr').length > 0, null, { timeout: 30_000 });
   const outstanding = await page.locator('[data-testid="outstanding"]').getAttribute("data-units");
   check(outstanding === "199000000000", `outstanding is €199,000 from chain (got ${outstanding})`);
@@ -298,7 +478,7 @@ try {
   for (let i = 0; i < 120 && !(await openBtn.isEnabled()); i++) await page.waitForTimeout(500); // eligibility countdown (chain clock)
   check(await openBtn.isEnabled(), "Open round is enabled once invoices are eligible");
   await shot("cluster", true);
-  await page.screenshot({ path: shots ? join(shots, "cluster-1440x900.png") : undefined });
+  await viewShot("cluster");
   await openBtn.click();
   await page.waitForURL("**/round");
   log("round opened");
@@ -308,15 +488,13 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="budgets"] tbody tr')].filter((r) => r.querySelectorAll("td")[0]?.textContent?.includes("€")).length === 5, null, { timeout: 60_000 });
   log("5 budgets deposited");
   await shot("round-funding");
-  const solve = page.getByRole("button", { name: "Solve", exact: true });
-  await solve.waitFor({ timeout: 60_000 });
-  await solve.click();
-  await page.locator('[data-testid="preview"]').waitFor({ timeout: 30_000 });
+  await solveTimed("round 1");
+  await previewFollowsChanges("round 1");
   const previewUnits = await page.locator('[data-testid="figure"]').getAttribute("data-units");
   check(previewUnits === "33000000000", `solver preview closes €33,000 (got ${previewUnits})`);
   check((await page.locator('[data-testid="preview"] tbody tr').count()) === 6, "preview touches 6 invoices");
   await shot("round-preview", true);
-  await page.getByRole("button", { name: "Settle in one transaction" }).click();
+  await settleWhenOpen(); // the funding window closes (30 s after the round opened)
   await page.waitForFunction(() => document.querySelector('[data-testid="round-status"]')?.textContent?.includes("Settled"), null, { timeout: 60_000 });
   // The closing plays on the rope graph (500 + 300 ms per cycle, 150 ms between), then the figure counts up (600 ms).
   const graph = page.locator('[data-testid="rope-graph"]');
@@ -328,11 +506,12 @@ try {
   check(settled === "33000000000", `settled round closed €33,000 on chain (got ${settled})`);
   check((await page.locator('[data-testid="figure"]').innerText()) === "€33,000", "big figure reads €33,000");
   check((await page.locator('[data-testid="figure-caption"]').innerText()).includes("no cash at all"), "closed with no cash at all");
+  check((await page.locator('[data-testid="preview-badge"]').count()) === 0, "settled: the figure is no longer marked as a preview");
   await shot("round-settled", true);
-  await page.screenshot({ path: shots ? join(shots, "round-1-settled-1440x900.png") : undefined });
+  await viewShot("round-1-settled");
   await ropeChecks(1);
   await sliderChecks(demo.slider_single_round_from_scratch.map((v) => ({ pct: v.budget_pct, closed: units(v.closed_eur), cash: units(v.cash_eur) })), "round 1");
-  await shotSliderView("round-1-slider-1440x900");
+  await shotSliderView("round-1-slider");
 
   await page.getByRole("button", { name: "Claim for all members" }).click();
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="budgets"] tbody tr')].every((r) => r.getAttribute("data-claimed") === "true"), null, { timeout: 60_000 });
@@ -360,7 +539,7 @@ try {
   check(JSON.stringify(defaults) === JSON.stringify(expectedBudgets), `default budgets are 10% of the remaining debt: ${expectedBudgets.join(", ")} (got ${defaults.join(", ")})`);
   check((await page.locator('[data-testid="next-total"]').getAttribute("data-units")) === units(demo.round2.vault_in_eur), "budgets add up to €16,600");
   await shot("round-2-budgets", true);
-  if (shots) await page.screenshot({ path: join(shots, "round-2-budgets-1440x900.png") });
+  await viewShot("round-2-budgets");
   // An amount above what the member owes is refused on the screen before anything is sent.
   await budgetInputs.nth(3).fill("5"); // L owes nothing
   check(await page.getByRole("button", { name: "Fund wallets and open round" }).isDisabled(), "a budget above the cap disables the action");
@@ -378,10 +557,7 @@ try {
   );
   log("5 budgets deposited (€16,600)");
   await shot("round-2-funding");
-  const solve2 = page.getByRole("button", { name: "Solve", exact: true });
-  await solve2.waitFor({ timeout: 60_000 });
-  await solve2.click();
-  await page.locator('[data-testid="preview"]').waitFor({ timeout: 30_000 });
+  await solveTimed("round 2");
   check((await page.locator('[data-testid="figure"]').getAttribute("data-units")) === units(demo.round2.closed_eur), "round 2 solver preview closes €37,900");
   check((await page.locator('[data-testid="figure-caption"]').innerText()).includes("€15,400"), "preview uses €15,400 of cash");
   check((await page.locator('[data-testid="preview"] tbody tr').count()) === 6, "round 2 preview touches 6 invoices");
@@ -390,7 +566,7 @@ try {
   // Round 2 is funded with real budgets: try to break it before the honest closing.
   await fraudDeskAttacks();
   log("four attacks refused; the round is unchanged");
-  await page.getByRole("button", { name: "Settle in one transaction" }).click();
+  await settleWhenOpen();
   await page.waitForFunction(() => document.querySelector('[data-testid="round-status"]')?.textContent?.includes("Settled"), null, { timeout: 60_000 });
   await page.waitForFunction(() => document.querySelector('[data-testid="rope-graph"]')?.getAttribute("data-state") === "done", null, { timeout: 30_000 });
   check(Number(await page.locator('[data-testid="rope-graph"]').getAttribute("data-cycles")) >= 1, "round 2 closes in cycles, some of them through the vault");
@@ -402,7 +578,7 @@ try {
   const remaining2 = await page.locator('[data-testid="rope"]').evaluateAll((els) => els.reduce((n, e) => n + BigInt(e.getAttribute("data-remaining")), 0n).toString());
   check(remaining2 === units(199_000 - demo.total_closed_eur), `€${199_000 - demo.total_closed_eur} outstanding after both rounds, read from the ropes`);
   await shot("round-2-settled", true);
-  if (shots) await page.screenshot({ path: join(shots, "round-2-settled-1440x900.png") });
+  await viewShot("round-2-settled");
   // At 10 % the slider reproduces the round that was just settled: same budgets, same closing, same cash.
   await sliderChecks([{ pct: 10, closed: units(demo.round2.closed_eur), cash: units(demo.round2.cash_used_eur) }], "round 2 = its own budgets");
   const slider2 = page.locator('[data-testid="slider"]');
@@ -414,7 +590,7 @@ try {
     () => fail("at 30 % the slider should close more than €37,900"),
   );
   await page.waitForTimeout(600);
-  await shotSliderView("round-2-slider-1440x900");
+  await shotSliderView("round-2-slider");
 
   const takes = await page.locator('[data-testid="budgets"] tbody tr').evaluateAll((rows) => rows.map((r) => r.querySelectorAll("td")[2]?.textContent?.trim()));
   check(takes.includes("€3,100") && takes.includes("€13,500") && takes.filter((t) => t === "€0").length === 3, `S1 takes out €3,100, L €13,500, the others nothing (got ${takes.join(", ")})`);
@@ -457,6 +633,7 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-testid="outstanding"]')?.textContent?.trim() === "—", null, { timeout: 20_000 });
   check(true, 'cluster figure reads "—" when the chain cannot be read');
   check(await page.getByText("Devnet is slow to answer").isVisible(), "RPC strip shown (ink on paper-sunk, not red)");
+  await viewShot("devnet-slow");
   await page.goto(base + "/round");
   await page.waitForFunction(() => document.querySelector("main")?.textContent?.includes("Reading the ledger"), null, { timeout: 20_000 });
   check(true, 'round screen shows "Reading the ledger…" instead of figures when the chain cannot be read');

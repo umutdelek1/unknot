@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { EM_DASH, formatClock } from "@/lib/format";
+import { EM_DASH, formatClock, shortKey } from "@/lib/format";
 import { Logo } from "./Logo";
 
 // DESIGN §7.1. A newspaper title strip: logo left, cluster line centred, chain clock and seal right.
 // Beneath: a 1 px ink rule, and 2 px under it a 1 px `rule` (the double rule).
 
 export interface MastheadProps {
-  /** Cluster name as read from chain; `null` prints "—". */
+  /** A readable name for the cluster ("Demo cluster"); `null` prints "No cluster open". */
   clusterName: string | null;
+  /** The cluster's address as read from chain; printed shortened (`7xKX…9fQa`), in mono, after the name. */
+  clusterAddress?: string | null;
   network?: string;
   /** Unix seconds of the latest chain time read; the clock ticks per second from it. `null` prints "—". */
   chainTime: number | null;
@@ -19,13 +21,21 @@ export interface MastheadProps {
   verifiedHref?: string;
 }
 
-export function Masthead({ clusterName, network = "devnet", chainTime, untieKey, verifiedHref }: MastheadProps) {
+export function Masthead({ clusterName, clusterAddress, network = "devnet", chainTime, untieKey, verifiedHref }: MastheadProps) {
   return (
     <header className="bg-paper">
       <div className="mx-auto grid max-w-page grid-cols-[1fr_auto_1fr] items-center gap-6 px-6 py-4">
         <Logo untieKey={untieKey} className="justify-self-start" />
         <p className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
-          Cluster · <span className="font-mono normal-case tracking-normal">{clusterName === null ? EM_DASH : clusterName}</span> · {network}
+          {clusterName ?? "No cluster open"}
+          {clusterName !== null && clusterAddress && (
+            <>
+              {" · "}
+              <span className="font-mono normal-case tracking-normal" title={clusterAddress}>{shortKey(clusterAddress)}</span>
+            </>
+          )}
+          {" · "}
+          {network}
         </p>
         <div className="flex items-center gap-4 justify-self-end">
           <ChainClock unixSeconds={chainTime} />

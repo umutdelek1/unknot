@@ -29,8 +29,10 @@ import { AwaitingAcceptance } from "./AwaitingAcceptance";
 import { DebtTable } from "./DebtTable";
 import { InvoiceUpload } from "./InvoiceUpload";
 import { Notice } from "./Notice";
+import { PendingNote } from "./PendingNote";
 import { useSandbox } from "./SandboxProvider";
 import { SetupProgress } from "./SetupProgress";
+import { Welcome } from "./Welcome";
 
 type Setup = { state: "idle" | "running" | "done" | "failed"; steps: SetupStep[] };
 
@@ -40,6 +42,8 @@ export function ClusterScreen() {
   const [setup, setSetup] = useState<Setup>({ state: "idle", steps: [] });
   const [error, setError] = useState<UiError | null>(null);
   const [opening, setOpening] = useState(false);
+  // What "Try again" repeats after a timeout or a dropped connection.
+  const lastAction = useRef<"create" | "open">("create");
   // Synchronous guard: a second click on "Open round" before the re-render sends no second request.
   const openingRef = useRef(false);
   const view = sb.view;
@@ -47,6 +51,7 @@ export function ClusterScreen() {
 
   async function createNew() {
     if (!sb.tx) return;
+    lastAction.current = "create";
     setError(null);
     try {
       const demo = await loadDemoData();
@@ -72,6 +77,7 @@ export function ClusterScreen() {
       return;
     }
     if (openingRef.current) return;
+    lastAction.current = "open";
     openingRef.current = true;
     setOpening(true);
     setError(null);
@@ -87,17 +93,34 @@ export function ClusterScreen() {
     }
   }
 
+  const retry = () => void (lastAction.current === "open" ? open() : createNew());
+
   if (!sb.ready) return <Page><LoadingLedger rows={4} /></Page>;
 
   const hasCluster = !!sb.cluster && !sb.missing;
+  // A cluster that is still being set up, or whose invoices are not all back from the chain yet, is partial: its
+  // totals, accounts and ledger are not shown as if they were final (they would read, for a while, as half the debt).
+  const syncing = sb.sync !== null && sb.sync.read < sb.sync.expected;
+  const partial = creating || syncing;
   const delay = view?.cluster.data.eligibilityDelayS ?? 0n;
-  const eligible = view ? eligibleInvoices(view.invoices, delay, sb.now) : [];
-  const waiting = view ? secondsUntilEligible(view.invoices, delay, sb.now) : null;
-  const total = view ? totalOutstanding(view.invoices) : null;
+  const eligible = view && !partial ? eligibleInvoices(view.invoices, delay, sb.now) : [];
+  const waiting = view && !partial ? secondsUntilEligible(view.invoices, delay, sb.now) : null;
+  const total = view && !partial ? totalOutstanding(view.invoices) : null;
   const activeRound = view?.cluster.data.activeRound ?? 0n;
 
-  // One green button per screen: creating a cluster when there is none, opening a round when there is one.
-  const createVariant = hasCluster ? "secondary" : "primary";
+  // Nothing to show yet: say what to do (DESIGN §8.1 keeps the one green button on the screen, here inside the guide).
+  const relayerLow = sb.config?.relayerLow === true;
+  if (!hasCluster) {
+    return (
+      <Page>
+        <Welcome onCreate={createNew} creating={creating} disabled={!sb.tx || creating || relayerLow} waiting={!sb.tx && !sb.configError} />
+        <Notice error={error} onRetry={retry} />
+        <PendingNote active={creating} what="Creating the cluster." />
+        {sb.missing && <EmptyState>The cluster stored in this browser does not exist on this chain. Create a new one.</EmptyState>}
+        {setup.steps.length > 0 && <SetupProgress steps={setup.steps} open={setup.state !== "done"} />}
+      </Page>
+    );
+  }
 
   return (
     <Page>
@@ -114,16 +137,16 @@ export function ClusterScreen() {
                 {total.awaiting > 0 && <> · <span className="font-mono tabular-nums">{total.awaiting}</span> awaiting acceptance</>}
               </>
             ) : (
-              "No cluster is open in this browser."
+              partial ? "Not final until every invoice has been read from the chain." : "Reading the chain."
             )}
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">
           <div className="flex gap-3">
-            <Button variant={createVariant} onClick={createNew} loading={creating ? "confirming" : null} disabled={!sb.tx || opening}>
+            <Button variant="secondary" onClick={createNew} loading={creating ? "confirming" : null} disabled={!sb.tx || opening || relayerLow}>
               Create new cluster
             </Button>
-            {hasCluster && view &&
+            {view &&
               (activeRound !== 0n ? (
                 <Button onClick={() => router.push("/round")}>Go to round {activeRound.toString()}</Button>
               ) : (
@@ -131,13 +154,13 @@ export function ClusterScreen() {
                 <Button
                   onClick={view.cluster.data.roundCounter > 0n ? () => router.push("/round/next") : open}
                   loading={opening ? "confirming" : null}
-                  disabled={eligible.length === 0 || creating}
+                  disabled={eligible.length === 0 || partial}
                 >
                   Open round
                 </Button>
               ))}
           </div>
-          {hasCluster && view && activeRound === 0n && eligible.length === 0 && (
+          {view && !partial && activeRound === 0n && eligible.length === 0 && (
             <p className="text-small text-amber-ink" data-testid="eligibility">
               {waiting !== null ? (
                 <>Invoices become eligible in <span className="font-mono tabular-nums">{formatCountdown(waiting)}</span></>
@@ -149,20 +172,19 @@ export function ClusterScreen() {
         </div>
       </section>
 
-      <Notice error={error} />
+      <Notice error={error} onRetry={retry} />
+      <PendingNote active={creating || opening} what={creating ? "Setting up the cluster." : "Opening the round."} />
       {setup.steps.length > 0 && <SetupProgress steps={setup.steps} open={setup.state !== "done"} />}
 
-      {sb.missing && (
-        <EmptyState>The cluster stored in this browser does not exist on this chain. Create a new one.</EmptyState>
-      )}
-      {!hasCluster && !sb.missing && setup.steps.length === 0 && (
-        <EmptyState>No cluster yet. Create one to register five companies and ten Peppol UBL invoices on-chain.</EmptyState>
+      {syncing && !creating && sb.sync && (
+        <p role="status" aria-live="polite" className="text-small text-ink-muted" data-testid="syncing" data-read={sb.sync.read} data-expected={sb.sync.expected}>
+          Syncing with {sb.config?.network ?? "devnet"}: <span className="font-mono tabular-nums">{sb.sync.read}</span> of{" "}
+          <span className="font-mono tabular-nums">{sb.sync.expected}</span> invoices read. Totals appear once all of them are in.
+        </p>
       )}
 
-      {hasCluster && !view && <LoadingLedger rows={5} />}
-      {hasCluster && view && (
-        <ClusterBody />
-      )}
+      {(!view || partial) && <LoadingLedger rows={5} />}
+      {view && !partial && <ClusterBody />}
     </Page>
   );
 }

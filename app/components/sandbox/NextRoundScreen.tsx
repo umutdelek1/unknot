@@ -16,6 +16,7 @@ import { eligibleInvoices, memberName, memberTotals, sortMembers } from "@/lib/s
 import { fundBudgets, openRound } from "@/lib/sandbox/round";
 import { toUiError, type UiError } from "@/lib/sandbox/tx";
 import { Notice } from "./Notice";
+import { PendingNote } from "./PendingNote";
 import { useSandbox } from "./SandboxProvider";
 
 export function NextRoundScreen() {
@@ -115,7 +116,8 @@ export function NextRoundScreen() {
         </div>
       </header>
 
-      <Notice error={error} />
+      <Notice error={error} onRetry={() => void go()} />
+      <PendingNote active={busy !== null} what={busy === "fund" ? "Issuing the sandbox token to the operations accounts." : "Opening the round."} />
       {eligible.length === 0 && (
         <p className="text-small text-amber-ink">No accepted invoice is eligible yet; the round opens once one is.</p>
       )}
@@ -166,11 +168,6 @@ export function NextRoundScreen() {
             </tfoot>
           </table>
         </div>
-        {busy && (
-          <p className="text-small text-ink-muted" role="status">
-            {busy === "fund" ? "Issuing the sandbox token to the operations accounts…" : "Opening the round…"}
-          </p>
-        )}
       </section>
     </Page>
   );

@@ -17,6 +17,7 @@ import {
   type EdgeProps,
   type Node,
   type NodeProps,
+  type ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/base.css";
 import { useReducedMotion } from "motion/react";
@@ -29,11 +30,14 @@ import {
   INK_MS,
   THIN_MS,
   circleLayout,
+  placeLabels,
   planPlayback,
   ropeGeometry,
   ropeSlack,
   ropeWidth,
   SEAL_RADIUS,
+  sealObstacles,
+  type LabelRequest,
   type Point,
 } from "@/lib/sandbox/rope";
 
@@ -68,6 +72,8 @@ interface RopeEdgeData extends Record<string, unknown> {
   to: Point;
   remaining: bigint;
   largest: bigint;
+  /** Centre of the amount label, chosen with all other labels in view so none collide; null falls back to the rope's middle. */
+  label: Point | null;
   /** Ink flow along this rope in the current cycle. */
   ink: { index: number; count: number; key: string } | null;
   animate: boolean;
@@ -95,13 +101,14 @@ const Seal = memo(function Seal({ data }: NodeProps<SealNodeType>) {
 });
 
 const Rope = memo(function Rope({ id, data }: EdgeProps<RopeEdgeType>) {
-  const { from, to, remaining, largest, ink, animate } = data as RopeEdgeData;
+  const { from, to, remaining, largest, label: labelAt, ink, animate } = data as RopeEdgeData;
   const closed = remaining === 0n;
   const rope = ropeGeometry(from, to, closed ? 1 : ropeSlack(remaining, largest));
   const width = closed ? 1 : ropeWidth(remaining, largest);
   const move = animate ? `stroke-width ${THIN_MS}ms ease-in-out, d ${THIN_MS}ms ease-in-out` : undefined;
   const label = formatUnits(remaining);
-  const labelW = label.length * 7.4 + 10;
+  const labelW = labelWidth(label);
+  const mid = labelAt ?? rope.mid;
   return (
     <g data-testid="rope" data-invoice={id} data-remaining={remaining.toString()} data-closed={closed}>
       <path
@@ -138,16 +145,16 @@ const Rope = memo(function Rope({ id, data }: EdgeProps<RopeEdgeType>) {
       {!closed && (
         <>
         <rect
-          x={rope.mid.x - labelW / 2}
-          y={rope.mid.y - 9}
+          x={mid.x - labelW / 2}
+          y={mid.y - 9}
           width={labelW}
           height={18}
           rx={2}
           style={{ fill: "var(--color-paper)", stroke: "var(--color-rule)" }}
         />
         <text
-          x={rope.mid.x}
-          y={rope.mid.y + 4}
+          x={mid.x}
+          y={mid.y + 4}
           textAnchor="middle"
           style={{
             fontFamily: "var(--font-mono)",
@@ -164,6 +171,11 @@ const Rope = memo(function Rope({ id, data }: EdgeProps<RopeEdgeType>) {
   );
 });
 
+/** Width of the amount label's box for a printed amount (mono 12 px). */
+const labelWidth = (text: string) => text.length * 7.4 + 10;
+/** The company name under a seal is at most 144 px wide (max-w-36); this is its estimated width. */
+const nameWidth = (name: string) => Math.min(144, name.length * 6.6 + 8);
+
 const nodeTypes = { seal: Seal };
 const edgeTypes = { rope: Rope };
 
@@ -172,6 +184,16 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
   // Playback state: which key has finished, and the amounts and ink while one plays.
   const [played, setPlayed] = useState<string | null>(null);
   const [live, setLive] = useState<{ remaining: Map<string, bigint>; ink: Map<string, { index: number; count: number; key: string }> } | null>(null);
+  // React Flow fits the view once, at start. When the window (and so the graph's box) changes size, fit it again.
+  const flow = useRef<ReactFlowInstance<SealNodeType, RopeEdgeType> | null>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const obs = new ResizeObserver(() => void flow.current?.fitView({ padding: 0.12 }));
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
   const onPlayedRef = useRef(onPlayed);
   onPlayedRef.current = onPlayed;
 
@@ -248,6 +270,27 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
   );
 
   const showLive = playing && live !== null;
+  // Amount labels for the amounts on screen right now, placed together so they keep clear of each other and of the seals.
+  const amountOf = (inv: RopeInvoice) => (showLive ? (live!.remaining.get(inv.id) ?? inv.before) : inv.after);
+  const labels = useMemo(() => {
+    const requests: LabelRequest[] = [];
+    for (const inv of invoices) {
+      const from = centres.get(inv.debtor);
+      const to = centres.get(inv.seller);
+      const remaining = showLive ? (live!.remaining.get(inv.id) ?? inv.before) : inv.after;
+      if (!from || !to || remaining === 0n) continue;
+      requests.push({
+        id: inv.id,
+        rope: ropeGeometry(from, to, ropeSlack(remaining, largest)),
+        w: labelWidth(formatUnits(remaining)),
+        h: 18,
+        weight: Number(remaining / 1_000n),
+      });
+    }
+    const obstacles = nodes.flatMap((n) => sealObstacles(centres.get(n.id)!, nameWidth(n.name)));
+    return placeLabels(requests, obstacles);
+  }, [invoices, nodes, centres, showLive, live, largest]);
+
   const flowEdges: RopeEdgeType[] = useMemo(
     () =>
       invoices.flatMap((inv) => {
@@ -267,15 +310,16 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
             data: {
               from,
               to,
-              remaining: showLive ? (live!.remaining.get(inv.id) ?? inv.before) : inv.after,
+              remaining: amountOf(inv),
               largest,
+              label: labels.get(inv.id) ?? null,
               ink: showLive ? (live!.ink.get(inv.id) ?? null) : null,
               animate: !reduce,
             },
           },
         ];
       }),
-    [invoices, centres, showLive, live, largest, reduce],
+    [invoices, centres, showLive, live, largest, labels, reduce],
   );
 
   const open = invoices.filter((i) => i.after > 0n).length;
@@ -284,12 +328,15 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
 
   return (
     <figure className="flex flex-col gap-2" data-testid="rope-graph" data-state={state} data-cycles={cycles?.length ?? 0}>
-      <div className="h-[22rem] w-full" role="img" aria-label={`Debt graph: ${nodes.length} companies, ${open} invoices with something outstanding`}>
+      <div ref={box} className="h-[22rem] w-full" role="img" aria-label={`Debt graph: ${nodes.length} companies, ${open} invoices with something outstanding`}>
         <ReactFlow<SealNodeType, RopeEdgeType>
           nodes={flowNodes}
           edges={flowEdges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
+          onInit={(instance) => {
+            flow.current = instance;
+          }}
           fitView
           fitViewOptions={{ padding: 0.12 }}
           minZoom={0.2}

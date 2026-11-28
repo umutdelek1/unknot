@@ -34,7 +34,8 @@ export function makeTxContext(rpc: BrowserRpc, relayerAddress: Address): TxConte
 }
 
 /** Polls getSignatureStatuses (through the proxy) until `confirmed`; a failed transaction throws with the program error name. */
-export async function waitConfirmed(rpc: BrowserRpc, signature: string, timeoutMs = 45_000): Promise<void> {
+export const CONFIRM_TIMEOUT_MS = 45_000;
+export async function waitConfirmed(rpc: BrowserRpc, signature: string, timeoutMs = CONFIRM_TIMEOUT_MS): Promise<void> {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
     const { value } = await rpc.getSignatureStatuses([signature as Signature]).send();
@@ -47,7 +48,7 @@ export async function waitConfirmed(rpc: BrowserRpc, signature: string, timeoutM
     if (status && (status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized")) return;
     await new Promise((r) => setTimeout(r, 500));
   }
-  throw new ApiError(504, "TIMEOUT", "The transaction was not confirmed in time.", null);
+  throw new ApiError(504, "TIMEOUT", `Devnet did not confirm the transaction within ${Math.round(timeoutMs / 1000)} s. It may still land.`, null);
 }
 
 /** Signs with the keys embedded in the instructions, has the relayer co-sign and send, waits for confirmation. */
@@ -115,20 +116,50 @@ export async function signAndRelay(ctx: TxContext, serverBuiltBase64: string, si
   return signature;
 }
 
-/** Error text for the screens: the program's name when the program refused, else the message. */
-export function describeError(e: unknown): string {
-  if (e instanceof ApiError) return e.display;
-  return e instanceof Error ? e.message : String(e);
-}
+export type UiErrorKind = "program" | "timeout" | "relayer" | "busy" | "network" | "other";
 
 export interface UiError {
   text: string;
+  /** The program itself refused (shown with a REJECTED stamp and its SPEC name). */
   program: boolean;
+  /** What went wrong, for the screens that offer "Try again" (timeouts, a busy server, a dropped connection). */
+  kind?: UiErrorKind;
+  /** True when the same action may simply be tried again. */
+  retryable?: boolean;
 }
 
-/** For screens: `program` is true when the program itself refused (shown with a REJECTED stamp and its SPEC name). */
+/** The relayer cannot pay: its balance is below the floor, or a simulation says the fee payer has no funds. */
+// Narrow on purpose: an SPL token's own "insufficient funds" is a member's problem, not the relayer's.
+const OUT_OF_SOL = /RELAYER_LOW_BALANCE|InsufficientFundsFor(Fee|Rent)|"err":"AccountNotFound"|Transfer: insufficient lamports|found no record of a prior credit/i;
+
+export const RELAYER_EMPTY_TEXT =
+  "The demo relayer is out of devnet SOL, so no transaction can be sent right now. The sandbox is read-only until it is refilled. Nothing was changed.";
+
+/** For screens: what happened, in words a juror can act on, and whether trying again can help. */
 export function toUiError(e: unknown): UiError {
-  return { text: describeError(e), program: e instanceof ApiError && e.programError !== null };
+  if (e instanceof ApiError) {
+    if (e.programError !== null) return { text: e.programError, program: true, kind: "program", retryable: false };
+    if (e.code === "RELAYER_LOW_BALANCE" || OUT_OF_SOL.test(`${e.message} ${e.detail}`)) {
+      return { text: RELAYER_EMPTY_TEXT, program: false, kind: "relayer", retryable: false };
+    }
+    if (e.code === "TIMEOUT") {
+      return { text: `${e.message} Nothing was lost.`, program: false, kind: "timeout", retryable: true };
+    }
+    if (e.code === "RATE_LIMITED") {
+      return { text: "Too many requests in a short time. Wait a few seconds and try again.", program: false, kind: "busy", retryable: true };
+    }
+    if (e.code === "NETWORK") {
+      return { text: "The server did not answer. Check the connection and try again.", program: false, kind: "network", retryable: true };
+    }
+    if (e.status >= 500) return { text: e.message, program: false, kind: "other", retryable: true };
+    return { text: e.display, program: false, kind: "other", retryable: false };
+  }
+  return { text: e instanceof Error ? e.message : String(e), program: false, kind: "other", retryable: false };
+}
+
+/** Error text for the screens: the program's name when the program refused, else the message. */
+export function describeError(e: unknown): string {
+  return toUiError(e).text;
 }
 
 export { programErrorName };

@@ -14,6 +14,7 @@ import { readChain } from "@/lib/sandbox/chain";
 import { roundPhase, secondsLeft } from "@/lib/sandbox/derive";
 import { toUiError, type UiError } from "@/lib/sandbox/tx";
 import { Notice } from "./Notice";
+import { PendingNote } from "./PendingNote";
 import { useSandbox } from "./SandboxProvider";
 
 interface Result {
@@ -137,7 +138,8 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
                   {info.action}
                 </Button>
               </div>
-              {r?.error && <div className="mt-3"><Notice error={r.error} /></div>}
+              {running === info.id && <div className="mt-2"><PendingNote active /></div>}
+              {r?.error && <div className="mt-3"><Notice error={r.error} onRetry={() => void attempt(info)} /></div>}
               {r?.outcome && <Rejection info={info} outcome={r.outcome} figures={r.figures} />}
             </li>
           );

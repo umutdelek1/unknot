@@ -82,7 +82,7 @@ export function Styleguide() {
 
   return (
     <>
-      <Masthead clusterName="Brussels supply chain" chainTime={chainTime} untieKey={untieKey} />
+      <Masthead clusterName="Demo cluster" clusterAddress="7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAs9fQa" chainTime={chainTime} untieKey={untieKey} />
 
       <div className="bg-paper-sunk">
         <p className="mx-auto max-w-page px-6 py-2 text-small">

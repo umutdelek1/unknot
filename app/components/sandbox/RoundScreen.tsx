@@ -31,13 +31,14 @@ import {
 } from "@/lib/sandbox/derive";
 import { findTx } from "@/lib/sandbox/meta";
 import { liquidityBase } from "@/lib/sandbox/liquidity";
-import { abortExpiredRound, claimFor, depositBudgets, fetchSettlement, membersToFund, settle, solvePreview, type Settlement } from "@/lib/sandbox/round";
+import { abortExpiredRound, claimFor, depositBudgets, fetchSettlement, membersToFund, previewDigest, previewOf, settle, snapshotFromView, solvePreview, type Settlement } from "@/lib/sandbox/round";
 import { toUiError, type UiError } from "@/lib/sandbox/tx";
 import { SANDBOX_ROLES } from "@unknot/client";
 import { CountingAmount } from "./CountingAmount";
 import { FraudDesk } from "./FraudDesk";
 import { LiquiditySlider } from "./LiquiditySlider";
 import { Notice } from "./Notice";
+import { PendingNote } from "./PendingNote";
 import { RopeGraph, type RopeInvoice } from "./RopeGraph";
 import { SettlementNotices } from "./SettlementNotices";
 import { useSandbox } from "./SandboxProvider";
@@ -49,11 +50,13 @@ export function RoundScreen() {
   const router = useRouter();
   const view = sb.view;
   const round = view?.round ?? null;
-  const [preview, setPreview] = useState<{ round: Address; plan: SettlementPlan } | null>(null);
+  const [preview, setPreview] = useState<{ round: Address; plan: SettlementPlan; digest: string } | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<UiError | null>(null);
   const [retry, setRetry] = useState(0);
   const funded = useRef<string | null>(null);
+  // What "Try again" repeats after a timeout or a dropped connection.
+  const lastRun = useRef<(() => void) | null>(null);
   // The closing: the settlement of this round (RoundSettled event, its transaction and chain time), and whether the rope
   // graph is still playing it. The big figure counts up and the logo's knot opens only when the graph has finished.
   const [settlement, setSettlement] = useState<Settlement | null>(null);
@@ -77,6 +80,20 @@ export function RoundScreen() {
       .catch((e: unknown) => setError(toUiError(e)))
       .finally(() => setBusy(null));
   }, [view, round, phase, sb, retry]);
+
+  // A preview is a picture of the chain at the moment it was made. If a budget or an invoice changes before the round
+  // settles, it is made again from the new reading (no RPC call: the poll has just read all of it).
+  useEffect(() => {
+    if (!preview || !view || !round || round.data.state === RoundState.Settled) return;
+    if (preview.round !== round.address) return;
+    const snapshot = snapshotFromView(view);
+    if (!snapshot || previewDigest(snapshot) === preview.digest) return;
+    try {
+      setPreview({ round: round.address, ...previewOf(snapshot) });
+    } catch {
+      setPreview(null); // the new input cannot be solved: no figure is better than a stale one
+    }
+  }, [view, round, preview]);
 
   // RoundSettled of the settled round, read from the settle transaction's logs (a reload scans the round's signatures).
   const settledAddress = round && round.data.state === RoundState.Settled ? round.address : null;
@@ -130,6 +147,7 @@ export function RoundScreen() {
   const members = sortMembers(view.members, sb.signers ? SANDBOX_ROLES.map((k) => sb.signers![k].ops.address as string) : []);
   const mrOf = new Map(view.memberRounds.map((mr) => [mr.data.member, mr]));
   const thisPreview = preview && preview.round === round.address && !settled ? preview.plan : null;
+  const previewDigestShort = preview && thisPreview ? preview.digest.length.toString(36) + ":" + hashShort(preview.digest) : "";
   const previewed = thisPreview !== null;
   const unclaimed = members.filter((m) => {
     const mr = mrOf.get(m.address);
@@ -171,6 +189,10 @@ export function RoundScreen() {
   const fundingLeft = secondsLeft(r.fundingDeadline, sb.now);
   const settleLeft = secondsLeft(r.settleDeadline, sb.now);
   const expired = phase === "closed-funding" && settleLeft === 0;
+  // Every member's budget is in: the solver's input is final (the cutoff is fixed, a MemberRound is written once), so the
+  // preview can be run while the funding window is still open. Settling still waits for the window to close.
+  const budgetsIn = members.length > 0 && membersToFund(view).length === 0;
+  const canSolve = (phase === "closed-funding" && !expired) || (phase === "funding" && budgetsIn);
 
   const tx = (kind: Parameters<typeof findTx>[1], ref?: string) => findTx(sb.meta, kind, ref);
   const settleNote = tx("settle", round.address);
@@ -187,6 +209,7 @@ export function RoundScreen() {
 
   async function run(kind: Exclude<Busy, null>, fn: () => Promise<void>) {
     if (inFlight.current) return;
+    lastRun.current = () => void run(kind, fn);
     inFlight.current = true;
     setBusy(kind);
     setError(null);
@@ -194,6 +217,8 @@ export function RoundScreen() {
       await fn();
     } catch (e) {
       setError(toUiError(e));
+      // After a timeout the transaction may still have landed: read the chain so the screen shows what is true.
+      void sb.refresh();
     } finally {
       inFlight.current = false;
       setBusy(null);
@@ -203,7 +228,7 @@ export function RoundScreen() {
   const solve = () =>
     run("solve", async () => {
       if (!sb.rpc) return;
-      setPreview({ round: round.address, plan: await solvePreview(sb.rpc, round.address) });
+      setPreview({ round: round.address, ...(await solvePreview(sb.rpc, round.address, view, Object.keys(sb.meta?.invoices ?? {}) as Address[])) });
     });
 
   const settleNow = () =>
@@ -246,6 +271,16 @@ export function RoundScreen() {
 
   // The one green button of this moment.
   const primary = (() => {
+    // Settling before the window closes would be refused (DeadlineNotReached): the button waits, with the time left.
+    if (phase === "funding" && budgetsIn)
+      return (
+        <div className="flex flex-col items-end gap-1">
+          <Button disabled>Settle in one transaction</Button>
+          <p className="text-small text-amber-ink" data-testid="settle-countdown" data-left={fundingLeft ?? ""}>
+            Opens in <span className="font-mono tabular-nums">{fundingLeft === null ? EM_DASH : formatCountdown(fundingLeft)}</span>
+          </p>
+        </div>
+      );
     if (phase === "closed-funding" && !expired)
       return <Button onClick={settleNow} loading={busy === "settle" ? "confirming" : null} disabled={!previewed || !idle}>Settle in one transaction</Button>;
     if ((settled || aborted) && unclaimed.length > 0)
@@ -271,6 +306,7 @@ export function RoundScreen() {
                 {phase === "funding" && (
                   <span className="text-amber-ink">
                     Funding closes in <span className="font-mono tabular-nums">{fundingLeft === null ? EM_DASH : formatCountdown(fundingLeft)}</span>
+                    {previewed && <span className="text-ink-muted"> · Preview ready. Settling opens when funding closes.</span>}
                   </span>
                 )}
                 {phase === "closed-funding" && !expired && <span>Funding is closed. Solve, then settle.</span>}
@@ -285,9 +321,7 @@ export function RoundScreen() {
               </p>
             </div>
             <div className="flex gap-3">
-              {phase === "closed-funding" && !expired && (
-                <Button variant="secondary" onClick={solve} disabled={!idle}>Solve</Button>
-              )}
+              {canSolve && <Button variant="secondary" onClick={solve} disabled={!idle}>Solve</Button>}
               {expired && (
                 <Button variant="secondary" onClick={abort} loading={busy === "abort" ? "confirming" : null} disabled={busy !== null}>Abort round</Button>
               )}
@@ -296,6 +330,15 @@ export function RoundScreen() {
           </header>
 
           <section aria-label="Result">
+            {thisPreview && (
+              <p
+                className="mb-2 inline-block border border-dashed border-ink-muted px-3 py-1 text-label font-semibold uppercase tracking-[0.08em] text-ink-muted"
+                data-testid="preview-badge"
+                data-digest={previewDigestShort}
+              >
+                Preview — nothing is written on-chain
+              </p>
+            )}
             <p className="font-serif text-display opsz-display figures"><CountingAmount units={figure} /></p>
             <p className="text-body text-ink-muted" data-testid="figure-caption">
               {closed === null
@@ -303,7 +346,7 @@ export function RoundScreen() {
                 : cash === 0n
                   ? "closed with no cash at all."
                   : <>closed with <span className="font-mono tabular-nums">{formatUnits(cash)}</span> of cash.</>}
-              {thisPreview && " Preview from the solver in this browser; nothing is written yet."}
+              {thisPreview && " Preview from the solver in this browser; it is made again if a budget or an invoice changes before settling."}
             </p>
           </section>
 
@@ -318,10 +361,22 @@ export function RoundScreen() {
             }}
           />
 
-          <Notice error={error} />
-          {busy === "fund" && <p className="text-small text-ink-muted" role="status">Depositing budgets for every member (€0 where a member brings none)…</p>}
+          <Notice
+            error={error}
+            onRetry={phase === "funding" && busy === null && membersToFund(view).length > 0 ? undefined : () => lastRun.current?.()}
+          />
+          <PendingNote
+            active={busy !== null && busy !== "solve"}
+            what={
+              busy === "fund" ? "Depositing budgets for every member (€0 where a member brings none)."
+              : busy === "settle" ? "Settling the round in one transaction."
+              : busy === "claim" ? "Claiming."
+              : busy === "abort" ? "Aborting the round."
+              : ""
+            }
+          />
           {error && phase === "funding" && (
-            <div><Button variant="secondary" onClick={() => { funded.current = null; setRetry((n) => n + 1); }}>Retry funding</Button></div>
+            <div><Button variant="secondary" onClick={() => { funded.current = null; setError(null); setRetry((n) => n + 1); }}>Retry funding</Button></div>
           )}
 
         </div>
@@ -471,4 +526,11 @@ function BudgetsTable(props: {
 
 function Page({ children }: { children: React.ReactNode }) {
   return <main className="mx-auto flex max-w-page flex-col gap-12 px-6 py-12">{children}</main>;
+}
+
+/** A short stable hash of a string, only to show on the preview badge when the preview was made again. */
+function hashShort(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
 }

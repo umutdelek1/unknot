@@ -44,7 +44,8 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
         </p>
       </div>
 
-      <div className="flex flex-col gap-1">
+      {/* Inset by 12 px so the half-width of the "0%" and "50%" labels stays inside the section. */}
+      <div className="flex flex-col gap-1 px-3">
         <input
           type="range"
           className="liquidity-range"

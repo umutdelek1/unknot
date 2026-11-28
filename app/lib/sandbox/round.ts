@@ -12,6 +12,7 @@ import {
   getDepositBudgetInstruction,
   parseRoundSettled,
   planSettlement,
+  type RoundSnapshot,
   tokenAccountAmount,
   ASSOCIATED_TOKEN_PROGRAM_ADDRESS,
   type Keyed,
@@ -24,7 +25,7 @@ import {
 } from "@unknot/client";
 import { ApiError, fundOnServer, openRoundOnServer, settleOnServer } from "./api.ts";
 import type { BrowserRpc, ChainView } from "./chain.ts";
-import { chainNow } from "./chain.ts";
+import { chainNow, readChain } from "./chain.ts";
 import { recordTx } from "./meta.ts";
 import { sendRelayed, type TxContext } from "./tx.ts";
 import { signersOf } from "./invoices.ts";
@@ -112,9 +113,54 @@ export async function depositBudgets(
   if (failed) throw failed.reason;
 }
 
-/** Runs the same solver the server runs, on the same chain state (fetchRoundSnapshot → planSettlement). */
-export async function solvePreview(rpc: BrowserRpc, round: Address): Promise<SettlementPlan> {
-  return planSettlement(await fetchRoundSnapshot(rpc, round));
+/** A polled view is reused for the preview while it is younger than this. */
+export const VIEW_FRESH_MS = 10_000;
+
+/** The solver's input from what the screen has already read: the round, its cluster, its MemberRounds and the invoices. */
+export function snapshotFromView(view: ChainView): RoundSnapshot | null {
+  if (!view.round) return null;
+  return { round: view.round, cluster: view.cluster, memberRounds: view.memberRounds, invoices: view.invoices };
+}
+
+/**
+ * A fingerprint of everything the solver's answer depends on: the round and its cutoff, every MemberRound (and its
+ * budget), every invoice (outstanding, status, acceptance). When it changes, a preview made earlier is out of date.
+ */
+export function previewDigest(snapshot: RoundSnapshot): string {
+  const mrs = snapshot.memberRounds.map((m) => `${m.address}:${m.data.member}:${m.data.budget}`).sort();
+  const invs = snapshot.invoices.map((i) => `${i.address}:${i.data.outstanding}:${i.data.status}:${i.data.acceptedAt}`).sort();
+  return [snapshot.round.address, snapshot.round.data.cutoffTs, mrs.join(","), invs.join(",")].join("|");
+}
+
+export interface Preview {
+  plan: SettlementPlan;
+  /** previewDigest of the input the plan was made from. */
+  digest: string;
+}
+
+/** The plan for a snapshot, with the fingerprint of its input. */
+export function previewOf(snapshot: RoundSnapshot): Preview {
+  return { plan: planSettlement(snapshot), digest: previewDigest(snapshot) };
+}
+
+/**
+ * Runs the same solver the server runs, on the same chain state. The round screen has just read all of it (the 3 s
+ * poll), so the preview reuses that reading and makes no RPC call at all; a view older than VIEW_FRESH_MS is renewed
+ * with one light read first. Without a view, the whole snapshot is read (round, cluster, MemberRounds, invoices).
+ */
+export async function solvePreview(
+  rpc: BrowserRpc,
+  round: Address,
+  view: ChainView | null = null,
+  known: readonly Address[] = [],
+  perfNow: number = performance.now(),
+): Promise<Preview> {
+  if (view && view.round?.address === round) {
+    const current = perfNow - view.readAt < VIEW_FRESH_MS ? view : await readChain(rpc, view.clusterAddress, view, false, { light: true, known });
+    const snapshot = snapshotFromView(current);
+    if (snapshot && snapshot.round.address === round) return previewOf(snapshot);
+  }
+  return previewOf(await fetchRoundSnapshot(rpc, round));
 }
 
 export async function settle(cluster: Address, round: Address, chainTime: number | null): Promise<{ signature: string }> {

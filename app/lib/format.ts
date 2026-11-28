@@ -77,3 +77,10 @@ export function initials(name: string): string {
     .join("")
     .slice(0, 2);
 }
+
+/** Lamports (decimal string or bigint) as SOL with two decimals, for the relayer notice: `0.31 SOL`. */
+export function formatSol(lamports: string | bigint): string {
+  const l = BigInt(lamports);
+  const hundredths = (l * 100n) / 1_000_000_000n;
+  return `${hundredths / 100n}.${(hundredths % 100n).toString().padStart(2, "0")} SOL`;
+}

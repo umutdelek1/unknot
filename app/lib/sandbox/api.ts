@@ -10,6 +10,10 @@ export interface SandboxConfig {
   relayer: Address;
   mint: Address;
   network: "devnet" | "localnet";
+  /** The relayer's SOL balance in lamports (decimal string), read from chain; null when it could not be read. */
+  relayerLamports: string | null;
+  /** The relayer holds less than /api/relay's floor: transactions are refused until it is refilled. */
+  relayerLow: boolean;
 }
 
 export class ApiError extends Error {
@@ -17,8 +21,11 @@ export class ApiError extends Error {
   readonly code: string;
   /** SPEC error name (e.g. "BudgetDeficit", "DuplicateInvoice") when the program refused the transaction. */
   readonly programError: string | null;
-  constructor(status: number, code: string, message: string, programError: string | null) {
+  /** Raw server detail (simulation error and logs, as text) for classification only; never shown as is. */
+  readonly detail: string;
+  constructor(status: number, code: string, message: string, programError: string | null, detail = "") {
     super(message);
+    this.detail = detail;
     this.name = "ApiError";
     this.status = status;
     this.code = code;
@@ -56,18 +63,30 @@ export function programErrorName(details: { err?: unknown; logs?: readonly strin
   return typeof details.error === "string" && /^[A-Z][a-z]+(?:[A-Z][a-z]+)*$/.test(details.error) ? details.error : null;
 }
 
+/** A server call that has not answered after this long is given up (devnet can be slow, but not that slow). */
+export const CALL_TIMEOUT_MS = 60_000;
+
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
   let res: Response;
+  let text: string;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), CALL_TIMEOUT_MS);
   try {
     res = await fetch(path, {
       method,
       headers: body === undefined ? headers : { "content-type": "application/json", ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: abort.signal,
     });
+    text = await res.text();
   } catch {
+    if (abort.signal.aborted) {
+      throw new ApiError(0, "TIMEOUT", `The server did not answer within ${CALL_TIMEOUT_MS / 1000} s.`, null);
+    }
     throw new ApiError(0, "NETWORK", "The server did not answer.", null);
+  } finally {
+    clearTimeout(timer);
   }
-  const text = await res.text();
   let parsed: unknown = null;
   try {
     parsed = JSON.parse(text);
@@ -77,7 +96,8 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown, hea
   if (!res.ok) {
     const b = (parsed ?? {}) as { error?: string; message?: string; details?: { err?: unknown; logs?: string[] | null; error?: unknown }; logs?: string[] };
     const programError = programErrorName(b.details ?? { error: b.error, logs: b.logs });
-    throw new ApiError(res.status, b.error ?? "HTTP_ERROR", b.message ?? `Request failed (${res.status}).`, programError);
+    const detail = JSON.stringify({ err: b.details?.err ?? null, logs: b.details?.logs ?? b.logs ?? null }).slice(0, 4_000);
+    throw new ApiError(res.status, b.error ?? "HTTP_ERROR", b.message ?? `Request failed (${res.status}).`, programError, detail);
   }
   return parsed as T;
 }

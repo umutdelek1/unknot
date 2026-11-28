@@ -6,8 +6,8 @@ import type { ReactNode } from "react";
 import { RoundState } from "@unknot/client";
 import { Masthead, RpcNotice } from "@/components/ui";
 import { explorerAddressUrl } from "@/lib/explorer";
-import { shortKey } from "@/lib/format";
 import { cx } from "@/lib/cx";
+import { formatSol } from "@/lib/format";
 import { useSandbox } from "./SandboxProvider";
 
 const SCREENS = [
@@ -28,7 +28,8 @@ export function AppChrome({ children }: { children: ReactNode }) {
   return (
     <>
       <Masthead
-        clusterName={sb.cluster ? shortKey(sb.cluster) : null}
+        clusterName={sb.cluster ? "Demo cluster" : null}
+        clusterAddress={sb.cluster}
         network={sb.config?.network ?? "devnet"}
         chainTime={sb.view?.chainTime ?? null}
         // The knot opens again every time a round has settled (after the closing animation of the rope graph).
@@ -59,8 +60,19 @@ export function AppChrome({ children }: { children: ReactNode }) {
       </nav>
       {sb.slow && <RpcNotice retryInSeconds={3} />}
       {sb.configError && (
-        <div role="status" className="bg-paper-sunk">
-          <p className="mx-auto max-w-page px-6 py-2 text-small text-ink">The server is not ready: {sb.configError}</p>
+        <div role="status" data-testid="config-notice" className="bg-paper-sunk">
+          <p className="mx-auto max-w-page px-6 py-2 text-small text-ink">
+            The server is not ready yet ({sb.configError}). Reading again every few seconds; nothing is lost.
+          </p>
+        </div>
+      )}
+      {sb.config?.relayerLow && (
+        <div role="status" data-testid="relayer-low" className="bg-paper-sunk">
+          <p className="mx-auto max-w-page px-6 py-2 text-small text-ink">
+            The demo relayer is low on devnet SOL
+            {sb.config.relayerLamports !== null && <> (<span className="font-mono tabular-nums">{formatSol(sb.config.relayerLamports)}</span> left)</>}
+            , so no new transaction can be sent. The screens stay readable and nothing is lost; sending resumes once it is refilled.
+          </p>
         </div>
       )}
       {children}

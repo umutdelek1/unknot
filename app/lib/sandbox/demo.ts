@@ -46,3 +46,9 @@ export async function loadDemoData(): Promise<DemoData> {
   );
   return { companies: manifest.companies.map(({ id, name, vat }) => ({ id, name, vat })), invoices };
 }
+
+/** How many companies and invoices "Create new cluster" will register: counted from the manifest, never typed in. */
+export async function loadDemoCounts(): Promise<{ companies: number; invoices: number }> {
+  const manifest = (await (await fetchOk(`${BASE}/manifest.json`)).json()) as { companies: unknown[]; invoices: unknown[] };
+  return { companies: manifest.companies.length, invoices: manifest.invoices.length };
+}
