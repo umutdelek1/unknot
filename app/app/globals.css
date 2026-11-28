@@ -243,11 +243,16 @@
 .ledger-loading-ink { transform: scaleX(0.6); }
 
 @media (prefers-reduced-motion: no-preference) {
+  .dock-notice { animation: dock-in var(--dur-lift) var(--ease-ink) both; }
   .logo-line { animation: logo-line 600ms ease-in-out both; }
   .logo-knot { display: inline; animation: logo-knot 600ms ease-in-out both; }
   .ledger-loading-ink { animation: ledger-loading-ink 2.2s ease-in-out infinite both; }
 }
 
+@keyframes dock-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 @keyframes logo-line {
   from { stroke-dashoffset: 1; opacity: 0; }
   to { stroke-dashoffset: 0; opacity: 1; }

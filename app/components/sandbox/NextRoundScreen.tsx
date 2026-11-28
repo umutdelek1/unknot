@@ -18,6 +18,7 @@ import { eligibleInvoices, memberName, memberTotals, sortMembers } from "@/lib/s
 import { fundBudgets, openRound } from "@/lib/sandbox/round";
 import { toUiError, type UiError } from "@/lib/sandbox/tx";
 import { Notice } from "./Notice";
+import { Page } from "./Page";
 import { PendingNote } from "./PendingNote";
 import { useSandbox } from "./SandboxProvider";
 
@@ -129,8 +130,8 @@ export function NextRoundScreen() {
 
       <section aria-labelledby="next-budgets-h" className="flex flex-col gap-3">
         <h2 id="next-budgets-h" className="font-serif text-h2">{t("Budgets for round")}{" "}{nextId.toString()}</h2>
-        <div className="rounded-card border border-rule bg-paper-raised">
-          <table className="w-full border-collapse text-small" data-testid="next-budgets">
+        <div className="relative overflow-x-auto overscroll-x-contain rounded-card border border-rule bg-paper-raised shadow-slip">
+          <table className="w-full min-w-[40rem] border-collapse text-small" data-testid="next-budgets">
             <thead>
               <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">
                 <th scope="col" className="h-8 px-3">{t("Member")}</th>
@@ -176,8 +177,4 @@ export function NextRoundScreen() {
       </section>
     </Page>
   );
-}
-
-function Page({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto flex max-w-page flex-col gap-12 px-6 py-12">{children}</main>;
 }

@@ -34,10 +34,10 @@ const CELL = "h-8 px-3 align-middle";
 export function LedgerTable({ rows, caption }: { rows: LedgerRow[]; caption?: string }) {
   const { t, language } = useLanguage();
   return (
-    <div className="relative overflow-x-auto rounded-card border border-rule bg-paper-raised">
+    <div className="relative overflow-x-auto overscroll-x-contain rounded-card border border-rule bg-paper-raised">
       {/* margin line */}
       <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-6 w-px bg-stamp-red/40" />
-      <table className="w-full border-collapse text-small">
+      <table className="w-full min-w-[56rem] border-collapse text-small">
         <caption className="sr-only">{caption ?? t("Ledger")}</caption>
         <thead>
           <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">

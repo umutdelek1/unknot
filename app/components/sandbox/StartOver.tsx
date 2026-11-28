@@ -34,7 +34,7 @@ export function StartOver({ cluster, roundOpen, checkingRound, busy, onConfirm }
         variant="secondary"
         disabled={busy}
         aria-haspopup="dialog"
-        className="px-3"
+        className="w-full px-2"
         onClick={() => {
           setCopy(null);
           dialog.current?.showModal();

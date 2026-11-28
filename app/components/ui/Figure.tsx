@@ -12,8 +12,8 @@ export type FigureSize = "hero" | "figure" | "sm";
 
 const SIZE: Record<FigureSize, string> = {
   hero: "h-[104px] text-figure-hero max-[1360px]:h-[92px] max-[1360px]:text-[6rem] max-[1360px]:leading-[5.75rem] max-lg:h-16 max-lg:text-[4rem] max-lg:leading-[4rem]",
-  figure: "h-[88px] text-figure",
-  sm: "h-[60px] text-figure-sm",
+  figure: "h-[88px] text-figure max-md:h-16 max-md:text-[3.5rem] max-md:leading-[4rem]",
+  sm: "h-[60px] text-figure-sm max-md:h-12 max-md:text-[2.5rem] max-md:leading-[3rem]",
 };
 
 export interface FigureProps {

@@ -33,7 +33,7 @@ export function RoundRail({ current, steps = [] }: RoundRailProps) {
   const t = useT();
   return (
     <nav aria-label={t("Round progress")}>
-      <ol className="flex flex-col">
+      <ol className="relative flex gap-4 overflow-x-auto overscroll-x-contain lg:flex-col lg:gap-0 lg:overflow-visible">
         {STEPS.map((step, i) => {
           const state = current === null ? "ahead" : i < current ? "done" : i === current ? "active" : "ahead";
           const info = steps[i];
@@ -42,7 +42,7 @@ export function RoundRail({ current, steps = [] }: RoundRailProps) {
               key={step.name}
               aria-current={state === "active" ? "step" : undefined}
               className={cx(
-                "border-l-2 py-3 pl-4",
+                "shrink-0 border-b-2 pb-2 lg:border-b-0 lg:border-l-2 lg:py-3 lg:pl-4",
                 state === "active" ? "border-ink text-ink" : "border-transparent",
                 state === "done" && "text-green-ink",
                 state === "ahead" && "text-ink-muted",
@@ -54,7 +54,7 @@ export function RoundRail({ current, steps = [] }: RoundRailProps) {
                 <span className="sr-only">{state === "done" ? t("(done)") : state === "active" ? t("(current)") : t("(upcoming)")}</span>
               </p>
               {state === "done" && (
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 pl-11 font-mono text-mono-small text-ink-muted">
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 font-mono lg:pl-11 text-mono-small text-ink-muted">
                   <span>{formatClock(info?.time ?? null)}</span>
                   <TxLink sig={info?.txSig ?? null} />
                 </p>

@@ -32,7 +32,7 @@ export function Logo({ untieKey = 0, className }: LogoProps) {
         <path className="logo-line" d={LINE_PATH} pathLength={1} strokeDasharray={1} />
         <path className="logo-knot" d={KNOT_PATH} pathLength={1} strokeDasharray={1} />
       </svg>
-      <span className="font-serif text-h3 font-semibold italic">unknot</span>
+      <span className="font-serif text-[22px] leading-none font-semibold italic">unknot</span>
     </span>
   );
 }

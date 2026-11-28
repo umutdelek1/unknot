@@ -37,13 +37,17 @@ export function EmptyState({ children, action }: { children: ReactNode; action?:
   );
 }
 
-/** RPC hiccup: a `paper-sunk` strip across the top of the page. Ink text, not red. */
+/** C.4: one notice in the status dock: a slip on the desk, ink text, not red. */
+export const DOCK_NOTICE =
+  "dock-notice pointer-events-auto max-w-[40rem] rounded-card border border-rule-strong bg-paper-raised px-4 py-2.5 text-small text-ink shadow-lift";
+
+/** RPC hiccup, shown in the status dock. Ink text, not red. */
 export function RpcNotice({ retryInSeconds }: { retryInSeconds: number | null }) {
   const t = useT();
   const left = useCountdown(retryInSeconds);
   return (
-    <div role="status" aria-live="polite" className="bg-paper-sunk">
-      <p className="mx-auto max-w-page px-6 py-2 text-small text-ink">
+    <div role="status" aria-live="polite" className={DOCK_NOTICE}>
+      <p>
         {t("Devnet is slow to answer.")}{" "}
         {left === null || left <= 0 ? t("Retrying…") : <>{t("Retrying in")}{" "}<span className="font-mono tabular-nums">{left}s</span>.</>}
       </p>

@@ -10,7 +10,7 @@ import { simulateLiquidity, SLIDER_MAX_PERCENT } from "@unknot/client";
 import { useId, useMemo, useState } from "react";
 import { formatUnits } from "@/lib/format";
 import type { LiquidityBase } from "@/lib/sandbox/liquidity";
-import { CountingAmount } from "./CountingAmount";
+import { Figure } from "@/components/ui";
 
 const TICKS = Array.from({ length: SLIDER_MAX_PERCENT / 5 + 1 }, (_, i) => i * 5);
 const HANDLE_PX = 14;
@@ -32,7 +32,7 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
 
   return (
     <section aria-labelledby={`${id}-h`} className="flex flex-col gap-5" data-testid="liquidity">
-      <div className="flex items-start justify-between gap-6">
+      <div className="flex flex-col items-start gap-4 md:flex-row md:justify-between md:gap-6">
         <div>
           <h2 id={`${id}-h`} className="font-serif text-h2">{t("What more cash would close")}</h2>
           <p className="mt-1 text-small text-ink-muted">
@@ -75,22 +75,22 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-8">
+      <dl className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-8">
         <div>
           <dt className="text-label text-ink-muted">{t("Debt closed")}</dt>
-          <dd className="font-serif text-[3.375rem] leading-[3.75rem] font-semibold figures opsz-display">
-            <CountingAmount units={point?.closed ?? null} ms={250} testId="slider-closed" />
+          <dd>
+            <Figure units={point?.closed ?? null} size="sm" count ms={250} testId="slider-closed" />
           </dd>
-          <dd className="text-small text-ink-muted">
+          <dd className="min-h-5 text-small tabular-nums text-ink-muted">
             {t("of")} <span className="font-mono tabular-nums">{formatUnits(total)}</span> {t("outstanding")}
           </dd>
         </div>
         <div>
           <dt className="text-label text-ink-muted">{t("Cash used")}</dt>
-          <dd className="font-serif text-[3.375rem] leading-[3.75rem] font-semibold figures opsz-display">
-            <CountingAmount units={point?.cashUsed ?? null} ms={250} testId="slider-cash" />
+          <dd>
+            <Figure units={point?.cashUsed ?? null} size="sm" count ms={250} testId="slider-cash" />
           </dd>
-          <dd className="text-small text-ink-muted">
+          <dd className="min-h-5 text-small tabular-nums text-ink-muted">
             {t("of")} <span className="font-mono tabular-nums">{formatUnits(budgetTotal)}</span>{" "}{t("brought in")}
           </dd>
         </div>

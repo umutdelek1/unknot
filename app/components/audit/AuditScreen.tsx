@@ -218,9 +218,10 @@ export function AuditScreen() {
         </div>
       )}
 
-      {load.state === "done" && (
-        <p className="mt-8 break-all font-mono text-mono-small text-ink-muted">{t("RPC source:")}{" "}{load.source === "Sandbox RPC" ? t("Sandbox RPC") : load.source}</p>
-      )}
+      {/* The status line is always there, so the results below do not move when it fills in. */}
+      <p className="mt-8 min-h-5 break-all font-mono text-mono-small text-ink-muted">
+        {load.state === "done" && <>{t("RPC source:")}{" "}{load.source === "Sandbox RPC" ? t("Sandbox RPC") : load.source}</>}
+      </p>
 
       {load.state === "done" && load.errors.length > 0 && (
         <div role="status" className="mt-8 bg-paper-sunk px-4 py-3" data-testid="audit-notice">
@@ -238,7 +239,7 @@ export function AuditScreen() {
         </div>
       )}
 
-      <section className="mt-10" aria-label={t("Audit report")}>
+      <section className={cx("mt-10", load.state === "loading" && "min-h-[24rem]")} aria-label={t("Audit report")}>
         {load.state === "loading" && <LoadingLedger rows={9} />}
         {load.state === "done" && <Report report={load.report} />}
       </section>
@@ -315,10 +316,12 @@ function EvidenceLine({ e }: { e: Evidence }) {
   const t = useT();
   const href = e.link ? (e.link.kind === "tx" ? explorerTxUrl(e.link.value) : explorerAddressUrl(e.link.value)) : null;
   return (
-    <li className="flex flex-wrap items-baseline gap-x-3 font-mono text-mono-small text-ink-muted">
-      {e.ok === false && <span className="text-label text-stamp-red">{t("Failed")}</span>}
-      <span className={e.ok === false ? "text-ink" : undefined}>{e.text}</span>
-      {href && e.link && (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 font-mono text-mono-small text-ink-muted">
+      <span className="min-w-0 break-words">
+        {e.ok === false && <span className="mr-3 font-sans text-label text-stamp-red">{t("Failed")}</span>}
+        <span className={e.ok === false ? "text-ink" : undefined}>{e.text}</span>
+      </span>
+      {href && e.link ? (
         <a
           href={href}
           target="_blank"
@@ -328,6 +331,8 @@ function EvidenceLine({ e }: { e: Evidence }) {
         >
           {shortKey(e.link.value)} <span aria-hidden="true">↗</span>
         </a>
+      ) : (
+        <span aria-hidden="true" />
       )}
     </li>
   );
