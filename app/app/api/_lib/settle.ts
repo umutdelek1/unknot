@@ -49,7 +49,8 @@ export function limitFromMeasurement(unitsConsumed: bigint | number | null | und
 }
 
 export interface SettleTxInput {
-  plan: SettlementPlan;
+  /** Only the settle arguments are used (the attack route builds them by hand). */
+  plan: Pick<SettlementPlan, "args">;
   solver: KeyPairSigner;
   relayer: KeyPairSigner;
   cluster: Address;

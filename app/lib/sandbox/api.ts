@@ -30,10 +30,24 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Custom error code of a transaction error as it arrives over JSON: the server prints bigints as decimal strings,
+ * so `{ Custom: "0" }` is as valid as `{ Custom: 0 }`.
+ */
+export function jsonErrorCode(err: unknown): number | null {
+  const direct = customErrorCode(err);
+  if (direct !== null) return direct;
+  if (typeof err !== "object" || err === null || !("InstructionError" in err)) return null;
+  const ie = (err as { InstructionError: unknown }).InstructionError;
+  const detail = Array.isArray(ie) ? (ie[1] as unknown) : null;
+  const c = typeof detail === "object" && detail !== null && "Custom" in detail ? (detail as { Custom: unknown }).Custom : null;
+  return typeof c === "string" && /^\d+$/.test(c) ? Number(c) : null;
+}
+
 /** System Program "already in use" (a second create_invoice with the same number) is shown as DuplicateInvoice. */
 export function programErrorName(details: { err?: unknown; logs?: readonly string[] | null; error?: unknown } | undefined): string | null {
   if (!details) return null;
-  const code = customErrorCode(details.err);
+  const code = jsonErrorCode(details.err);
   if (code !== null) {
     const name = unknotErrorName(code);
     if (name) return name;
@@ -105,3 +119,19 @@ export const settleOnServer = (round: Address) =>
   call<{ signature: string; closed: string; cashUsed: string }>("POST", "/api/solver/settle", { round });
 
 export const relayOnServer = (transaction: string) => call<{ signature: string }>("POST", "/api/relay", { transaction });
+
+/** The two "solver key stolen" attacks of the Fraud desk; the server builds and simulates them (record: also sends the rejected one). */
+export interface AttackReply {
+  scenario: "overbudget" | "ineligible";
+  /** SPEC name of the program error. */
+  error: string;
+  logs: string[];
+  /** Explorer signature of the recorded rejected transaction; null when only simulated. */
+  signature: string | null;
+}
+export const attackOnServer = (token: string, req: { cluster: Address; round: Address; scenario: AttackReply["scenario"]; record: boolean }) =>
+  call<AttackReply>("POST", "/api/attack", req, { [TOKEN_HEADER]: token });
+
+/** /api/relay with the attack flag (plan 6a-5): an expected program failure is recorded on chain. */
+export const relayAttackOnServer = (transaction: string, attack: boolean) =>
+  call<{ signature: string; recordedFailure?: { name: string; code: number; instruction: number } }>("POST", "/api/relay", { transaction, attack });

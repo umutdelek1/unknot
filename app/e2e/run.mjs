@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // End-to-end run in a real browser against a running app + chain (local validator or devnet):
 // new cluster → 10 invoices → Round 1 (automatic €0 budgets → Solve → Settle → claims) → Round 2 (budgets of 10 % of
-// the remaining debt, faucet, deposits → Solve → Settle → claims).
+// the remaining debt, faucet, deposits → Solve → the four Fraud desk attacks, each refused by the program with the screen's
+// numbers unchanged → honest Settle → claims).
 // Round 1 must close €33,000 with no cash; Round 2 €37,900 with €15,400 of cash (S1 takes out €3,100, L €13,500,
 // the vault ends at 0). The rope graph's closing and the liquidity slider are checked against
 // reference-models/demo_expected.json. After each round's claims, the public audit page (/audit) must show all 9
@@ -23,6 +24,9 @@ if (shots) mkdirSync(shots, { recursive: true });
 const demo = JSON.parse(readFileSync(new URL("../../reference-models/demo_expected.json", import.meta.url), "utf8"));
 const EUR = 1_000_000n;
 const units = (eur) => (BigInt(eur) * EUR).toString();
+
+// CLAUDE.md / DESIGN §10: words the interface and README never use.
+const FORBIDDEN = /\b(first|private|pseudonymous|anonymous|provably optimal|unrivaled|revolutionary|seamless|magic)\b|peppol (integrated|certified)|legally final|mica compliant/i;
 
 const log = (m) => console.log(`[e2e] ${m}`);
 const fail = (m) => {
@@ -102,6 +106,74 @@ async function auditChecks(roundAddress, label, name) {
   }
 }
 
+/** Fraud desk (DESIGN §7.10): the attack buttons are shut, with a countdown, while funding is open. */
+async function fraudDeskShutDuringFunding() {
+  await page.locator('[data-testid="fraud-countdown"]').waitFor({ timeout: 15_000 });
+  const ready = await page.locator('[data-testid="fraud-status"]').getAttribute("data-ready");
+  check(ready === "false", "Fraud desk is not ready while funding is open");
+  for (const id of ["claim", "overbudget", "ineligible", "duplicate"]) {
+    check(await page.locator(`[data-testid="attack-${id}-button"]`).isDisabled(), `attack "${id}" is disabled during funding (countdown shown)`);
+  }
+}
+
+/** What the round screen shows that a refused transaction must not change. */
+async function roundNumbers() {
+  return {
+    figure: await page.locator('[data-testid="figure"]').getAttribute("data-units"),
+    caption: await page.locator('[data-testid="figure-caption"]').innerText(),
+    budgets: await page.locator('[data-testid="budgets"] tbody').innerText(),
+    preview: await page.locator('[data-testid="preview"] tbody').innerText(),
+  };
+}
+
+/** The four attacks of SPEC "Saldırı paneli", in the order of the demo: each is refused with its own program error. */
+async function fraudDeskAttacks() {
+  const attacks = [
+    ["claim", "WrongPayoutAccount"],
+    ["overbudget", "BudgetDeficit"],
+    ["ineligible", "NotYetEligible"],
+    ["duplicate", "DuplicateInvoice"],
+  ];
+  await page.waitForFunction(() => document.querySelector('[data-testid="fraud-status"]')?.getAttribute("data-ready") === "true", null, { timeout: 30_000 });
+  check(await page.locator('[data-testid="attempt-count"]').getAttribute("data-count") === "0", "Fraud desk starts with no attempts");
+  const before = await roundNumbers();
+  for (const [i, [id, name]] of attacks.entries()) {
+    const button = page.locator(`[data-testid="attack-${id}-button"]`);
+    check(await button.isEnabled(), `attack "${id}" is enabled once funding has closed`);
+    await button.click();
+    await page.waitForFunction((a) => document.querySelector(`[data-testid="attack-${a}"]`)?.getAttribute("data-error"), id, { timeout: 90_000 });
+    const row = page.locator(`[data-testid="attack-${id}"]`);
+    check((await row.locator('[data-testid="attack-error"]').innerText()) === name, `attack ${i + 1} (${id}) is refused with ${name}`);
+    check((await row.locator('[data-stamp="rejected"]').count()) === 1, `${name}: REJECTED stamp`);
+    const proof = row.locator('[data-testid="attack-proof"]');
+    check((await proof.getAttribute("data-recorded")) === "true" && (await proof.locator("a").getAttribute("href"))?.includes("/tx/"), `${name}: the refused transaction is on chain with an Explorer link`);
+    check((await row.locator('[data-testid="attack-unchanged"]').getAttribute("data-same")) === "true", `${name}: chain shows the round figures unchanged`);
+    check(JSON.stringify(await roundNumbers()) === JSON.stringify(before), `${name}: the round screen's numbers did not change`);
+    check((await page.locator('[data-testid="attempt-count"]').getAttribute("data-count")) === String(i + 1), `Fraud desk counts ${i + 1} refused attempt(s)`);
+  }
+  check((await page.locator('[data-testid="fraud-figures"]').getAttribute("data-same")) === "true", "Fraud desk: round figures unchanged after all four attempts");
+  check((await page.locator('[data-stamp="rejected"]').count()) === 4, "four REJECTED stamps");
+  // Red only where the program refused: no red outside the desk's rows.
+  check((await page.locator('[data-testid="fraud-desk"] [data-stamp="rejected"]').count()) === 4, "all REJECTED stamps sit in the Fraud desk");
+  const deskText = await page.locator('[data-testid="fraud-desk"]').innerText();
+  check(!FORBIDDEN.test(deskText), "no forbidden word in the Fraud desk, results included");
+  await shot("fraud-desk", true);
+  // DESIGN §13.5: the whole card, heading to the last row, in one 1440x900 view.
+  await page.evaluate(() => window.scrollTo(0, document.querySelector('[data-testid="fraud-desk"]').getBoundingClientRect().top + window.scrollY - 24));
+  await page.waitForTimeout(500);
+  if (shots) await page.screenshot({ path: join(shots, "fraud-desk-1440x900.png") });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  // Simulation without recording writes nothing: untick, attempt again, expect "Simulated".
+  await page.locator('[data-testid="fraud-record"]').uncheck();
+  await page.locator('[data-testid="attack-duplicate-button"]').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="attack-duplicate"] [data-testid="attack-proof"]')?.getAttribute("data-recorded") === "false", null, { timeout: 60_000 });
+  check(((await page.locator('[data-testid="attack-duplicate"] [data-testid="attack-proof"]').innerText()).startsWith("Simulated")), "unticked: the attempt is only simulated (no transaction link)");
+  await page.locator('[data-testid="fraud-record"]').check();
+  check(JSON.stringify(await roundNumbers()) === JSON.stringify(before), "the round screen's numbers are still the same");
+  // The fake invoice of attack 3 was vetoed: ten ropes remain, so the honest closing below is the reference's.
+  await ropeChecks(1);
+}
+
 try {
   await page.goto(base);
   await page.getByRole("button", { name: "Create new cluster" }).click();
@@ -130,6 +202,7 @@ try {
   await openBtn.click();
   await page.waitForURL("**/round");
   log("round opened");
+  await fraudDeskShutDuringFunding();
 
   // Funding is automatic; wait for the budgets table to show 5 deposits, then the funding window to close.
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="budgets"] tbody tr')].filter((r) => r.querySelectorAll("td")[0]?.textContent?.includes("€")).length === 5, null, { timeout: 60_000 });
@@ -212,6 +285,9 @@ try {
   check((await page.locator('[data-testid="preview"] tbody tr').count()) === 6, "round 2 preview touches 6 invoices");
   await ropeChecks(1);
   await shot("round-2-preview", true);
+  // Round 2 is funded with real budgets: try to break it before the honest closing.
+  await fraudDeskAttacks();
+  log("four attacks refused; the round is unchanged");
   await page.getByRole("button", { name: "Settle in one transaction" }).click();
   await page.waitForFunction(() => document.querySelector('[data-testid="round-status"]')?.textContent?.includes("Settled"), null, { timeout: 60_000 });
   await page.waitForFunction(() => document.querySelector('[data-testid="rope-graph"]')?.getAttribute("data-state") === "done", null, { timeout: 30_000 });
@@ -264,7 +340,6 @@ try {
   await auditChecks(round1Address, "round 1 after round 2", null);
 
   // DESIGN §13.4: with the chain unreadable no figure may be invented; every number turns into "—".
-  const FORBIDDEN = /\b(first|private|pseudonymous|anonymous|provably optimal|unrivaled|revolutionary|seamless|magic)\b|peppol (integrated|certified)|legally final|mica compliant/i;
   for (const path of ["/", "/round", "/round/next", `/audit?round=${roundAddress}`]) {
     await page.goto(base + path);
     await page.waitForTimeout(path.startsWith("/audit") ? 6000 : 1500);

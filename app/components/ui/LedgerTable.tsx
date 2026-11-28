@@ -88,7 +88,7 @@ export function TxLink({ sig }: { sig: string | null }) {
       href={explorerTxUrl(sig)}
       target="_blank"
       rel="noopener noreferrer"
-      className="font-mono text-mono-small text-ink underline decoration-rule-strong underline-offset-2 hover:decoration-ink"
+      className="whitespace-nowrap font-mono text-mono-small text-ink underline decoration-rule-strong underline-offset-2 hover:decoration-ink"
       aria-label={`Open transaction ${shortKey(sig)} in the Solana Explorer (new tab)`}
     >
       {shortKey(sig)} <span aria-hidden="true">↗</span>

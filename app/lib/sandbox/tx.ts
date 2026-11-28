@@ -20,7 +20,7 @@ import {
   type Signature,
 } from "@solana/kit";
 import { customErrorCode, unknotErrorName } from "@unknot/client";
-import { ApiError, programErrorName, relayOnServer } from "./api.ts";
+import { ApiError, programErrorName, relayAttackOnServer, relayOnServer } from "./api.ts";
 import type { BrowserRpc } from "./chain.ts";
 
 export interface TxContext {
@@ -63,6 +63,47 @@ export async function sendRelayed(ctx: TxContext, instructions: readonly Instruc
   const { signature } = await relayOnServer(getBase64EncodedWireTransaction(tx));
   await waitConfirmed(ctx.rpc, signature);
   return signature;
+}
+
+/**
+ * An attack transaction (Fraud desk): the relayer simulates it first. A program refusal comes back by its SPEC name;
+ * with `record` the rejected transaction is also sent (fee only) and its signature returned once it has landed.
+ * A transaction the program would accept is not an attack: that is reported as an error, never as a result.
+ */
+export async function relayAttack(
+  ctx: TxContext,
+  instructions: readonly Instruction[],
+  record: boolean,
+): Promise<{ error: string; signature: string | null }> {
+  const { value: blockhash } = await ctx.rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
+  const message = pipe(
+    createTransactionMessage({ version: 0 }),
+    (m) => setTransactionMessageFeePayerSigner(ctx.relayer, m),
+    (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
+    (m) => appendTransactionMessageInstructions(instructions, m),
+  );
+  const tx = await partiallySignTransactionMessageWithSigners(message);
+  const wire = getBase64EncodedWireTransaction(tx);
+  try {
+    const sent = await relayAttackOnServer(wire, record);
+    if (!sent.recordedFailure) throw new Error("The program accepted this transaction, so it is not an attack.");
+    await waitLanded(ctx.rpc, sent.signature);
+    return { error: sent.recordedFailure.name, signature: sent.signature };
+  } catch (e) {
+    if (e instanceof ApiError && e.programError !== null) return { error: e.programError, signature: null };
+    throw e;
+  }
+}
+
+/** Waits until a transaction, failed or not, is visible on chain (the Explorer link then works). */
+async function waitLanded(rpc: BrowserRpc, signature: string, timeoutMs = 20_000): Promise<void> {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    const { value } = await rpc.getSignatureStatuses([signature as Signature]).send();
+    const status = value[0];
+    if (status && (status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized")) return;
+    await new Promise((r) => setTimeout(r, 500));
+  }
 }
 
 /** A transaction the server built and signed (as operator): add the member's key, relay it. */

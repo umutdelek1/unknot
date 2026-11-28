@@ -35,6 +35,7 @@ import { abortExpiredRound, claimFor, depositBudgets, fetchSettledEvent, members
 import { toUiError, type UiError } from "@/lib/sandbox/tx";
 import { SANDBOX_ROLES } from "@unknot/client";
 import { CountingAmount } from "./CountingAmount";
+import { FraudDesk } from "./FraudDesk";
 import { LiquiditySlider } from "./LiquiditySlider";
 import { Notice } from "./Notice";
 import { RopeGraph, type RopeInvoice } from "./RopeGraph";
@@ -58,6 +59,8 @@ export function RoundScreen() {
   const [animating, setAnimating] = useState(false);
   // Synchronous guard: a second click before React re-renders the disabled button sends nothing.
   const inFlight = useRef(false);
+  // The Fraud desk is running an attempt: the round's own buttons wait.
+  const [attacking, setAttacking] = useState(false);
 
   const phase = round ? roundPhase(round.data, sb.now) : null;
 
@@ -178,6 +181,8 @@ export function RoundScreen() {
     { time: claimNote?.time ?? null, txSig: claimNote?.signature ?? null },
   ];
 
+  const idle = busy === null && !attacking;
+
   async function run(kind: Exclude<Busy, null>, fn: () => Promise<void>) {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -240,20 +245,21 @@ export function RoundScreen() {
   // The one green button of this moment.
   const primary = (() => {
     if (phase === "closed-funding" && !expired)
-      return <Button onClick={settleNow} loading={busy === "settle" ? "confirming" : null} disabled={!previewed || busy !== null}>Settle in one transaction</Button>;
+      return <Button onClick={settleNow} loading={busy === "settle" ? "confirming" : null} disabled={!previewed || !idle}>Settle in one transaction</Button>;
     if ((settled || aborted) && unclaimed.length > 0)
-      return <Button onClick={claimAll} loading={busy === "claim" ? "confirming" : null} disabled={busy !== null}>Claim for all members</Button>;
+      return <Button onClick={claimAll} loading={busy === "claim" ? "confirming" : null} disabled={!idle}>Claim for all members</Button>;
     return null;
   })();
 
   return (
     <Page>
-      <div className="grid grid-cols-[14rem_1fr] gap-12">
-        <aside>
+      {/* DESIGN §8.2: rail | main | Fraud desk. The wide tables go under main and desk together, so nothing wraps. */}
+      <div className="grid grid-cols-[11rem_minmax(0,1fr)_22rem] gap-x-8 gap-y-8">
+        <aside className="row-span-2">
           <RoundRail current={railCurrent(r, sb.now, previewed, view.memberRounds, members.length)} steps={steps} />
         </aside>
 
-        <div className="flex min-w-0 flex-col gap-8">
+        <div className="col-start-2 flex min-w-0 flex-col gap-8">
           <header className="flex items-start justify-between gap-6">
             <div>
               <h1 className="font-serif text-h1">
@@ -273,7 +279,7 @@ export function RoundScreen() {
             </div>
             <div className="flex gap-3">
               {phase === "closed-funding" && !expired && (
-                <Button variant="secondary" onClick={solve} disabled={busy !== null}>Solve</Button>
+                <Button variant="secondary" onClick={solve} disabled={!idle}>Solve</Button>
               )}
               {expired && (
                 <Button variant="secondary" onClick={abort} loading={busy === "abort" ? "confirming" : null} disabled={busy !== null}>Abort round</Button>
@@ -311,6 +317,13 @@ export function RoundScreen() {
             <div><Button variant="secondary" onClick={() => { funded.current = null; setRetry((n) => n + 1); }}>Retry funding</Button></div>
           )}
 
+        </div>
+
+        <aside aria-label="Fraud desk" className="col-start-3 self-start">
+          <FraudDesk key={round.address} locked={busy !== null} onWorking={setAttacking} />
+        </aside>
+
+        <div className="col-span-2 col-start-2 flex min-w-0 flex-col gap-8">
           {thisPreview && <PreviewTable plan={thisPreview} view={view} meta={sb.meta} />}
 
           <BudgetsTable

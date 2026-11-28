@@ -49,7 +49,7 @@ export function RoundRail({ current, steps = [] }: RoundRailProps) {
                 <span className="sr-only">{state === "done" ? "(done)" : state === "active" ? "(current)" : "(upcoming)"}</span>
               </p>
               {state === "done" && (
-                <p className="mt-0.5 flex items-center gap-3 pl-11 font-mono text-mono-small text-ink-muted">
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 pl-11 font-mono text-mono-small text-ink-muted">
                   <span>{formatClock(info?.time ?? null)}</span>
                   <TxLink sig={info?.txSig ?? null} />
                 </p>
