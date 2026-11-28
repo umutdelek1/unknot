@@ -1,5 +1,6 @@
 "use client";
 
+import type { Address } from "@solana/kit";
 import { toHex } from "@unknot/ubl";
 import { useState } from "react";
 import { Button, InvoiceSlip, UblDropzone } from "@/components/ui";
@@ -10,13 +11,17 @@ import { toUiError, type UiError } from "@/lib/sandbox/tx";
 import { Notice } from "./Notice";
 import { useSandbox } from "./SandboxProvider";
 
-type Phase = { name: "idle" } | { name: "plan"; plan: UploadPlan } | { name: "sent"; invoiceNo: string };
+type Phase = { name: "idle" } | { name: "plan"; plan: UploadPlan };
 
 /**
  * UBL XML in → parsed by @unknot/ubl → shown as a slip → create_invoice with the seller's ops key (DESIGN §7.13).
  * The slip shows the names the operator registered on chain; what the file writes is shown separately, as unverified.
  */
-export function InvoiceUpload({ suggested = null }: { suggested?: DemoInvoice | null }) {
+export function InvoiceUpload({ suggested, onUpload, onCreated }: {
+  suggested: DemoInvoice | null;
+  onUpload: () => void;
+  onCreated: (invoice: Address, invoiceNo: string) => void;
+}) {
   const sb = useSandbox();
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
   const [error, setError] = useState<UiError | null>(null);
@@ -26,7 +31,8 @@ export function InvoiceUpload({ suggested = null }: { suggested?: DemoInvoice | 
   const ready = !!view && view.members.length > 0 && !!sb.tx && !!sb.signers;
 
   async function take(file: File) {
-    if (!view || !sb.cluster) return;
+    if (!view || !sb.cluster || busy) return;
+    onUpload();
     setError(null);
     try {
       const plan = await planUpload(new Uint8Array(await file.arrayBuffer()), sb.cluster, view.members, view.invoices);
@@ -48,7 +54,8 @@ export function InvoiceUpload({ suggested = null }: { suggested?: DemoInvoice | 
     setError(null);
     try {
       await createInvoice(sb.tx, sb.cluster, plan, signers);
-      setPhase({ name: "sent", invoiceNo: plan.parsed.invoiceNo });
+      onCreated(plan.invoice, plan.parsed.invoiceNo);
+      setPhase({ name: "idle" });
       await sb.refresh();
     } catch (e) {
       setError(toUiError(e));
@@ -64,7 +71,7 @@ export function InvoiceUpload({ suggested = null }: { suggested?: DemoInvoice | 
         <PlanView plan={phase.plan} now={sb.now} busy={busy} onCreate={() => create(phase.plan)} onCancel={() => setPhase({ name: "idle" })} />
       ) : (
         <>
-          {ready && suggested && phase.name === "idle" && (
+          {ready && suggested && !busy && (
             <div className="flex flex-col gap-3 bg-paper-sunk px-4 py-3 text-small" data-testid="upload-suggestion" data-file={suggested.file}>
               <p>
                 One demo invoice is left for you: <span className="font-mono">{suggested.parsed.invoiceNo}</span>, a Peppol BIS 3 UBL
@@ -84,13 +91,8 @@ export function InvoiceUpload({ suggested = null }: { suggested?: DemoInvoice | 
               </div>
             </div>
           )}
-          <UblDropzone key={dropKey} onFile={take} disabled={!ready} />
+          <UblDropzone key={dropKey} onFile={take} disabled={!ready || busy} />
           {!ready && <p className="text-small text-ink-muted">Create a cluster to upload invoices.</p>}
-          {phase.name === "sent" && (
-            <p role="status" className="text-small text-green-ink">
-              Invoice <span className="font-mono">{phase.invoiceNo}</span> is on-chain. The debtor accepts it in the desk below.
-            </p>
-          )}
         </>
       )}
       <Notice error={error} />
