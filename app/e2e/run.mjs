@@ -6,13 +6,17 @@
 // Round 1 must close €33,000 with no cash; Round 2 €37,900 with €15,400 of cash (S1 takes out €3,100, L €13,500,
 // the vault ends at 0). The rope graph's closing and the liquidity slider are checked against
 // reference-models/demo_expected.json. After each round's claims, the public audit page (/audit) must show all 9
-// checks verified (round 1 again after round 2, rebuilt backwards). Chain state is read through the app's own RPC proxy.
+// checks verified (round 1 again after round 2, rebuilt backwards). After round 2 one member downloads the zip of Peppol
+// Invoice Responses and the settlement-notice PDF from the round screen; both are checked against the reference vectors.
+// Chain state is read through the app's own RPC proxy.
 //
 //   E2E_BASE_URL=http://localhost:3100 node e2e/run.mjs        (SHOTS_DIR=... saves 1440x900 screenshots)
 // Needs Playwright (pre-installed in the cloud container). The app and chain are started separately
 // (scripts/local-chain.mjs up; next start with $E2E_DIR/app.env).
 
-import { mkdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 
@@ -106,6 +110,100 @@ async function auditChecks(roundAddress, label, name) {
     await page.screenshot({ path: join(shots, `${name}-1440x900.png`) });
     await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
   }
+}
+
+const fixtureDir = new URL("../../packages/ubl/fixtures/demo/", import.meta.url);
+const fixtures = JSON.parse(readFileSync(new URL("manifest.json", fixtureDir), "utf8"));
+/** The invoice number written in demo invoice `i` (inv-XX-*.xml). */
+function invoiceNumber(i) {
+  const file = readdirSync(fixtureDir).find((f) => f.startsWith(`inv-${String(i).padStart(2, "0")}-`));
+  return /<cbc:ID>([^<]+)<\/cbc:ID>/.exec(readFileSync(new URL(file, fixtureDir), "utf8"))[1];
+}
+const eur2 = (n) => `${n}.00`;
+
+/**
+ * SPEC Could + Should: per member, a zip of Peppol BIS Invoice Responses (UBL ApplicationResponse, PD) and a settlement
+ * notice PDF, both built in the browser from chain data. Member `id` takes both from the settled round 2 screen.
+ */
+async function noticeDownloads(id, name, settleSig) {
+  const dir = mkdtempSync(join(tmpdir(), "unknot-notices-"));
+  const section = page.locator('[data-testid="notices-section"]');
+  await section.scrollIntoViewIfNeeded();
+  const text = await section.innerText();
+  check(text.includes("Peppol BIS 3 UBL compatible"), 'notices section says "Peppol BIS 3 UBL compatible"');
+  check(!/certified|integrated/i.test(text) && !FORBIDDEN.test(text), "notices section claims no Peppol certification or integration");
+  check(/nothing is uploaded/i.test(text), "notices section says nothing is uploaded");
+  check((await page.locator('[data-testid="notices"] tbody tr').count()) === 5, "one notices row per member");
+
+  // What the reference says round 2 closed for this member: invoices with x2 > 0 where it is debtor or creditor.
+  const mine = demo.invoices.flatMap((inv, i) => {
+    const x2 = demo.round2.x_eur[i];
+    if (x2 <= 0 || (inv.debtor !== id && inv.creditor !== id)) return [];
+    const before = inv.amount_eur - demo.round1.x_eur[i];
+    return [{ i, no: invoiceNumber(i), role: inv.debtor === id ? "as-debtor" : "as-seller", x2, before, remaining: before - x2 }];
+  });
+  const row = page.locator('[data-testid="notices"] tbody tr', { hasText: name });
+  check((await row.getAttribute("data-count")) === String(mine.length) && (await row.getAttribute("data-files")) === String(mine.length), `${name}: ${mine.length} closed invoices, one response file each (from chain, as the reference says)`);
+
+  // ---- zip of Invoice Responses ----
+  const [zipDl] = await Promise.all([page.waitForEvent("download"), row.locator('[data-testid="download-responses"]').click()]);
+  const zipPath = join(dir, zipDl.suggestedFilename());
+  await zipDl.saveAs(zipPath);
+  check(/^unknot-round-2-.*-invoice-responses\.zip$/.test(zipDl.suggestedFilename()), `zip file name (${zipDl.suggestedFilename()})`);
+  const t = spawnSync("unzip", ["-t", zipPath], { encoding: "utf8" });
+  check(t.status === 0 && /No errors detected/.test(t.stdout), "the zip passes unzip -t");
+  const extracted = join(dir, "responses");
+  spawnSync("unzip", ["-q", zipPath, "-d", extracted]);
+  const paths = spawnSync("unzip", ["-Z1", zipPath], { encoding: "utf8" }).stdout.split("\n").filter(Boolean).sort();
+  check(JSON.stringify(paths) === JSON.stringify(mine.map((m) => `${m.role}/${m.no}.xml`).sort()), `zip holds exactly ${mine.length} files: ${paths.join(", ")}`);
+  for (const m of mine) {
+    const xml = readFileSync(join(extracted, m.role, `${m.no}.xml`), "utf8");
+    const part = m.remaining > 0;
+    const ok =
+      xml.includes("<cbc:ResponseCode>PD</cbc:ResponseCode>") &&
+      xml.includes(`<cbc:ID>${m.no}</cbc:ID>`) &&
+      xml.includes(`Settlement transaction (Solana signature): ${settleSig}`) &&
+      xml.includes(`EUR ${eur2(m.x2)} of EUR ${eur2(m.before)} outstanding`) &&
+      xml.includes("urn:fdc:peppol.eu:poacc:bis:invoice_response:3") &&
+      (part
+        ? xml.includes(">PPD</cbc:StatusReasonCode>") && xml.includes(`Remaining outstanding: EUR ${eur2(m.remaining)}`)
+        : !xml.includes("PPD") && !xml.includes("Remaining outstanding"));
+    check(ok, `${m.no}: PD, signature as reference, ${part ? `partial, remaining EUR ${eur2(m.remaining)} in the note` : "closed in full"}`);
+  }
+  check(mine.some((m) => m.remaining > 0) && mine.some((m) => m.remaining === 0) || mine.length < 2, "the member's set covers a partial close and a full close (when it has both)");
+  // Schematron + XSD, when the validator tools are installed (scripts/validate-invoice-responses.sh setup).
+  const refs = process.env.UNKNOT_REFS ?? join(homedir(), "unknot-refs");
+  if (existsSync(join(refs, "schematron-tools/saxon.jar"))) {
+    const v = spawnSync(new URL("../../scripts/validate-invoice-responses.sh", import.meta.url).pathname, [extracted], { encoding: "utf8" });
+    check(v.status === 0, `UBL ApplicationResponse XSD and Peppol T111 Schematron accept every file${v.status === 0 ? "" : `: ${v.stdout}${v.stderr}`}`);
+  } else log("skip XSD/Schematron validation: run scripts/validate-invoice-responses.sh setup");
+
+  // ---- settlement notice PDF ----
+  const [pdfDl] = await Promise.all([page.waitForEvent("download"), row.locator('[data-testid="download-notice"]').click()]);
+  const pdfPath = join(dir, pdfDl.suggestedFilename());
+  await pdfDl.saveAs(pdfPath);
+  const bytes = readFileSync(pdfPath);
+  check(bytes.subarray(0, 5).toString() === "%PDF-" && /^unknot-round-2-.*-settlement-notice\.pdf$/.test(pdfDl.suggestedFilename()), `notice is a PDF (${pdfDl.suggestedFilename()}, ${bytes.length} bytes)`);
+  const pdfText = spawnSync("pdftotext", ["-layout", pdfPath, "-"], { encoding: "utf8" });
+  if (pdfText.error) log("skip PDF text checks: pdftotext not installed");
+  else {
+    const p = pdfText.stdout;
+    const ev = (n) => `€${Number(n).toLocaleString("en-IE")}`;
+    const debtorSum = mine.filter((m) => m.role === "as-debtor").reduce((a, m) => a + m.x2, 0);
+    const sellerSum = mine.filter((m) => m.role === "as-seller").reduce((a, m) => a + m.x2, 0);
+    const want = [name, "Round 2", settleSig, "/audit?round=", "explorer.solana.com/tx/", ev(debtorSum), ev(sellerSum), ...mine.flatMap((m) => [m.no, ev(m.x2), ev(m.before), ev(m.remaining)])];
+    const lacking = want.filter((w) => !p.replace(/\s+/g, "").includes(String(w).replace(/\s+/g, "")));
+    check(lacking.length === 0, `notice PDF carries the member, round, every invoice with before/closed/remaining, both sums, signature and links${lacking.length ? ` (missing: ${lacking.join(", ")})` : ""}`);
+    check(!FORBIDDEN.test(p), "no forbidden word in the PDF");
+    if (shots) {
+      spawnSync("pdftoppm", ["-r", "110", "-png", "-singlefile", pdfPath, join(shots, "notice-pdf")]);
+    }
+  }
+  // DESIGN §13.1: the section in one 1440x900 view.
+  await page.evaluate(() => window.scrollTo(0, document.querySelector('[data-testid="notices-section"]').getBoundingClientRect().top + window.scrollY - 24));
+  await page.waitForTimeout(400);
+  if (shots) await page.screenshot({ path: join(shots, "round-2-notices-1440x900.png") });
+  await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 /** Fraud desk (DESIGN §7.10): the attack buttons are shut, with a countdown, while funding is open. */
@@ -241,6 +339,8 @@ try {
   log("all 5 claims done");
   await shot("round-claimed", true);
   const round1Address = await page.locator('[data-testid="round-id"]').getAttribute("data-round");
+  check((await page.locator('[data-testid="round-audit-link"]').getAttribute("href")) === `/audit?round=${round1Address}`, '"Audit this round" link inside the round screen points at this round');
+  check((await page.locator('[data-testid="notices"] tbody tr').count()) === 5, "round 1 settled: the notices table lists the five members");
   // The Audit link in the navigation carries the round on screen.
   check((await page.locator('[data-testid="nav-audit"]').getAttribute("href")) === `/audit?round=${round1Address}`, "Audit link from the round screen points at this round");
   await auditChecks(round1Address, "round 1", "audit-round-1");
@@ -321,6 +421,10 @@ try {
   await page.getByRole("button", { name: "Claim for all members" }).click();
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="budgets"] tbody tr')].every((r) => r.getAttribute("data-claimed") === "true"), null, { timeout: 60_000 });
   log("all 5 round 2 claims done");
+  const s1 = fixtures.companies.find((c) => c.id === "S1");
+  const settleSig = (await page.locator('p:has-text("Settlement transaction") a[href*="/tx/"]').getAttribute("href")).match(/\/tx\/([1-9A-HJ-NP-Za-km-z]+)/)[1];
+  await noticeDownloads("S1", s1.name, settleSig);
+  log("S1 downloaded the Invoice Responses zip and the settlement notice PDF");
   // The vault is empty: €16,600 went in, €16,600 came out.
   const roundAddress = await page.locator('[data-testid="round-id"]').getAttribute("data-round");
   const cfg = await (await page.request.get(base + "/api/sandbox/config")).json();

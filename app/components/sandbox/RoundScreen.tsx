@@ -11,10 +11,10 @@ import {
   type Keyed,
   type Member,
   type MemberRound,
-  type RoundSettledEvent,
   type SettlementPlan,
 } from "@unknot/client";
 import type { Address } from "@solana/kit";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button, EmptyState, LoadingLedger, RoundRail, Stamp, TxLink, type RoundRailStep } from "@/components/ui";
@@ -31,7 +31,7 @@ import {
 } from "@/lib/sandbox/derive";
 import { findTx } from "@/lib/sandbox/meta";
 import { liquidityBase } from "@/lib/sandbox/liquidity";
-import { abortExpiredRound, claimFor, depositBudgets, fetchSettledEvent, membersToFund, settle, solvePreview } from "@/lib/sandbox/round";
+import { abortExpiredRound, claimFor, depositBudgets, fetchSettlement, membersToFund, settle, solvePreview, type Settlement } from "@/lib/sandbox/round";
 import { toUiError, type UiError } from "@/lib/sandbox/tx";
 import { SANDBOX_ROLES } from "@unknot/client";
 import { CountingAmount } from "./CountingAmount";
@@ -39,6 +39,7 @@ import { FraudDesk } from "./FraudDesk";
 import { LiquiditySlider } from "./LiquiditySlider";
 import { Notice } from "./Notice";
 import { RopeGraph, type RopeInvoice } from "./RopeGraph";
+import { SettlementNotices } from "./SettlementNotices";
 import { useSandbox } from "./SandboxProvider";
 
 type Busy = null | "fund" | "solve" | "settle" | "claim" | "abort";
@@ -53,9 +54,9 @@ export function RoundScreen() {
   const [error, setError] = useState<UiError | null>(null);
   const [retry, setRetry] = useState(0);
   const funded = useRef<string | null>(null);
-  // The closing: RoundSettled of this round, and whether the rope graph is still playing it. The big figure counts up and
-  // the logo's knot opens only when the graph has finished.
-  const [event, setEvent] = useState<RoundSettledEvent | null>(null);
+  // The closing: the settlement of this round (RoundSettled event, its transaction and chain time), and whether the rope
+  // graph is still playing it. The big figure counts up and the logo's knot opens only when the graph has finished.
+  const [settlement, setSettlement] = useState<Settlement | null>(null);
   const [animating, setAnimating] = useState(false);
   // Synchronous guard: a second click before React re-renders the disabled button sends nothing.
   const inFlight = useRef(false);
@@ -81,13 +82,13 @@ export function RoundScreen() {
   const settledAddress = round && round.data.state === RoundState.Settled ? round.address : null;
   const settleSig = settledAddress ? (findTx(sb.meta, "settle", settledAddress)?.signature ?? null) : null;
   useEffect(() => {
-    if (!settledAddress || !sb.rpc || event?.round === settledAddress) return;
+    if (!settledAddress || !sb.rpc || settlement?.event.round === settledAddress) return;
     const rpc = sb.rpc;
     let live = true;
     (async () => {
       for (let attempt = 0; attempt < 4 && live; attempt++) {
-        const found = await fetchSettledEvent(rpc, settledAddress, settleSig).catch(() => null);
-        if (found) return live && setEvent(found);
+        const found = await fetchSettlement(rpc, settledAddress, settleSig).catch(() => null);
+        if (found) return live && setSettlement(found);
         await new Promise((r) => setTimeout(r, 1500));
       }
       if (live) {
@@ -100,7 +101,7 @@ export function RoundScreen() {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settledAddress, sb.rpc, settleSig, event?.round]);
+  }, [settledAddress, sb.rpc, settleSig, settlement?.event.round]);
 
   if (!sb.ready) return <Page><LoadingLedger rows={4} /></Page>;
   if (!sb.cluster || sb.missing) {
@@ -136,7 +137,8 @@ export function RoundScreen() {
   });
 
   const closed = settled ? r.totalX : thisPreview ? thisPreview.result.closed : null;
-  const thisEvent = event && event.round === round.address ? event : null;
+  const thisSettlement = settlement && settlement.event.round === round.address ? settlement : null;
+  const thisEvent = thisSettlement?.event ?? null;
   // The graph plays the closing once the event is known, only for a settlement this page watched happen.
   const playKey = settled && animating && thisEvent ? round.address : null;
   const figure = settled && animating ? 0n : closed;
@@ -276,6 +278,11 @@ export function RoundScreen() {
                 {settled && <span className="text-green-ink">Settled in one transaction.</span>}
                 {aborted && <span>Aborted. Budgets can be claimed back.</span>}
               </p>
+              <p className="mt-1 text-small">
+                <Link href={`/audit?round=${round.address}`} data-testid="round-audit-link" className="text-ink underline underline-offset-4 hover:text-green-ink">
+                  Audit this round
+                </Link>
+              </p>
             </div>
             <div className="flex gap-3">
               {phase === "closed-funding" && !expired && (
@@ -335,6 +342,17 @@ export function RoundScreen() {
             claimTx={(mr) => findTx(sb.meta, "claim", mr.address)?.signature ?? null}
             depositTx={(mr) => findTx(sb.meta, "deposit", mr.address)?.signature ?? null}
           />
+
+          {settled && thisSettlement && (
+            <SettlementNotices
+              key={`notices-${round.address}`}
+              view={view}
+              settlement={thisSettlement}
+              members={members}
+              meta={sb.meta}
+              network={sb.config?.network ?? "devnet"}
+            />
+          )}
 
           <LiquiditySlider key={round.address} base={sliderBase} />
 

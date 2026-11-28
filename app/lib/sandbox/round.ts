@@ -169,32 +169,40 @@ export async function abortExpiredRound(
   return signature;
 }
 
+/** The settlement of a round as chain recorded it: the RoundSettled event, the transaction that carried it, its chain time. */
+export interface Settlement {
+  event: RoundSettledEvent;
+  signature: string;
+  /** Unix seconds; null when the node reports no block time. */
+  blockTime: number | null;
+}
+
 /**
  * The RoundSettled event of a round, from the settle transaction's logs. With the signature (this browser sent it)
  * one transaction is read; otherwise the round's recent signatures are scanned, newest first (claims come after
  * the settlement). Null when it cannot be found.
  */
-export async function fetchSettledEvent(rpc: BrowserRpc, round: Address, signature: string | null): Promise<RoundSettledEvent | null> {
-  const read = async (sig: string, tries: number): Promise<RoundSettledEvent | null> => {
+export async function fetchSettlement(rpc: BrowserRpc, round: Address, signature: string | null): Promise<Settlement | null> {
+  const read = async (sig: string, tries: number): Promise<Settlement | null> => {
     for (let i = 0; i < tries; i++) {
       const tx = await rpc.getTransaction(sig as Signature, { encoding: "json", maxSupportedTransactionVersion: 0, commitment: "confirmed" }).send();
       if (tx) {
         const event = parseRoundSettled(tx.meta?.logMessages);
-        return event && event.round === round ? event : null;
+        return event && event.round === round ? { event, signature: sig, blockTime: tx.blockTime === null ? null : Number(tx.blockTime) } : null;
       }
       await new Promise((r) => setTimeout(r, 500));
     }
     return null;
   };
   if (signature) {
-    const event = await read(signature, 6);
-    if (event) return event;
+    const found = await read(signature, 6);
+    if (found) return found;
   }
   const recent = await rpc.getSignaturesForAddress(round, { limit: 25, commitment: "confirmed" }).send();
   for (const s of recent) {
     if (s.err || s.signature === signature) continue;
-    const event = await read(s.signature, 1);
-    if (event) return event;
+    const found = await read(s.signature, 1);
+    if (found) return found;
   }
   return null;
 }
