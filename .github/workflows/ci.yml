@@ -54,5 +54,7 @@ jobs:
           echo "$HOME/.avm/bin" >> "$GITHUB_PATH"
       - name: Build
         run: anchor build --ignore-keys
+      - name: Clippy (program and tests)
+        run: cargo clippy -p unknot --all-targets -- -D warnings
       - name: Test
         run: cargo test -p unknot

@@ -283,6 +283,63 @@ fn test_demo_round2_matches_reference() {
     assert_eq!(f.token_balance(&f.vault(2)), 0, "the vault is empty after all claims");
 }
 
+/// Plan 4.3 `test_token2022_no_ext_ok`: the whole flow on a Token-2022 mint
+/// without extensions (CLAUDE.md: SPL Token, or Token-2022 only when the mint
+/// has no extensions). Both demo rounds: init_cluster pins Token-2022, open_round
+/// creates a 170-byte Token-2022 vault (165 + the ImmutableOwner extension the
+/// ATA program adds), deposits and claims use transfer_checked through
+/// token_interface, and the totals match demo_expected.json to the cent.
+#[test]
+fn test_token2022_no_ext_ok() {
+    let token_2022 = anchor_spl::token_2022::ID;
+    let json = demo_json();
+    let mut f = Fixture::with_accepted_invoices_on(token_2022);
+    let mint = f.svm.get_account(&f.mint).expect("mint");
+    assert_eq!((mint.owner, mint.data.len()), (token_2022, 82), "Token-2022 mint without extensions");
+    let cluster = f.cluster_account();
+    assert_eq!((cluster.mint, cluster.token_program), (f.mint, token_2022));
+
+    // Round 1: cashless, EUR 33,000 closed.
+    f.warp(ELIGIBILITY_DELAY);
+    f.ready_round(1, &demo_budgets("round1"));
+    let vault1 = f.svm.get_account(&f.vault(1)).expect("vault of round 1");
+    assert_eq!((vault1.owner, vault1.data.len()), (token_2022, 170));
+    let args1 = f.settle_args(1, &f.demo_fills("round1"));
+    f.settle(1, &args1).assert_success();
+    assert_eq!(f.round_account(1).total_x, eur(&json, "round1", "closed_eur"));
+
+    // Round 2: EUR 16,600 of budgets go into the vault and come out as claims.
+    let budgets = demo_budgets("round2");
+    f.ready_round(2, &budgets);
+    let vault_in = eur(&json, "round2", "vault_in_eur");
+    assert_eq!(f.token_balance(&f.vault(2)), vault_in);
+    let args2 = f.settle_args(2, &f.demo_fills("round2"));
+    f.settle(2, &args2).assert_success();
+    let round2 = f.round_account(2);
+    assert_eq!(round2.state, RoundState::Settled);
+    assert_eq!(round2.total_x, eur(&json, "round2", "closed_eur"));
+
+    let claims = demo_claims("round2");
+    let mut paid = 0u64;
+    for m in [L, M, S1, D, S2] {
+        let result = f.claim(2, m);
+        result.assert_success();
+        let amount = result.claimed().expect("Claimed event").amount;
+        assert_eq!(amount, claims[m], "claim of {}", MEMBER_CODES[m]);
+        let payout = f.payout_ata(m);
+        if amount > 0 {
+            let account = f.svm.get_account(&payout).expect("payout ATA");
+            assert_eq!((account.owner, account.data.len()), (token_2022, 170));
+            assert_eq!(f.token_balance(&payout), amount);
+        } else {
+            assert!(f.svm.get_account(&payout).is_none(), "amount 0 opens no ATA");
+        }
+        paid += amount;
+    }
+    assert_eq!(paid, vault_in);
+    assert_eq!(f.token_balance(&f.vault(2)), 0, "the vault is empty after all claims");
+}
+
 /// Largest settle_round the program allows (plan sections 2 and 4.3): six
 /// invoices between twelve different members, so twelve MemberRound accounts.
 /// Prints its size and CU; both must stay within the limits.

@@ -8,11 +8,14 @@ import {
   type KeyPairSigner,
   type Signature,
 } from "@solana/kit";
+import { rateLimit } from "./rate-limit.ts";
 import {
   attackFailure,
+  checkAttackShape,
   checkSimulation,
   checkTransactionStatic,
   decodeTransaction,
+  relayScopes,
   RelayRejection,
   type AttackFailure,
   type RelayPolicy,
@@ -48,6 +51,20 @@ export interface RelayResult {
 export interface RelayOptions {
   /** Attack panel: record an expected failure on chain (rule 6a-5). */
   attack?: boolean;
+  /** Relayed transactions per cluster per minute; default from the environment. */
+  clusterLimitPerMinute?: number;
+}
+
+/**
+ * Plan 6a-6: per-cluster limit, in memory per instance like the per-IP one.
+ * A whole sandbox run (5 members, 10 invoices, 2 rounds) is about 50 relayed
+ * transactions over several minutes, all on one cluster.
+ */
+export const RELAY_CLUSTER_LIMIT_PER_MINUTE = 60;
+
+function relayClusterLimitPerMinute(): number {
+  const n = Number(process.env.UNKNOT_RELAY_CLUSTER_LIMIT_PER_MINUTE);
+  return Number.isInteger(n) && n > 0 ? n : RELAY_CLUSTER_LIMIT_PER_MINUTE;
 }
 
 export async function relayTransaction(
@@ -58,6 +75,21 @@ export async function relayTransaction(
   const policy: RelayPolicy = { ...deps.policy, relayer: deps.relayer.address };
   const decoded = decodeTransaction(wireBase64);
   const staticResult = checkTransactionStatic(decoded, policy);
+  const attackIndex = options.attack ? checkAttackShape(decoded, policy) : null;
+
+  // Per-cluster limit (plan 6a-6), on top of the per-IP limit in the route.
+  const limit = options.clusterLimitPerMinute ?? relayClusterLimitPerMinute();
+  for (const scope of relayScopes(decoded, policy)) {
+    const r = rateLimit(`relay-scope:${scope}`, limit, 60_000);
+    if (!r.ok) {
+      throw new RelayRejection(
+        "RATE_LIMITED",
+        `Too many relayed transactions for this cluster; try again in ${r.retryAfterS} s.`,
+        429,
+        { scope, retryAfterS: r.retryAfterS },
+      );
+    }
+  }
 
   // Balance first, simulation second: a concurrent transaction landing in between
   // can only make the simulated spend look larger, never smaller.
@@ -73,11 +105,13 @@ export async function relayTransaction(
 
   let recordedFailure: AttackFailure | undefined;
   let relayerSpend: bigint;
-  if (sim.err && options.attack) {
-    // A failed transaction changes no state; the relayer loses only the fee,
-    // which the static check already bounded.
+  if (sim.err && attackIndex !== null) {
+    // Not checked: the effects of this transaction. If it fails on chain too,
+    // the relayer loses only the fee, which the static check bounded. If the
+    // error flips (a deadline passes in between), it does what one relayable
+    // instruction does, which checkAttackShape keeps within the cap.
     const failure = attackFailure(decoded, sim.err, policy);
-    if (!failure) {
+    if (!failure || failure.instruction !== attackIndex) {
       throw new RelayRejection(
         "ATTACK_NOT_RECORDABLE",
         "only failures with an unknot error (or a duplicate invoice number) are recorded on chain",

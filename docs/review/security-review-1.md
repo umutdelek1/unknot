@@ -217,3 +217,37 @@ Every rejection below was asserted by error code and by name, and every watched 
 The matrix tests call the program directly, and there every row holds. Through the relayer it differs:
 - Row 9's kind of attack, locking an account by creating its address first, still works for MemberRound, Invoice and Member PDAs (H-1).
 - The key rotation behind row 10 and the reduction in row 18 cannot be submitted at all (M-2).
+
+## Durum
+
+Status of every finding and coverage gap above. "Follow-up commit" is the commit titled `fix(relay): security review 1 follow-ups`, which also adds this section.
+
+| ID | Status | Closed by | Tests |
+| --- | --- | --- | --- |
+| H-1 | Closed | `39d5add` (`fix(program): security review 1`) | `app/test/relay-attack-parsed.test.ts`: "parsed createAccountAllowPrefund: the relayer may fund the init of a prefunded PDA". `app/test/e2e-local-validator.test.ts`: "sandbox end to end on a local validator: two demo rounds through the API routes" (one prefunded invoice PDA and one prefunded MemberRound per round go through the relay). `programs/unknot/tests/checks.rs`: `test_prefunded_member_round_pda_ok` |
+| M-1 | Closed | Follow-up commit | `app/test/relay-attack-mode.test.ts`: "M-1 PoC: an abort that fails before the deadline cannot carry eight init_cluster past the lamport cap" (red before the fix: the flipped transaction cost the relayer 14,765,200 lamports against a 10,000,000 cap), "attack mode refuses a transaction with more than one non-ComputeBudget instruction", "attack mode refuses init_cluster, open_round and settle_round, even alone", "attack mode still records one failing instruction (plus ComputeBudget), and a flip stays within the cap" |
+| M-2 | Open here | Handled in the session that regenerates `packages/client` (`pnpm codama`); this commit does not touch `packages/client` | None yet. Once the client knows `reduce_invoice` and `set_ops_key`, the relayer accepts them without a policy change: account names come from the generated parsers, and `set_ops_key` is rate-limited by its Member account |
+| §6a-6 | Closed | Follow-up commit | `app/test/relay-cluster-limit.test.ts`: "per cluster: the request over the limit is refused before simulation; other clusters are unaffected", "per cluster: default limit, overridable by UNKNOT_RELAY_CLUSTER_LIMIT_PER_MINUTE", "per cluster: accept_invoice names no cluster and is scoped by its debtor Member" |
+| Checklist 6 (clippy not in CI) | Closed | Follow-up commit | `.github/workflows/ci.yml`, job `program`: step "Clippy (program and tests)" runs `cargo clippy -p unknot --all-targets -- -D warnings` after `anchor build` |
+| Plan §4.3 `test_sort_order_is_raw_bytes` | Closed | Follow-up commit | `programs/unknot/tests/checks.rs`: `test_sort_order_is_raw_bytes` |
+| Plan §4.3 `test_token2022_no_ext_ok` | Closed | Follow-up commit | `programs/unknot/tests/flow.rs`: `test_token2022_no_ext_ok` (both demo rounds on a Token-2022 mint without extensions; 170-byte vault and payout ATAs) |
+| Plan §4.3 `test_prefunded_pda_init_ok`, MemberRound half | Closed | `39d5add` | `programs/unknot/tests/checks.rs`: `test_prefunded_member_round_pda_ok` |
+
+What changed:
+- **M-1** (`app/app/api/_lib/relay-policy.ts`: `checkAttackShape`; `app/app/api/_lib/relay.ts`):
+  - With `attack: true`, a transaction may hold ComputeBudget instructions plus exactly one other instruction. That instruction must be a known unknot instruction other than `init_cluster`, `open_round` or `settle_round`. This is checked before simulation.
+  - The simulation must fail at that instruction (`failure.instruction`).
+  - If the error flips on chain, the transaction does what one relayable instruction does. Its rent is at most one ATA or one account (under 0.0025 SOL), so it stays within the cap.
+  - Outside attack mode the relayer still accepts these three instructions, after simulation and within the 0.01 SOL cap; none of the app's screens relay them. The review's suggested fix refused them in every mode, but this change refuses them only in attack mode, as requested.
+- **§6a-6** (`relayScopes` in `relay-policy.ts`, limit in `relay.ts`):
+  - The limit is applied after the static checks and before the balance read and simulation, on top of the per-IP limit in the route.
+  - Key: the `cluster` account of each unknot instruction. `accept_invoice` and `set_ops_key` have no cluster account, so the key is their Member account, which is itself a PDA of one cluster.
+  - Default: 60 per minute per cluster, set with `UNKNOT_RELAY_CLUSTER_LIMIT_PER_MINUTE`. Like the per-IP limit, it is kept in memory per instance. A rejection is a `RATE_LIMITED` (429) whose details include `retryAfterS`. The `Retry-After` header is set only by the per-IP limit.
+- **Test fixture** (`programs/unknot/tests/common/mod.rs`): `Fixture::bare_with`, `with_members_on` and `with_accepted_invoices_on` take the token program. The fixture's helpers (vault, deposits, claims, payout ATAs, minting) use `Fixture::token_program`. Every existing test still uses SPL Token.
+
+Verification, run at the follow-up commit:
+- `cargo test -p unknot`: 21 + 24 + 8 passed.
+- `cargo clippy -p unknot --all-targets -- -D warnings`: clean.
+- `node scripts/attack-matrix.ts --build --check`: exit 0, "attack matrix: all 18 rows pass".
+- `pnpm -r typecheck`: clean.
+- `pnpm -r test`: app 67/67 after rebasing on `21e8da2` (the local-validator e2e ran), client 20/20, solver 12/12, ubl 42/42.

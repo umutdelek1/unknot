@@ -130,7 +130,34 @@ pub fn member_round_pda(round: &Pubkey, member: &Pubkey) -> Pubkey {
 }
 
 pub fn ata(owner: &Pubkey, mint: &Pubkey) -> Pubkey {
-    associated_token::get_associated_token_address_with_program_id(owner, mint, &token::ID)
+    ata_for(owner, mint, &token::ID)
+}
+
+/// ATA of `owner` for `mint` under `token_program` (SPL Token or Token-2022).
+pub fn ata_for(owner: &Pubkey, mint: &Pubkey, token_program: &Pubkey) -> Pubkey {
+    associated_token::get_associated_token_address_with_program_id(owner, mint, token_program)
+}
+
+/// A mint without extensions (82 bytes) owned by `token_program`, with
+/// `authority` as payer and mint authority.
+pub fn create_plain_mint(svm: &mut LiteSVM, authority: &Keypair, token_program: &Pubkey) -> Pubkey {
+    use anchor_spl::token_2022::spl_token_2022::instruction::initialize_mint2;
+    let mint = Keypair::new();
+    let len = unknot::constants::MINT_LEN;
+    let ixs = [
+        anchor_lang::solana_program::system_instruction::create_account(
+            &authority.pubkey(),
+            &mint.pubkey(),
+            svm.minimum_balance_for_rent_exemption(len),
+            len as u64,
+            token_program,
+        ),
+        initialize_mint2(token_program, &mint.pubkey(), &authority.pubkey(), None, DECIMALS).unwrap(),
+    ];
+    let message = Message::new_with_blockhash(&ixs, Some(&authority.pubkey()), &svm.latest_blockhash());
+    let tx = VersionedTransaction::try_new(VersionedMessage::Legacy(message), &[authority, &mint]).unwrap();
+    TxResult(svm.send_transaction(tx)).assert_success();
+    mint.pubkey()
 }
 
 pub fn ix<A: ToAccountMetas, D: InstructionData>(accounts: A, data: D) -> Instruction {
@@ -240,6 +267,8 @@ pub struct Fixture {
     pub solver: Keypair,
     pub mint_authority: Keypair,
     pub mint: Pubkey,
+    /// Token program of `mint`: SPL Token, or Token-2022 for a mint without extensions.
+    pub token_program: Pubkey,
     pub cluster_id: u64,
     pub cluster: Pubkey,
     pub members: Vec<TestMember>,
@@ -249,6 +278,11 @@ pub struct Fixture {
 impl Fixture {
     /// Program deployed, clock at T0, mint created. No cluster yet.
     pub fn bare() -> Self {
+        Self::bare_with(token::ID)
+    }
+
+    /// Like `bare`, with the mint owned by `token_program` (no extensions).
+    pub fn bare_with(token_program: Pubkey) -> Self {
         let mut svm = LiteSVM::new();
         svm.add_program(unknot::ID, &program_bytes())
             .expect("load program");
@@ -260,10 +294,14 @@ impl Fixture {
         svm.airdrop(&payer.pubkey(), 100_000_000_000).unwrap();
         svm.airdrop(&mint_authority.pubkey(), 1_000_000_000)
             .unwrap();
-        let mint = CreateMint::new(&mut svm, &mint_authority)
-            .decimals(DECIMALS)
-            .send()
-            .unwrap();
+        let mint = if token_program == token::ID {
+            CreateMint::new(&mut svm, &mint_authority)
+                .decimals(DECIMALS)
+                .send()
+                .unwrap()
+        } else {
+            create_plain_mint(&mut svm, &mint_authority, &token_program)
+        };
         let cluster_id = 1;
         let cluster = cluster_pda(&operator.pubkey(), cluster_id);
         Self {
@@ -273,6 +311,7 @@ impl Fixture {
             solver,
             mint_authority,
             mint,
+            token_program,
             cluster_id,
             cluster,
             members: Vec::new(),
@@ -282,7 +321,12 @@ impl Fixture {
 
     /// Cluster with five active members; no invoices.
     pub fn with_members() -> Self {
-        let mut f = Self::bare();
+        Self::with_members_on(token::ID)
+    }
+
+    /// `with_members` with the mint owned by `token_program`.
+    pub fn with_members_on(token_program: Pubkey) -> Self {
+        let mut f = Self::bare_with(token_program);
         f.init_cluster().assert_success();
         f.add_demo_members();
         f
@@ -315,7 +359,12 @@ impl Fixture {
 
     /// Cluster, five members and the ten demo invoices, all accepted.
     pub fn with_accepted_invoices() -> Self {
-        let mut f = Self::with_members();
+        Self::with_accepted_invoices_on(token::ID)
+    }
+
+    /// `with_accepted_invoices` with the mint owned by `token_program`.
+    pub fn with_accepted_invoices_on(token_program: Pubkey) -> Self {
+        let mut f = Self::with_members_on(token_program);
         f.load_demo_invoices();
         for i in 0..f.invoices.len() {
             f.create_invoice(i).assert_success();
@@ -405,7 +454,7 @@ impl Fixture {
     }
 
     pub fn init_cluster(&mut self) -> TxResult {
-        let ix = self.init_cluster_ix(self.mint, token::ID, ELIGIBILITY_DELAY, MIN_WINDOW);
+        let ix = self.init_cluster_ix(self.mint, self.token_program, ELIGIBILITY_DELAY, MIN_WINDOW);
         let op = self.operator.insecure_clone();
         self.send(&[ix], &[&op])
     }
@@ -589,7 +638,12 @@ impl Fixture {
     }
 
     pub fn vault(&self, id: u64) -> Pubkey {
-        ata(&self.round(id), &self.mint)
+        self.token_ata(&self.round(id))
+    }
+
+    /// ATA of `owner` for the cluster mint under the cluster's token program.
+    pub fn token_ata(&self, owner: &Pubkey) -> Pubkey {
+        ata_for(owner, &self.mint, &self.token_program)
     }
 
     pub fn open_round_ix(&self, id: u64) -> Instruction {
@@ -610,8 +664,8 @@ impl Fixture {
                 cluster: self.cluster,
                 round,
                 mint: self.mint,
-                token_program: token::ID,
-                vault: ata(&round, &self.mint),
+                token_program: self.token_program,
+                vault: self.token_ata(&round),
                 associated_token_program: associated_token::ID,
                 system_program: system_program::ID,
             },
@@ -646,10 +700,10 @@ impl Fixture {
                 cluster: self.cluster,
                 member: m.address,
                 member_round: member_round_pda(&round, &m.address),
-                vault: ata(&round, &self.mint),
+                vault: self.token_ata(&round),
                 source,
                 mint: self.mint,
-                token_program: token::ID,
+                token_program: self.token_program,
                 system_program: system_program::ID,
             },
             unknot::instruction::DepositBudget { amount },
@@ -657,7 +711,7 @@ impl Fixture {
     }
 
     pub fn deposit(&mut self, round_id: u64, member: usize, amount: u64) -> TxResult {
-        let source = (amount > 0).then(|| ata(&self.members[member].ops.pubkey(), &self.mint));
+        let source = (amount > 0).then(|| self.token_ata(&self.members[member].ops.pubkey()));
         let ix = self.deposit_ix(round_id, member, amount, source);
         let ops = self.members[member].ops.insecure_clone();
         self.send(&[ix], &[&ops])
@@ -670,20 +724,36 @@ impl Fixture {
             &self.payer.pubkey(),
             &owner,
             &self.mint,
-            &token::ID,
+            &self.token_program,
         );
         self.send(&[create], &[]).assert_success();
-        let account = ata(&owner, &self.mint);
+        let account = self.token_ata(&owner);
         if amount > 0 {
-            MintTo::new(
-                &mut self.svm,
-                &self.mint_authority,
-                &self.mint,
-                &account,
-                amount,
-            )
-            .send()
-            .unwrap();
+            if self.token_program == token::ID {
+                MintTo::new(
+                    &mut self.svm,
+                    &self.mint_authority,
+                    &self.mint,
+                    &account,
+                    amount,
+                )
+                .send()
+                .unwrap();
+            } else {
+                // litesvm-token's MintTo only builds SPL Token instructions.
+                let mint_to = anchor_spl::token_2022::spl_token_2022::instruction::mint_to_checked(
+                    &self.token_program,
+                    &self.mint,
+                    &account,
+                    &self.mint_authority.pubkey(),
+                    &[],
+                    amount,
+                    DECIMALS,
+                )
+                .unwrap();
+                let authority = self.mint_authority.insecure_clone();
+                self.send(&[mint_to], &[&authority]).assert_success();
+            }
         }
         account
     }
@@ -699,10 +769,10 @@ impl Fixture {
             &self.payer.pubkey(),
             owner,
             &self.mint,
-            &token::ID,
+            &self.token_program,
         );
         self.send(&[create], &[]).assert_success();
-        ata(owner, &self.mint)
+        self.token_ata(owner)
     }
 
     /// Opens round `id`, lets every member deposit `budgets[m]` (0 needs no token
@@ -898,7 +968,7 @@ impl Fixture {
     /// Payout account of member `m`: ATA(payout_owner, mint). The fixture
     /// registers each member with its admin key as payout owner.
     pub fn payout_ata(&self, m: usize) -> Pubkey {
-        ata(&self.members[m].admin.pubkey(), &self.mint)
+        self.token_ata(&self.members[m].admin.pubkey())
     }
 
     pub fn claim_ix(&self, round_id: u64, member: usize, destination: Pubkey) -> Instruction {
@@ -912,9 +982,9 @@ impl Fixture {
                 cluster: self.cluster,
                 round,
                 member_round: member_round_pda(&round, &m.address),
-                vault: ata(&round, &self.mint),
+                vault: self.token_ata(&round),
                 mint: self.mint,
-                token_program: token::ID,
+                token_program: self.token_program,
                 associated_token_program: associated_token::ID,
                 payer: self.payer.pubkey(),
                 system_program: system_program::ID,

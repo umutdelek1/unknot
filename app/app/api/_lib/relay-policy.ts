@@ -26,7 +26,11 @@
 //   with `attack: true`, a transaction whose simulation fails with one of
 //   unknot's own errors (or System error 0 inside create_invoice, the
 //   duplicate invoice number) is sent with skipPreflight, so the failure is
-//   recorded on chain for the fee alone. `attackFailure` decides that.
+//   recorded on chain. `attackFailure` decides that. Such a transaction may
+//   hold only ComputeBudget plus one unknot instruction, never init_cluster,
+//   open_round or settle_round, and must fail at that instruction
+//   (`checkAttackShape`): its effects are not checked, and the error may not
+//   recur on chain.
 
 import {
   getBase58Encoder,
@@ -385,6 +389,76 @@ export function checkSimulation(
     );
   }
   return { relayerSpend: spent };
+}
+
+/**
+ * Instructions the server builds itself (plan 6a-7). Attack mode never
+ * relays them: with a short window (min_window_s = 1), their time-dependent
+ * errors are the easiest to flip into an on-chain success.
+ */
+const ATTACK_MODE_REFUSED = new Set(["InitCluster", "OpenRound", "SettleRound"]);
+
+/**
+ * Attack mode (rule 6a-5), checked before simulation. A recorded failure is
+ * signed without checking its effects, and an unknot error that depends on
+ * time or state can turn into a success on chain (security review 1, M-1).
+ * Besides ComputeBudget, a transaction may then carry exactly one
+ * instruction: an unknot instruction that is not a server template. A flip
+ * can then do at most what that one relayable instruction does, which stays
+ * within the per-transaction cap. Returns the index of that instruction; the
+ * simulation must fail exactly there (`attackFailure`).
+ */
+export function checkAttackShape(decoded: DecodedTransaction, policy: RelayPolicy): number {
+  const keys = decoded.message.staticAccounts;
+  const candidates = decoded.message.instructions.flatMap((ix, i) =>
+    keys[ix.programAddressIndex] === COMPUTE_BUDGET_PROGRAM ? [] : [i],
+  );
+  if (candidates.length !== 1) {
+    throw new RelayRejection(
+      "ATTACK_NOT_RECORDABLE",
+      `attack mode accepts exactly one instruction besides ComputeBudget, found ${candidates.length}`,
+    );
+  }
+  const index = candidates[0]!;
+  const ix = decoded.message.instructions[index]!;
+  const name = keys[ix.programAddressIndex] === policy.unknotProgram
+    ? (policy.unknotInstructionName?.(bytesOf(ix.data)) ?? null)
+    : null;
+  if (name === null) {
+    throw new RelayRejection("ATTACK_NOT_RECORDABLE", `instruction ${index}: attack mode needs a known unknot instruction`);
+  }
+  if (ATTACK_MODE_REFUSED.has(name)) {
+    throw new RelayRejection(
+      "ATTACK_NOT_RECORDABLE",
+      `instruction ${index}: ${name} is a server template (plan 6a-7) and is never relayed in attack mode`,
+    );
+  }
+  return index;
+}
+
+/**
+ * Rate-limit scopes of a transaction (plan 6a-6, per cluster): the `cluster`
+ * account of each unknot instruction. accept_invoice and set_ops_key name no
+ * cluster; they are scoped by their Member account (`debtor` / `member`), which
+ * is itself a PDA of one cluster.
+ */
+export function relayScopes(decoded: DecodedTransaction, policy: RelayPolicy): string[] {
+  const keys = decoded.message.staticAccounts;
+  const scopes = new Set<string>();
+  for (const ix of decoded.message.instructions) {
+    if (keys[ix.programAddressIndex] !== policy.unknotProgram) continue;
+    const names = policy.unknotAccountNames(bytesOf(ix.data)) ?? [];
+    const accounts = ix.accountIndices ?? [];
+    for (const [scope, name] of [["cluster", "cluster"], ["member", "member"], ["member", "debtor"]] as const) {
+      const pos = names.indexOf(name);
+      const account = pos >= 0 && pos < accounts.length ? keys[accounts[pos]!] : undefined;
+      if (account) {
+        scopes.add(`${scope}:${account}`);
+        break;
+      }
+    }
+  }
+  return [...scopes];
 }
 
 export interface AttackFailure {

@@ -2,7 +2,7 @@
 
 mod common;
 
-use anchor_lang::solana_program::system_program;
+use anchor_lang::{prelude::Pubkey, solana_program::system_program};
 use common::*;
 use solana_keypair::Keypair;
 use solana_signer::Signer;
@@ -293,6 +293,66 @@ fn test_prefunded_member_round_pda_ok() {
         f.svm.get_account(&mr).unwrap().lamports,
         f.svm.minimum_balance_for_rent_exemption(space)
     );
+}
+
+/// Plan 4.3 `test_sort_order_is_raw_bytes`: remaining accounts must ascend by
+/// raw address bytes (`Pubkey` order, the same as `compareAddresses` in
+/// @unknot/solver), not by base58 text. Base58 keeps numeric order only between
+/// strings of the same length, so a 43-character address can sort after a
+/// 44-character one as text while its bytes are smaller. Two invoices settled
+/// against each other (M owes S1 and S1 owes M, cashless): the program accepts
+/// them in byte order and refuses them in text order with AccountsNotSorted.
+#[test]
+fn test_sort_order_is_raw_bytes() {
+    let mut f = Fixture::with_members();
+    let cluster = f.cluster;
+    let address = |seller: usize, k: usize, f: &Fixture| {
+        let number = format!("SORT-{}-{k}", MEMBER_CODES[seller]);
+        (number.clone(), invoice_pda(&cluster, &f.members[seller].address, &inv_key(&number, 2026)))
+    };
+    // PDAs depend on the (random) operator key, so search for a pair each run.
+    let disagree = |a: &Pubkey, b: &Pubkey| (a.to_bytes() < b.to_bytes()) != (a.to_string() < b.to_string());
+    let (mut to_s1, mut to_m) = (Vec::new(), Vec::new());
+    let mut pair = None;
+    for k in 0..4_000 {
+        to_s1.push(address(S1, k, &f));
+        to_m.push(address(M, k, &f));
+        let found = to_s1.iter().find_map(|a| {
+            to_m.iter().find(|b| disagree(&a.1, &b.1)).map(|b| (a.clone(), b.clone()))
+        });
+        if found.is_some() {
+            pair = found;
+            break;
+        }
+    }
+    let ((a_number, a), (b_number, b)) = pair.expect("an address pair whose text and byte orders differ");
+    assert_ne!(a.to_string().len(), b.to_string().len());
+
+    let due = T0 - DAY;
+    let ia = f.add_invoice(S1, M, &a_number, 1_000 * EUR, due);
+    let ib = f.add_invoice(M, S1, &b_number, 1_000 * EUR, due);
+    assert_eq!((f.invoices[ia].address, f.invoices[ib].address), (a, b));
+    f.accept_invoice(ia).assert_success();
+    f.accept_invoice(ib).assert_success();
+    f.warp(ELIGIBILITY_DELAY);
+    f.ready_round(1, &[0; 5]);
+
+    let fills = [Fill { invoice: a, x: 400 * EUR }, Fill { invoice: b, x: 400 * EUR }];
+    let bytes_order = f.settle_args(1, &fills);
+    assert!(bytes_order.invoices[0].to_bytes() < bytes_order.invoices[1].to_bytes());
+    // Text order is the reverse here: the same legs, invoices swapped.
+    let text_order = SettleArgs {
+        member_rounds: bytes_order.member_rounds.clone(),
+        invoices: bytes_order.invoices.iter().rev().copied().collect(),
+        legs: bytes_order.legs.iter().rev().copied().collect(),
+    };
+    assert!(text_order.invoices[0].to_string() < text_order.invoices[1].to_string());
+    f.assert_settle_rejected(1, &text_order, UnknotError::AccountsNotSorted);
+
+    f.settle(1, &bytes_order).assert_success();
+    assert_eq!(f.round_account(1).total_x, 800 * EUR);
+    assert_eq!(f.invoice_account(ia).outstanding, 600 * EUR);
+    assert_eq!(f.invoice_account(ib).outstanding, 600 * EUR);
 }
 
 /// settle_round only inside [funding_deadline, settle_deadline) and only once
