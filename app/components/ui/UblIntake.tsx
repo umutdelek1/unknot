@@ -1,5 +1,8 @@
 "use client";
 
+import { useLanguage } from "@/components/LanguageProvider";
+import { localizeText } from "@/lib/i18n";
+
 import { parseUbl, toHex, UblError, type ParsedUbl } from "@unknot/ubl";
 import { useState } from "react";
 import { InvoiceSlip } from "./InvoiceSlip";
@@ -17,6 +20,7 @@ type Intake =
 const DAY_MS = 86_400_000;
 
 export function UblIntake({ onParsed }: { onParsed?: (parsed: ParsedUbl, file: File) => void }) {
+  const { language, t } = useLanguage();
   const [state, setState] = useState<Intake>({ phase: "idle" });
   const [count, setCount] = useState(0);
 
@@ -52,7 +56,7 @@ export function UblIntake({ onParsed }: { onParsed?: (parsed: ParsedUbl, file: F
           ublHash={toHex(parsed.ublHash)}
         />
         <Button variant="secondary" onClick={() => setState({ phase: "idle" })}>
-          Drop another file
+          {t("Drop another file")}
         </Button>
       </div>
     );
@@ -63,7 +67,7 @@ export function UblIntake({ onParsed }: { onParsed?: (parsed: ParsedUbl, file: F
       <UblDropzone onFile={take} />
       {state.phase === "error" && (
         <p role="alert" className="bg-paper-sunk px-3 py-2 font-mono text-mono-small text-ink">
-          {state.message}
+          {localizeText(language, t, state.message, "This file could not be read as a Peppol BIS 3 UBL invoice.")}
         </p>
       )}
     </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LanguageProvider";
+
 // DESIGN §7.8, the rope graph. React Flow with a custom node (the company seal) and a custom edge (a rope);
 // no background, no grid dots, no minimap, no controls, nothing can be dragged.
 //
@@ -77,6 +79,7 @@ interface RopeEdgeData extends Record<string, unknown> {
   /** Ink flow along this rope in the current cycle. */
   ink: { index: number; count: number; key: string } | null;
   animate: boolean;
+  thinning: boolean;
 }
 type RopeEdgeType = Edge<RopeEdgeData, "rope">;
 type SealData = { name: string };
@@ -101,8 +104,9 @@ const Seal = memo(function Seal({ data }: NodeProps<SealNodeType>) {
 });
 
 const Rope = memo(function Rope({ id, data }: EdgeProps<RopeEdgeType>) {
-  const { from, to, remaining, largest, label: labelAt, ink, animate } = data as RopeEdgeData;
+  const { from, to, remaining, largest, label: labelAt, ink, animate, thinning } = data as RopeEdgeData;
   const closed = remaining === 0n;
+  const trace = closed && !thinning;
   const rope = ropeGeometry(from, to, closed ? 1 : ropeSlack(remaining, largest));
   const width = closed ? 1 : ropeWidth(remaining, largest);
   const move = animate ? `stroke-width ${THIN_MS}ms ease-in-out, d ${THIN_MS}ms ease-in-out` : undefined;
@@ -110,15 +114,15 @@ const Rope = memo(function Rope({ id, data }: EdgeProps<RopeEdgeType>) {
   const labelW = labelWidth(label);
   const mid = labelAt ?? rope.mid;
   return (
-    <g data-testid="rope" data-invoice={id} data-remaining={remaining.toString()} data-closed={closed}>
+    <g data-testid="rope" data-invoice={id} data-remaining={remaining.toString()} data-closed={trace}>
       <path
         d={rope.d}
         fill="none"
         strokeLinecap="round"
         style={{
-          stroke: closed ? "var(--color-rule-strong)" : "var(--color-ink)",
+          stroke: trace ? "var(--color-rule-strong)" : "var(--color-ink)",
           strokeWidth: width,
-          strokeDasharray: closed ? "5 4" : undefined,
+          strokeDasharray: trace ? "5 4" : undefined,
           transition: move,
         }}
       />
@@ -180,10 +184,11 @@ const nodeTypes = { seal: Seal };
 const edgeTypes = { rope: Rope };
 
 export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGraphProps) {
+  const t = useT();
   const reduce = useReducedMotion();
   // Playback state: which key has finished, and the amounts and ink while one plays.
   const [played, setPlayed] = useState<string | null>(null);
-  const [live, setLive] = useState<{ remaining: Map<string, bigint>; ink: Map<string, { index: number; count: number; key: string }> } | null>(null);
+  const [live, setLive] = useState<{ remaining: Map<string, bigint>; ink: Map<string, { index: number; count: number; key: string }>; thinning: Set<string> } | null>(null);
   // React Flow fits the view once, at start. When the window (and so the graph's box) changes size, fit it again.
   const flow = useRef<ReactFlowInstance<SealNodeType, RopeEdgeType> | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
@@ -202,7 +207,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
 
   // Before the first paint of a new playback the ropes must already be at their "before" state.
   useLayoutEffect(() => {
-    if (playing) setLive({ remaining: new Map(before), ink: new Map() });
+    if (playing) setLive({ remaining: new Map(before), ink: new Map(), thinning: new Set() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playKey, playing]);
 
@@ -223,12 +228,21 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
       at(t, () =>
         setLive((s) => ({
           remaining: s?.remaining ?? new Map(before),
+          thinning: new Set(),
           ink: new Map(frame.ink.map((x) => [x.invoice, { index: x.index, count: x.count, key: `${playKey}:${i}` }])),
         })),
       );
       t += INK_MS;
-      at(t, () => setLive({ remaining: frame.remaining, ink: new Map() }));
-      t += THIN_MS + (i === frames.length - 1 ? 0 : GAP_MS);
+      at(t, () => setLive((previous) => ({
+        remaining: frame.remaining,
+        ink: new Map(),
+        thinning: new Set([...frame.remaining]
+          .filter(([id, amount]) => amount === 0n && (previous?.remaining.get(id) ?? 0n) > 0n)
+          .map(([id]) => id)),
+      })));
+      t += THIN_MS;
+      at(t, () => setLive((previous) => previous && { ...previous, thinning: new Set() }));
+      if (i < frames.length - 1) t += GAP_MS;
     });
     at(t, () => {
       setPlayed(playKey);
@@ -322,6 +336,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
               label: labels.get(inv.id) ?? null,
               ink: showLive ? (live!.ink.get(inv.id) ?? null) : null,
               animate: !reduce,
+              thinning: showLive && live!.thinning.has(inv.id),
             },
           },
         ];
@@ -335,7 +350,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
 
   return (
     <figure className="flex flex-col gap-2" data-testid="rope-graph" data-state={state} data-cycles={cycles?.length ?? 0}>
-      <div ref={box} className="h-[22rem] w-full" role="img" aria-label={`Debt graph: ${nodes.length} companies, ${open} invoices with something outstanding`}>
+      <div ref={box} className="h-[22rem] w-full" role="img" aria-label={t("Debt graph: {0} companies, {1} invoices with something outstanding", nodes.length, open)}>
         <ReactFlow<SealNodeType, RopeEdgeType>
           nodes={flowNodes}
           edges={flowEdges}
@@ -363,7 +378,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
         />
       </div>
       <figcaption className="text-small text-ink-muted">
-        A rope is an invoice from its debtor to its seller; it thins as it is set off. A dashed line is an invoice set off in full.
+        {t("A rope is an invoice from its debtor to its seller; it thins as it is set off. A dashed line is an invoice set off in full.")}
       </figcaption>
     </figure>
   );

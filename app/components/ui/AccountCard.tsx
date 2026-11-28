@@ -1,3 +1,7 @@
+"use client";
+
+import { useT } from "@/components/LanguageProvider";
+
 import { EM_DASH, formatUnits } from "@/lib/format";
 import { cx } from "@/lib/cx";
 import { Monogram } from "./Monogram";
@@ -16,6 +20,7 @@ export interface AccountCardProps {
 }
 
 export function AccountCard({ name, vat, owes, owed, className }: AccountCardProps) {
+  const t = useT();
   const net = owes !== null && owed !== null ? owed - owes : null;
   const netTone = net === null ? "text-ink-faint" : net > 0n ? "text-green-ink" : "text-ink";
 
@@ -29,9 +34,9 @@ export function AccountCard({ name, vat, owes, owed, className }: AccountCardPro
         </div>
       </div>
       <dl className="mt-4 text-small">
-        <Row label="Owes" value={owes === null ? EM_DASH : formatUnits(owes)} tone={owes === null ? "text-ink-faint" : "text-ink"} />
-        <Row label="Owed" value={owed === null ? EM_DASH : formatUnits(owed)} tone={owed === null ? "text-ink-faint" : "text-ink"} />
-        <Row label="Net" value={formatUnits(net)} tone={netTone} strong />
+        <Row label={t("Owes")} value={owes === null ? EM_DASH : formatUnits(owes)} tone={owes === null ? "text-ink-faint" : "text-ink"} />
+        <Row label={t("Owed")} value={owed === null ? EM_DASH : formatUnits(owed)} tone={owed === null ? "text-ink-faint" : "text-ink"} />
+        <Row label={t("Net")} value={formatUnits(net)} tone={netTone} strong />
       </dl>
     </article>
   );

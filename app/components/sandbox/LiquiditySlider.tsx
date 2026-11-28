@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LanguageProvider";
+
 // DESIGN §7.9. A thin rail from 0 to 50 % with a tick every 5 %, a 14 px square handle and two big figures:
 // Debt closed and Cash used. At every position the solver runs in this browser (packages/solver through
 // simulateLiquidity); nothing is written on-chain and the screen says so.
@@ -14,6 +16,7 @@ const TICKS = Array.from({ length: SLIDER_MAX_PERCENT / 5 + 1 }, (_, i) => i * 5
 const HANDLE_PX = 14;
 
 export function LiquiditySlider({ base }: { base: LiquidityBase }) {
+  const t = useT();
   const id = useId();
   const [percent, setPercent] = useState(0);
 
@@ -31,16 +34,16 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
     <section aria-labelledby={`${id}-h`} className="flex flex-col gap-5" data-testid="liquidity">
       <div className="flex items-start justify-between gap-6">
         <div>
-          <h2 id={`${id}-h`} className="font-serif text-h2">What more cash would close</h2>
+          <h2 id={`${id}-h`} className="font-serif text-h2">{t("What more cash would close")}</h2>
           <p className="mt-1 text-small text-ink-muted">
-            Every member brings <span className="font-mono tabular-nums" data-testid="slider-percent">{percent}%</span> of what it owes.{" "}
+            {t("Every member brings")}{" "} <span className="font-mono tabular-nums" data-testid="slider-percent">{percent}%</span>{" "}{t("of what it owes.")}{" "}
             {base.basis === "round-start"
-              ? "Calculated on the debt as it stood when this round began."
-              : "Calculated on the debt outstanding now; this round's own figures could not be read."}
+              ? t("Calculated on the debt as it stood when this round began.")
+              : t("Calculated on the debt outstanding now; this round's own figures could not be read.")}
           </p>
         </div>
         <p className="shrink-0 border border-dashed border-ink-muted px-3 py-1 text-label font-semibold uppercase tracking-[0.08em] text-ink-muted" data-testid="simulation-badge">
-          Simulation — nothing is written on-chain
+          {t("Simulation — nothing is written on-chain")}
         </p>
       </div>
 
@@ -54,8 +57,8 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
           step={1}
           value={percent}
           onChange={(e) => setPercent(Number(e.target.value))}
-          aria-label="Cash budget as a share of each member's debt, in percent"
-          aria-valuetext={`${percent} percent`}
+          aria-label={t("Cash budget as a share of each member's debt, in percent")}
+          aria-valuetext={t("{0} percent", percent)}
           data-testid="slider"
         />
         <div className="relative h-8" aria-hidden="true">
@@ -74,21 +77,21 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
 
       <dl className="grid grid-cols-2 gap-8">
         <div>
-          <dt className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">Debt closed</dt>
+          <dt className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Debt closed")}</dt>
           <dd className="font-serif text-[3.375rem] leading-[3.75rem] font-semibold figures opsz-display">
             <CountingAmount units={point?.closed ?? null} ms={250} testId="slider-closed" />
           </dd>
           <dd className="text-small text-ink-muted">
-            of <span className="font-mono tabular-nums">{formatUnits(total)}</span> outstanding
+            {t("of")} <span className="font-mono tabular-nums">{formatUnits(total)}</span> {t("outstanding")}
           </dd>
         </div>
         <div>
-          <dt className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">Cash used</dt>
+          <dt className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Cash used")}</dt>
           <dd className="font-serif text-[3.375rem] leading-[3.75rem] font-semibold figures opsz-display">
             <CountingAmount units={point?.cashUsed ?? null} ms={250} testId="slider-cash" />
           </dd>
           <dd className="text-small text-ink-muted">
-            of <span className="font-mono tabular-nums">{formatUnits(budgetTotal)}</span> brought in
+            {t("of")} <span className="font-mono tabular-nums">{formatUnits(budgetTotal)}</span>{" "}{t("brought in")}
           </dd>
         </div>
       </dl>

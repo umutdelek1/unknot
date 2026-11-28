@@ -3,6 +3,7 @@
 // key (plan section 6b). The tenth is left for the visitor to upload and accept on screen (demo.ts splitDemo).
 // Every step is reported so the screen can show it.
 
+import { english, type MessageKey, type MessageValue } from "../i18n.ts";
 import type { Address } from "@solana/kit";
 import { vatHash } from "@unknot/ubl";
 import {
@@ -28,6 +29,8 @@ export type StepStatus = "pending" | "running" | "done" | "failed";
 export interface SetupStep {
   id: string;
   label: string;
+  labelKey: MessageKey;
+  labelValues?: MessageValue[];
   status: StepStatus;
   signature?: string;
   /** Program error name or message when the step failed. */
@@ -48,14 +51,15 @@ export interface ClusterHandle {
 export function planSteps(demo: DemoData): SetupStep[] {
   const nameOf = new Map(demo.companies.map((c) => [c.vat, c.name]));
   return [
-    { id: "cluster", label: "Create cluster", status: "pending" },
-    ...demo.companies.map((c): SetupStep => ({ id: `member:${c.id}`, label: `Register ${c.name}`, status: "pending" })),
+    { id: "cluster", label: "Create cluster", labelKey: "Create cluster", status: "pending" },
+    ...demo.companies.map((c): SetupStep => ({ id: `member:${c.id}`, label: english("Register {0}", c.name), labelKey: "Register {0}", labelValues: [c.name], status: "pending" })),
     ...splitDemo(demo).setup.map(
-      (inv, i): SetupStep => ({
-        id: `invoice:${i}`,
-        label: `Invoice ${inv.parsed.invoiceNo}: ${nameOf.get(inv.parsed.sellerVat) ?? inv.parsed.sellerVat} → ${nameOf.get(inv.parsed.buyerVat) ?? inv.parsed.buyerVat}`,
-        status: "pending",
-      }),
+      (inv, i): SetupStep => {
+        const { invoiceNo, sellerVat, buyerVat } = inv.parsed;
+        const labelValues = [invoiceNo, nameOf.get(sellerVat) ?? sellerVat, nameOf.get(buyerVat) ?? buyerVat];
+        const labelKey = "Invoice {0}: {1} → {2}";
+        return { id: `invoice:${i}`, label: english(labelKey, ...labelValues), labelKey, labelValues, status: "pending" };
+      },
     ),
   ];
 }

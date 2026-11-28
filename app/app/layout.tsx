@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AppChrome } from "@/components/sandbox/AppChrome";
 import { SandboxProvider } from "@/components/sandbox/SandboxProvider";
 import { InkDefs } from "@/components/ui/InkDefs";
+import { LanguageProvider } from "@/components/LanguageProvider";
 import "./globals.css";
 
 // DESIGN §4: Fraunces (variable, opsz + SOFT axes), IBM Plex Sans, IBM Plex Mono.
@@ -39,9 +40,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${fraunces.variable} ${plexSans.variable} ${plexMono.variable}`}>
       <body className="font-sans text-body text-ink">
         <InkDefs />
-        <SandboxProvider>
-          <AppChrome>{children}</AppChrome>
-        </SandboxProvider>
+        <LanguageProvider>
+          <SandboxProvider>
+            <AppChrome>{children}</AppChrome>
+          </SandboxProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

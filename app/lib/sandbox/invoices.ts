@@ -1,6 +1,7 @@
 // Upload and accept (SPEC "Fatura yükleme"): an XML dropped by the seller becomes create_invoice, signed
 // with the seller's ops key; the debtor's view reads amount, due date and the seller's name from chain.
 
+import { english, type MessageKey, type MessageValue } from "../i18n.ts";
 import type { Address } from "@solana/kit";
 import { freeTextNames, parseUbl, UblError, vatHash, type ParsedInvoice } from "@unknot/ubl";
 import {
@@ -17,7 +18,16 @@ import { hex, memberName } from "./derive.ts";
 import { noteInvoice, recordTx } from "./meta.ts";
 import { sendRelayed, type TxContext } from "./tx.ts";
 
-export class UploadError extends Error {}
+export class UploadError extends Error {
+  readonly key: MessageKey;
+  readonly values: MessageValue[];
+
+  constructor(key: MessageKey, values: MessageValue[] = [], detail?: string) {
+    super(detail ?? english(key, ...values));
+    this.key = key;
+    this.values = values;
+  }
+}
 
 export interface UploadPlan {
   parsed: ParsedInvoice;
@@ -41,14 +51,14 @@ export async function planUpload(
   try {
     parsed = parseUbl(bytes);
   } catch (e) {
-    throw new UploadError(e instanceof UblError ? e.message : "This file could not be read as a Peppol BIS 3 UBL invoice.");
+    throw new UploadError("This file could not be read as a Peppol BIS 3 UBL invoice.", [], e instanceof UblError ? e.message : undefined);
   }
   if (parsed.kind !== "invoice") throw new UploadError("This is a credit note. Only invoices can be created for now.");
   const find = (hash: Uint8Array) => members.find((m) => hex(m.data.vatHash) === hex(hash));
   const seller = find(vatHash(parsed.sellerVat));
   const debtor = find(vatHash(parsed.buyerVat));
-  if (!seller) throw new UploadError(`Seller ${parsed.sellerVat} is not a member of this cluster.`);
-  if (!debtor) throw new UploadError(`Buyer ${parsed.buyerVat} is not a member of this cluster.`);
+  if (!seller) throw new UploadError("Seller {0} is not a member of this cluster.", [parsed.sellerVat]);
+  if (!debtor) throw new UploadError("Buyer {0} is not a member of this cluster.", [parsed.buyerVat]);
   const [invoice] = await deriveInvoicePda(cluster, seller.address, parsed.invKey);
   return {
     parsed,

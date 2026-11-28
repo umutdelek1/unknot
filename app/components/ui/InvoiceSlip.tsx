@@ -1,5 +1,8 @@
 "use client";
 
+import { useLanguage, useT } from "@/components/LanguageProvider";
+import type { Translate } from "@/lib/i18n";
+
 import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 import { EM_DASH, formatCountdown, formatDate, formatUnits, shortKey } from "@/lib/format";
@@ -38,6 +41,8 @@ export interface InvoiceSlipProps {
 const WRITE_STEP_SECONDS = 0.04;
 
 export function InvoiceSlip(props: InvoiceSlipProps) {
+  const t = useT();
+  const { language } = useLanguage();
   const { invoiceNo, seller, debtor, amount, remaining, dueDate, daysOverdue, ublHash, status, stampIndex = 0, writeIn = false } = props;
   const reduce = useReducedMotion();
   const vetoed = status === "vetoed";
@@ -45,16 +50,16 @@ export function InvoiceSlip(props: InvoiceSlipProps) {
 
   return (
     <motion.article
-      aria-label={`Invoice ${invoiceNo ?? EM_DASH}`}
+      aria-label={t("Invoice {0}", invoiceNo ?? EM_DASH)}
       className={cx("slip-edge flex flex-col bg-rule-strong", props.className)}
       // §7.4: the slip is pushed 2 px down when the stamp lands (the stamp reaches full size at 180 ms).
       animate={settled && !reduce ? { y: [0, 0, 2, 0] } : { y: 0 }}
-      transition={{ duration: 0.3, times: [0, 0.4, 0.6, 1], delay: stampIndex * 0.09 }}
+      transition={settled && !reduce ? { duration: 0.3, times: [0, 0.4, 0.6, 1], delay: stampIndex * 0.09 } : { duration: 0 }}
     >
       <div className="slip-edge relative m-px flex-1 bg-paper-raised px-5 pb-5 pt-7">
         <div className="flex items-start justify-between gap-4">
           <Field i={0} on={writeIn}>
-            <p className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">Invoice</p>
+            <p className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Invoice")}</p>
             <p className="font-mono text-mono">{invoiceNo ?? EM_DASH}</p>
           </Field>
           <Field i={1} on={writeIn} className="text-right">
@@ -84,8 +89,8 @@ export function InvoiceSlip(props: InvoiceSlipProps) {
 
         <Field i={4} on={writeIn} className="mt-1 text-small text-ink-muted">
           <p>
-            Due {formatDate(dueDate)}
-            {daysOverdue !== null && <> · {overdueText(daysOverdue)}</>}
+            {t("Due")}{" "} {formatDate(dueDate, language)}
+            {daysOverdue !== null && <> · {overdueText(daysOverdue, t)}</>}
           </p>
         </Field>
 
@@ -100,30 +105,31 @@ export function InvoiceSlip(props: InvoiceSlipProps) {
   );
 }
 
-function overdueText(days: number): string {
-  if (days <= 0) return "not overdue";
-  return `${days} ${days === 1 ? "day" : "days"} overdue`;
+function overdueText(days: number, t: Translate): string {
+  if (days <= 0) return t("not overdue");
+  return t("{0} {1} overdue", days, t(days === 1 ? "day" : "days"));
 }
 
 function StatusText({ status, eligibleInSeconds }: { status: InvoiceStatus; eligibleInSeconds?: number | null }) {
+  const t = useT();
   const left = useCountdown(status === "eligible" ? eligibleInSeconds : null);
   switch (status) {
     case "created":
-      return <p className="text-small font-medium text-ink-muted">Created</p>;
+      return <p className="text-small font-medium text-ink-muted">{t("Created")}</p>;
     case "accepted":
-      return <p className="text-small font-medium text-ink">Accepted</p>;
+      return <p className="text-small font-medium text-ink">{t("Accepted")}</p>;
     case "eligible":
       return (
         <p className="text-small font-medium text-amber-ink">
-          {left === null ? "Eligible in —" : left > 0 ? <>Eligible in <span className="font-mono tabular-nums">{formatCountdown(left)}</span></> : "Eligible"}
+          {left === null ? t("Eligible in —") : left > 0 ? <>{t("Eligible in")}{" "}<span className="font-mono tabular-nums">{formatCountdown(left)}</span></> : t("Eligible")}
         </p>
       );
     case "vetoed":
-      return <p className="text-small font-medium text-ink-muted line-through">Vetoed</p>;
+      return <p className="text-small font-medium text-ink-muted line-through">{t("Vetoed")}</p>;
     case "settled":
-      return <p className="text-small font-medium text-green-ink">Settled</p>;
+      return <p className="text-small font-medium text-green-ink">{t("Settled")}</p>;
     case "partial":
-      return <p className="text-small font-medium text-green-ink">Partially settled</p>;
+      return <p className="text-small font-medium text-green-ink">{t("Partially settled")}</p>;
   }
 }
 

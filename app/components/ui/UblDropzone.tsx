@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LanguageProvider";
+
 import { useId, useRef, useState, type DragEvent } from "react";
 import { cx } from "@/lib/cx";
 
@@ -13,6 +15,7 @@ export interface UblDropzoneProps {
 }
 
 export function UblDropzone({ onFile, disabled, className }: UblDropzoneProps) {
+  const t = useT();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -69,8 +72,8 @@ export function UblDropzone({ onFile, disabled, className }: UblDropzoneProps) {
         }}
       />
       <span className="relative block">
-        <span className="block text-h3 font-semibold">Drop a Peppol UBL invoice</span>
-        <span className="mt-1 block text-small text-ink-muted">XML, Peppol BIS 3 · amounts in EUR</span>
+        <span className="block text-h3 font-semibold">{t("Drop a Peppol UBL invoice")}</span>
+        <span className="mt-1 block text-small text-ink-muted">{t("XML, Peppol BIS 3 · amounts in EUR")}</span>
       </span>
     </label>
   );

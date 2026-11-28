@@ -18,6 +18,7 @@ import {
   type Invoice,
   type Keyed,
 } from "@unknot/client";
+import { english, isMessageKey, type Translate, type MessageKey } from "../i18n.ts";
 import { flatten, outstandingAtRound, type AuditData, type ChainTx, type LocatedEvent } from "./checks.ts";
 
 export type AuditRpc = Rpc<SolanaRpcApi>;
@@ -27,7 +28,11 @@ const MAX_PAGES = 20;
 /** Parallel getTransaction calls; public devnet limits are tight. */
 const TX_CONCURRENCY = 4;
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+function message(e: unknown, t: Translate): string {
+  const detail = e instanceof Error ? e.message : String(e);
+  if (t === english) return detail;
+  return isMessageKey(detail) ? t(detail) : t("Read failed");
+}
 
 async function pool<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out = new Array<R>(items.length);
@@ -46,14 +51,14 @@ async function pool<T, R>(items: readonly T[], limit: number, fn: (item: T) => P
  * Successful transactions for an account, in chronological order, with their Unknot events.
  * Throws when relevant logs cannot be read, since missing events can change the verdict.
  */
-export async function readAccountHistory(rpc: AuditRpc, account: Address): Promise<ChainTx[]> {
+export async function readAccountHistory(rpc: AuditRpc, account: Address, t: Translate = english): Promise<ChainTx[]> {
   const signatures: { signature: Signature; err: unknown }[] = [];
   let before: Signature | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
     const res = await rpc.getSignaturesForAddress(account, { limit: SIGNATURE_PAGE, before, commitment: "confirmed" }).send();
     signatures.push(...res);
     if (res.length < SIGNATURE_PAGE) break;
-    if (page === MAX_PAGES - 1) throw new Error("the account has more transactions than the audit reads");
+    if (page === MAX_PAGES - 1) throw new Error(t("the account has more transactions than the audit reads"));
     before = res[res.length - 1]!.signature;
   }
   const ok = signatures.filter((s) => s.err === null).reverse();
@@ -68,16 +73,16 @@ export async function readAccountHistory(rpc: AuditRpc, account: Address): Promi
             !loaded?.readonly.includes(UNKNOT_PROGRAM_ADDRESS) && !loaded?.writable.includes(UNKNOT_PROGRAM_ADDRESS)) {
           return null;
         }
-        if (!tx.meta?.logMessages) throw new Error("transaction logs are unavailable");
+        if (!tx.meta?.logMessages) throw new Error(t("transaction logs are unavailable"));
         // The runtime drops log lines past its limit; events may be missing, so the history cannot be trusted
         // complete (security review 2, M-2): unknown, not a verdict.
-        if (tx.meta.logMessages.some((l) => l.startsWith("Log truncated"))) throw new Error(`transaction ${signature} has truncated logs`);
+        if (tx.meta.logMessages.some((l) => l.startsWith("Log truncated"))) throw new Error(t("transaction {0} has truncated logs", signature));
         const events = parseUnknotEvents(tx.meta.logMessages);
         return { signature, slot: tx.slot, blockTime: tx.blockTime === null ? null : Number(tx.blockTime), events };
       }
       await new Promise((r) => setTimeout(r, 500));
     }
-    throw new Error(`transaction ${signature} could not be read`);
+    throw new Error(t("transaction {0} could not be read", signature));
   });
   return txs.filter((t): t is ChainTx => t !== null && t.events.length > 0);
 }
@@ -88,11 +93,12 @@ export async function readSolverOutstanding(
   cluster: Address,
   invoices: readonly Keyed<Invoice>[],
   settled: LocatedEvent,
+  t: Translate = english,
 ): Promise<ReturnType<typeof outstandingAtRound>> {
   let clusterHistory: Promise<LocatedEvent[]> | undefined;
   const balances = await pool(invoices, 2, async (invoice) => {
-    if (invoice.data.amount === invoice.data.outstanding) return outstandingAtRound([invoice], [], 0);
-    const history = await readAccountHistory(rpc, invoice.address);
+    if (invoice.data.amount === invoice.data.outstanding) return outstandingAtRound([invoice], [], 0, t);
+    const history = await readAccountHistory(rpc, invoice.address, t);
     let located = flatten(history);
     const isSettlement = ({ tx, event }: LocatedEvent) => tx.signature === settled.tx.signature &&
       event.name === "RoundSettled" && settled.event.name === "RoundSettled" && event.data.round === settled.event.data.round;
@@ -101,10 +107,10 @@ export async function readSolverOutstanding(
       // A settlement that did not touch this invoice won't be indexed under its address.
       // A reduction or other settlement in the same slot needs the cluster's transaction ordering.
       if (located.some(({ tx }) => tx.slot === settled.tx.slot)) {
-        clusterHistory ??= readAccountHistory(rpc, cluster).then(flatten);
+        clusterHistory ??= readAccountHistory(rpc, cluster, t).then(flatten);
         located = await clusterHistory;
         settleIndex = located.findIndex(isSettlement);
-        if (settleIndex < 0) return { reason: "The settlement is missing from the cluster's transaction history." };
+        if (settleIndex < 0) return { reason: t("The settlement is missing from the cluster's transaction history.") };
       } else {
         settleIndex = located.findIndex(({ tx }) => tx.slot > settled.tx.slot);
         if (settleIndex < 0) settleIndex = located.length;
@@ -113,7 +119,7 @@ export async function readSolverOutstanding(
         located = located.map((event, index) => ({ ...event, index }));
       }
     }
-    return outstandingAtRound([invoice], located, settleIndex);
+    return outstandingAtRound([invoice], located, settleIndex, t);
   });
   const outstanding = new Map<Address, bigint>();
   for (const balance of balances) {
@@ -128,7 +134,7 @@ export async function roundAddressOf(cluster: Address, roundNo: bigint): Promise
   return (await deriveRoundPda(cluster, roundNo))[0];
 }
 
-export async function readAudit(rpc: AuditRpc, roundAddress: Address, throwOnRoundReadError = false): Promise<AuditData> {
+export async function readAudit(rpc: AuditRpc, roundAddress: Address, throwOnRoundReadError = false, t: Translate = english): Promise<AuditData> {
   const data: AuditData = {
     roundAddress,
     round: null,
@@ -143,22 +149,22 @@ export async function readAudit(rpc: AuditRpc, roundAddress: Address, throwOnRou
   try {
     const r = await fetchMaybeRound(rpc, roundAddress, { commitment: "confirmed" });
     if (!r.exists) {
-      data.errors.push("No round account exists at this address.");
+      data.errors.push(t("No round account exists at this address."));
       return data;
     }
     data.round = { address: roundAddress, data: r.data };
   } catch (e) {
     if (throwOnRoundReadError) throw e;
-    data.errors.push(`The round account could not be read: ${message(e)}`);
+    data.errors.push(t("The round account could not be read: {0}", message(e, t)));
     return data;
   }
   const clusterAddress = data.round.data.cluster;
 
-  const part = async <T>(what: string, fn: () => Promise<T>): Promise<T | null> => {
+  const part = async <T>(what: MessageKey, fn: () => Promise<T>): Promise<T | null> => {
     try {
       return await fn();
     } catch (e) {
-      data.errors.push(`${what} could not be read: ${message(e)}`);
+      data.errors.push(t("{0} could not be read: {1}", t(what), message(e, t)));
       return null;
     }
   };
@@ -166,13 +172,13 @@ export async function readAudit(rpc: AuditRpc, roundAddress: Address, throwOnRou
   const [cluster, members, memberRounds, invoices, history] = await Promise.all([
     part("The cluster account", async () => {
       const c = await fetchMaybeCluster(rpc, clusterAddress, { commitment: "confirmed" });
-      if (!c.exists) throw new Error("it does not exist");
+      if (!c.exists) throw new Error(t("it does not exist"));
       return { address: clusterAddress, data: c.data };
     }),
     part("The members", () => fetchMembers(rpc, clusterAddress)),
     part("The MemberRound accounts", () => fetchMemberRounds(rpc, roundAddress)),
     part("The invoices", () => fetchInvoices(rpc, clusterAddress)),
-    part("The round transaction history", () => readAccountHistory(rpc, roundAddress)),
+    part("The round transaction history", () => readAccountHistory(rpc, roundAddress, t)),
   ]);
   Object.assign(data, { cluster, members, memberRounds, invoices, history });
 
@@ -180,15 +186,15 @@ export async function readAudit(rpc: AuditRpc, roundAddress: Address, throwOnRou
     event.name === "RoundSettled" && event.data.round === roundAddress);
   if (invoices && settled) {
     data.solverOutstanding = await part("The invoice transaction history", () =>
-      readSolverOutstanding(rpc, clusterAddress, invoices, settled))
-      ?? { reason: "The invoice transaction history could not be read." };
+      readSolverOutstanding(rpc, clusterAddress, invoices, settled, t))
+      ?? { reason: t("The invoice transaction history could not be read.") };
   }
 
   if (cluster) {
     const vault = await deriveVaultAddress(roundAddress, cluster.data.mint, cluster.data.tokenProgram);
     const amount = await part("The vault balance", async () => {
       const { value } = await rpc.getAccountInfo(vault, { encoding: "base64", commitment: "confirmed" }).send();
-      if (!value) throw new Error("the vault account does not exist");
+      if (!value) throw new Error(t("the vault account does not exist"));
       return tokenAccountAmount(new Uint8Array(getBase64Encoder().encode(value.data[0])));
     });
     data.vault = { address: vault, amount };

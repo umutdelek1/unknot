@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LanguageProvider";
+
 // Round 2 and later: the budgets of the next round (SPEC "Demo akışı" step 4, plan 6b "Tur 2 bütçesi").
 // Every member brings cash into the vault; the default is DEFAULT_BUDGET_PERCENT of what it still owes, the same
 // function the server uses. "Fund wallets and open round" asks the tEURC faucet for the amounts (sandbox token,
@@ -20,6 +22,7 @@ import { PendingNote } from "./PendingNote";
 import { useSandbox } from "./SandboxProvider";
 
 export function NextRoundScreen() {
+  const t = useT();
   const sb = useSandbox();
   const router = useRouter();
   const view = sb.view;
@@ -42,7 +45,7 @@ export function NextRoundScreen() {
   if (!sb.cluster || sb.missing) {
     return (
       <Page>
-        <EmptyState action={<Button variant="secondary" onClick={() => router.push("/")}>Go to the cluster</Button>}>No cluster is open in this browser.</EmptyState>
+        <EmptyState action={<Button variant="secondary" onClick={() => router.push("/")}>{t("Go to the cluster")}</Button>}>{t("No cluster is open in this browser.")}</EmptyState>
       </Page>
     );
   }
@@ -55,8 +58,8 @@ export function NextRoundScreen() {
   if (c.activeRound !== 0n) {
     return (
       <Page>
-        <EmptyState action={<Button variant="secondary" onClick={() => router.push("/round")}>Go to round {c.activeRound.toString()}</Button>}>
-          Round {c.activeRound.toString()} is open. Budgets are funded before a round opens.
+        <EmptyState action={<Button variant="secondary" onClick={() => router.push("/round")}>{t("Go to round")}{" "}{c.activeRound.toString()}</Button>}>
+          {t("Round")}{" "} {c.activeRound.toString()}{" "}{t("is open. Budgets are funded before a round opens.")}
         </EmptyState>
       </Page>
     );
@@ -67,7 +70,7 @@ export function NextRoundScreen() {
     const cap = budgetCap(owes);
     const text = typed[m.address] ?? toEuroInput(defaults.get(m.address) ?? 0n);
     const units = parseEuroInput(text);
-    const problem = units === null ? "Enter euros, up to two decimals." : units > cap ? `At most ${formatUnits(cap)}.` : null;
+    const problem = units === null ? t("Enter euros, up to two decimals.") : units > cap ? t("At most {0}.", formatUnits(cap)) : null;
     return { m, owes, cap, text, units, problem };
   });
   const valid = rows.every((r) => r.problem === null);
@@ -101,37 +104,36 @@ export function NextRoundScreen() {
       <header className="flex items-start justify-between gap-8">
         <div>
           <h1 className="font-serif text-h1">
-            Round <span className="font-mono tabular-nums text-h2" data-testid="next-round-id">{nextId.toString()}</span> · Budgets
+            {t("Round")}{" "} <span className="font-mono tabular-nums text-h2" data-testid="next-round-id">{nextId.toString()}</span>{" "}{t("· Budgets")}
           </h1>
           <p className="mt-1 max-w-[46rem] text-body text-ink-muted">
-            Each company may bring cash into the vault. The default is {DEFAULT_BUDGET_PERCENT}% of what it still owes. The sandbox token
-            (tEURC) is issued to each company's operations account when you fund the wallets; the round then deposits it.
+            {t("Each company may bring cash into the vault. The default is")}{" "} {DEFAULT_BUDGET_PERCENT}{t("% of what it still owes. The sandbox token (tEURC) is issued to each company's operations account when you fund the wallets; the round then deposits it.")}
           </p>
         </div>
         <div className="flex gap-3">
-          <Button variant="secondary" onClick={() => setTyped({})} disabled={busy !== null}>Reset to {DEFAULT_BUDGET_PERCENT}%</Button>
+          <Button variant="secondary" onClick={() => setTyped({})} disabled={busy !== null}>{t("Reset to")}{" "}{DEFAULT_BUDGET_PERCENT}%</Button>
           <Button onClick={go} loading={busy === null ? null : "confirming"} disabled={!valid || eligible.length === 0}>
-            Fund wallets and open round
+            {t("Fund wallets and open round")}
           </Button>
         </div>
       </header>
 
       <Notice error={error} onRetry={() => void go()} />
-      <PendingNote active={busy !== null} what={busy === "fund" ? "Issuing the sandbox token to the operations accounts." : "Opening the round."} />
+      <PendingNote active={busy !== null} what={busy === "fund" ? t("Issuing the sandbox token to the operations accounts.") : t("Opening the round.")} />
       {eligible.length === 0 && (
-        <p className="text-small text-amber-ink">No accepted invoice is eligible yet; the round opens once one is.</p>
+        <p className="text-small text-amber-ink">{t("No accepted invoice is eligible yet; the round opens once one is.")}</p>
       )}
 
       <section aria-labelledby="next-budgets-h" className="flex flex-col gap-3">
-        <h2 id="next-budgets-h" className="font-serif text-h2">Budgets for round {nextId.toString()}</h2>
+        <h2 id="next-budgets-h" className="font-serif text-h2">{t("Budgets for round")}{" "}{nextId.toString()}</h2>
         <div className="rounded-card border border-rule bg-paper-raised">
           <table className="w-full border-collapse text-small" data-testid="next-budgets">
             <thead>
               <tr className="border-b border-ink text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
-                <th scope="col" className="h-8 px-3">Member</th>
-                <th scope="col" className="h-8 px-3 text-right">Still owes</th>
-                <th scope="col" className="h-8 px-3 text-right">Budget (EUR)</th>
-                <th scope="col" className="h-8 px-3 text-right">Largest budget</th>
+                <th scope="col" className="h-8 px-3">{t("Member")}</th>
+                <th scope="col" className="h-8 px-3 text-right">{t("Still owes")}</th>
+                <th scope="col" className="h-8 px-3 text-right">{t("Budget (EUR)")}</th>
+                <th scope="col" className="h-8 px-3 text-right">{t("Largest budget")}</th>
               </tr>
             </thead>
             <tbody>
@@ -145,7 +147,7 @@ export function NextRoundScreen() {
                       className="h-8 w-32 rounded-input border border-ink bg-paper px-2 text-right font-mono text-mono tabular-nums"
                       value={text}
                       onChange={(e) => setTyped((t) => ({ ...t, [m.address]: e.target.value }))}
-                      aria-label={`Budget of ${memberName(m.data)} in euros`}
+                      aria-label={t("Budget of {0} in euros", memberName(m.data))}
                       aria-invalid={problem !== null}
                       disabled={busy !== null}
                       data-testid="budget-input"
@@ -158,7 +160,7 @@ export function NextRoundScreen() {
             </tbody>
             <tfoot>
               <tr className="border-t border-ink">
-                <th scope="row" className="h-10 px-3 text-left font-semibold">Total</th>
+                <th scope="row" className="h-10 px-3 text-left font-semibold">{t("Total")}</th>
                 <td />
                 <td className="h-10 px-3 text-right font-mono text-mono font-semibold tabular-nums" data-testid="next-total" data-units={valid ? total.toString() : ""}>
                   {valid ? formatUnits(total) : EM_DASH}

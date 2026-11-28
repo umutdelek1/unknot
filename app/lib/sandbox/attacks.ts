@@ -9,6 +9,7 @@
 // Every attempt is simulated first (the relayer / the attack route); with `record` the rejected transaction is then
 // also sent, so it has an Explorer link. A rejected transaction changes nothing: `roundFigures` lets the screen show it.
 
+import type { MessageKey } from "../i18n.ts";
 import type { Address } from "@solana/kit";
 import { invKey, ublHash } from "@unknot/ubl";
 import {
@@ -41,11 +42,11 @@ export type AttackId = "claim" | "overbudget" | "ineligible" | "duplicate";
 export interface AttackInfo {
   id: AttackId;
   /** One sentence, the row's title (SPEC demo flow). */
-  title: string;
+  title: MessageKey;
   /** What the button does, in a few words. */
-  action: string;
+  action: MessageKey;
   /** Why the program refuses, shown with the result. */
-  explanation: Record<string, string>;
+  explanation: Partial<Record<string, MessageKey>>;
 }
 
 /** The four attempts, in the order of the demo (SPEC "Demo akışı", step 4). */

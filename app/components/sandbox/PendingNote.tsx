@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LanguageProvider";
+
 import { useEffect, useState } from "react";
 import { CONFIRM_TIMEOUT_MS } from "@/lib/sandbox/tx";
 import { useSandbox } from "./SandboxProvider";
@@ -24,6 +26,7 @@ function useElapsed(active: boolean): number {
  * spinner. After a while the note admits that the chain is slow, and says when the screen will give up.
  */
 export function PendingNote({ active, what = "" }: { active: boolean; what?: string }) {
+  const t = useT();
   const sb = useSandbox();
   const elapsed = useElapsed(active);
   if (!active) return null;
@@ -32,9 +35,9 @@ export function PendingNote({ active, what = "" }: { active: boolean; what?: str
   return (
     <p role="status" aria-live="polite" className="text-small text-ink-muted" data-testid="pending-note" data-elapsed={elapsed}>
       {what && <>{what} </>}
-      Waiting for {network} confirmation… <span className="font-mono tabular-nums">{elapsed}s</span>
+      {t("Waiting for {0} confirmation…", network === "localnet" ? t("localnet") : network)}{" "}<span className="font-mono tabular-nums">{t("{0} s", elapsed)}</span>
       {elapsed >= 12 && (
-        <> · {network === "devnet" ? "Devnet" : "The chain"} is slow right now. The screen waits up to <span className="font-mono tabular-nums">{limit}s</span> per transaction.</>
+        <> · {t("{0} is slow right now. The screen waits up to {1} per transaction.", network === "devnet" ? t("Devnet") : t("The chain"), t("{0} s", limit))}</>
       )}
     </p>
   );

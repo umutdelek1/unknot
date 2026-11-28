@@ -1,10 +1,13 @@
 "use client";
 
+import { useLanguage, useT } from "@/components/LanguageProvider";
+
 // DESIGN §7.10. "Fraud desk": a file card at the right of the round screen with four attempts to break the round.
 // Each button builds a real transaction and the program refuses it. Red appears only for that refusal: the REJECTED
 // stamp and the error name. The buttons stay shut until funding has closed (plan 1.4: the time checks come first, so an
 // earlier attempt would be refused with DeadlineNotReached instead of the error it is meant to show).
 
+import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Button, Stamp, TxLink } from "@/components/ui";
 import { cx } from "@/lib/cx";
@@ -28,6 +31,8 @@ interface Result {
 const FLASH_MS = 600;
 
 export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (working: boolean) => void }) {
+  const t = useT();
+  const reduce = useReducedMotion();
   const sb = useSandbox();
   const [results, setResults] = useState<Partial<Record<AttackId, Result>>>({});
   // Finished attempts per row, so a repeated attempt (claim after the settlement) is told apart from the earlier one.
@@ -89,9 +94,11 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
     setRuns((n) => ({ ...n, [info.id]: (n[info.id] ?? 0) + 1 }));
     if (result.outcome) {
       if (result.figures) setLastFigures(result.figures);
-      setFlash(info.id);
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setFlash(null), FLASH_MS);
+      if (!reduce) {
+        setFlash(info.id);
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setFlash(null), FLASH_MS);
+      }
     }
     void sb.refresh();
   }
@@ -99,32 +106,32 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
   return (
     <section aria-labelledby="fraud-h" data-testid="fraud-desk" className="rounded-card border border-rule bg-paper-raised p-4 lg:sticky lg:top-6">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 id="fraud-h" className="text-h3 font-semibold">Fraud desk</h3>
+        <h3 id="fraud-h" className="text-h3 font-semibold">{t("Fraud desk")}</h3>
         <p className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted" data-testid="attempt-count" data-count={refused}>
-          {refused} {refused === 1 ? "attempt" : "attempts"}
+          {refused} {t(refused === 1 ? "attempt" : "attempts")}
         </p>
       </div>
-      <p className="mt-1 text-small text-ink-muted">Try to break the round. The program will refuse.</p>
+      <p className="mt-1 text-small text-ink-muted">{t("Try to break the round. The program will refuse.")}</p>
 
       <p className="mt-3 text-small" data-testid="fraud-status" data-ready={ready}>
         {phase === "funding" && (
           <span className="text-amber-ink">
-            Opens when funding closes, in <span className="font-mono tabular-nums" data-testid="fraud-countdown">{opensIn === null ? "—" : formatCountdown(opensIn)}</span>.
+            {t("Opens when funding closes, in")}{" "} <span className="font-mono tabular-nums" data-testid="fraud-countdown">{opensIn === null ? "—" : formatCountdown(opensIn)}</span>.
           </span>
         )}
-        {phase === "closed-funding" && open && !sb.token && <span className="text-ink-muted">This browser holds no token for this cluster, so it cannot run the attempts.</span>}
-        {phase === "closed-funding" && open && sb.token && !lastFigures && <span className="text-ink-muted">Funding is closed. The round waits for a settlement.</span>}
+        {phase === "closed-funding" && open && !sb.token && <span className="text-ink-muted">{t("This browser holds no token for this cluster, so it cannot run the attempts.")}</span>}
+        {phase === "closed-funding" && open && sb.token && !lastFigures && <span className="text-ink-muted">{t("Funding is closed. The round waits for a settlement.")}</span>}
         {phase === "closed-funding" && open && sb.token && lastFigures && (
           <span className="text-ink-muted" data-testid="fraud-figures" data-same={lastFigures.same}>
-            {lastFigures.same ? "Round figures unchanged" : <span className="text-amber-ink">Round figures differ from before. Read the ledger</span>}: budgets{" "}
-            <span className="font-mono tabular-nums">{formatUnits(lastFigures.budgets)}</span>, closed{" "}
+            {lastFigures.same ? t("Round figures unchanged") : <span className="text-amber-ink">{t("Round figures differ from before. Read the ledger")}</span>}{t(": budgets")}{" "}
+            <span className="font-mono tabular-nums">{formatUnits(lastFigures.budgets)}</span>{t(", closed")}{" "}
             <span className="font-mono tabular-nums">{formatUnits(lastFigures.closed)}</span>.
           </span>
         )}
-        {phase === "closed-funding" && !open && <span className="text-ink-muted">The settle window has passed.</span>}
-        {afterSettle && <span className="text-ink-muted">The round is settled. Payouts wait to be claimed: try to take one.</span>}
-        {(phase === "settled" || phase === "aborted") && !afterSettle && <span className="text-ink-muted">This round is closed. Open the next one to try again.</span>}
-        {phase === null && <span className="text-ink-muted">Reading the chain clock…</span>}
+        {phase === "closed-funding" && !open && <span className="text-ink-muted">{t("The settle window has passed.")}</span>}
+        {afterSettle && <span className="text-ink-muted">{t("The round is settled. Payouts wait to be claimed: try to take one.")}</span>}
+        {(phase === "settled" || phase === "aborted") && !afterSettle && <span className="text-ink-muted">{t("This round is closed. Open the next one to try again.")}</span>}
+        {phase === null && <span className="text-ink-muted">{t("Reading the chain clock…")}</span>}
       </p>
 
       <ol className="mt-3 flex flex-col">
@@ -136,10 +143,10 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
               data-testid={`attack-${info.id}`}
               data-error={r?.outcome?.error ?? ""}
               data-runs={runs[info.id] ?? 0}
-              className={cx("border-t border-rule px-1 py-2.5", flash === info.id && "bg-red-wash")}
+              className={cx("border-t border-rule px-1 py-2.5", !reduce && flash === info.id && "bg-red-wash")}
             >
               <div className="flex items-center justify-between gap-3">
-                <p className="text-small font-medium">{info.title}</p>
+                <p className="text-small font-medium">{t(info.title)}</p>
                 <Button
                   variant="danger"
                   className="h-9! shrink-0 px-3!"
@@ -148,7 +155,7 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
                   loading={running === info.id ? "confirming" : null}
                   disabled={!available(info.id) || locked || running !== null}
                 >
-                  {info.action}
+                  {t(info.action)}
                 </Button>
               </div>
               {running === info.id && <div className="mt-2"><PendingNote active /></div>}
@@ -161,26 +168,28 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
 
       <label className="flex items-start gap-2 border-t border-rule pt-3 text-small text-ink-muted">
         <input type="checkbox" className="mt-1 accent-ink" checked={record} onChange={(e) => setRecord(e.target.checked)} disabled={running !== null} data-testid="fraud-record" />
-        <span>Record refused transactions on-chain.</span>
+        <span>{t("Record refused transactions on-chain.")}</span>
       </label>
     </section>
   );
 }
 
 function Rejection({ info, outcome, figures }: { info: AttackInfo; outcome: AttackOutcome; figures: Result["figures"] }) {
+  const { language, t } = useLanguage();
+  const knownInvoice = outcome.note?.match(/^(.+) again, same seller\.$/)?.[1];
   return (
     <div className="mt-2 flex flex-col gap-1" role="status">
       <div className="flex items-center gap-3">
         <Stamp kind="rejected" size="sm" />
         <span className="font-mono text-mono-small text-stamp-red" data-testid="attack-error">{outcome.error}</span>
       </div>
-      <p className="text-small">{info.explanation[outcome.error] ?? "The program refused this transaction."}</p>
-      {outcome.note && <p className="text-small text-ink-muted">{outcome.note}</p>}
+      <p className="text-small">{t(info.explanation[outcome.error] ?? "The program refused this transaction.")}</p>
+      {outcome.note && <p className="text-small text-ink-muted">{language === "en" ? outcome.note : knownInvoice ? t("{0} again, same seller.", knownInvoice) : t("An invoice that is already registered, again.")}</p>}
       <p className="text-small text-ink-muted" data-testid="attack-proof" data-recorded={outcome.signature !== null}>
-        {outcome.signature ? <>Recorded <TxLink sig={outcome.signature} /></> : "Simulated"}
+        {outcome.signature ? <>{t("Recorded")}{" "}<TxLink sig={outcome.signature} /></> : t("Simulated")}
         {" · "}
         <span data-testid="attack-unchanged" data-same={figures?.same ?? ""}>
-          {figures?.same === false ? <span className="text-amber-ink">Round figures differ.</span> : "No balances changed."}
+          {figures?.same === false ? <span className="text-amber-ink">{t("Round figures differ.")}</span> : t("No balances changed.")}
         </span>
       </p>
     </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LanguageProvider";
+
 import { motion, useReducedMotion } from "motion/react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cx } from "@/lib/cx";
@@ -29,9 +31,10 @@ const VARIANT: Record<ButtonVariant, string> = {
 const DISABLED = "disabled:cursor-not-allowed disabled:border-rule-strong disabled:bg-paper-sunk disabled:text-ink-faint disabled:hover:bg-paper-sunk";
 
 export function Button({ variant = "primary", loading = null, className, children, disabled, type = "button", ...rest }: ButtonProps) {
+  const t = useT();
   const reduce = useReducedMotion();
   const busy = loading !== null;
-  const loadingText = loading === "confirming" ? "Confirming…" : "Signing…";
+  const loadingText = loading === "confirming" ? t("Confirming…") : t("Signing…");
 
   return (
     <button
@@ -50,7 +53,7 @@ export function Button({ variant = "primary", loading = null, className, childre
       {/* Both labels share one grid cell, so the button never changes width. */}
       <span className="inline-grid">
         <span className={cx("col-start-1 row-start-1 text-center", busy && "invisible")}>
-          {variant === "danger" && <span className="mr-1.5">ATTEMPT:</span>}
+          {variant === "danger" && <span className="mr-1.5">{t("ATTEMPT:")}</span>}
           {children}
         </span>
         <span aria-hidden={!busy} className={cx("col-start-1 row-start-1 text-center", !busy && "invisible")}>

@@ -61,11 +61,11 @@ export function formatClock(unixSeconds: number | null | undefined): string {
 }
 
 /** `27 Nov 2026` from an ISO date or unix seconds; unreadable → "—". */
-export function formatDate(value: string | number | null | undefined): string {
+export function formatDate(value: string | number | null | undefined, language: "en" | "tr" = "en"): string {
   if (value === null || value === undefined) return EM_DASH;
   const d = typeof value === "number" ? new Date(value * 1000) : new Date(value);
   if (Number.isNaN(d.getTime())) return EM_DASH;
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return d.toLocaleDateString(language === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 /** Up to two initials for a monogram: "Kantelberg Machinebouw NV" → "KM". */
