@@ -4,7 +4,8 @@
 // the remaining debt, faucet, deposits → Solve → Settle → claims).
 // Round 1 must close €33,000 with no cash; Round 2 €37,900 with €15,400 of cash (S1 takes out €3,100, L €13,500,
 // the vault ends at 0). The rope graph's closing and the liquidity slider are checked against
-// reference-models/demo_expected.json. Chain state is read through the app's own RPC proxy.
+// reference-models/demo_expected.json. After each round's claims, the public audit page (/audit) must show all 9
+// checks verified (round 1 again after round 2, rebuilt backwards). Chain state is read through the app's own RPC proxy.
 //
 //   E2E_BASE_URL=http://localhost:3100 node e2e/run.mjs        (SHOTS_DIR=... saves 1440x900 screenshots)
 // Needs Playwright (pre-installed in the cloud container). The app and chain are started separately
@@ -83,6 +84,24 @@ async function shotSliderView(name) {
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
+/**
+ * DESIGN §7.11: the public audit page recomputes the round from chain (accounts, MemberRounds, events, a fresh
+ * solver run on the input rebuilt backwards). Every one of its 9 rows must be verified, and the AUDITED seal shown.
+ */
+async function auditChecks(roundAddress, label, name) {
+  await page.goto(`${base}/audit?round=${roundAddress}`);
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="audit-row"]').length === 9, null, { timeout: 90_000 });
+  const rows = await page.locator('[data-testid="audit-row"]').evaluateAll((els) => els.map((e) => ({ id: e.getAttribute("data-check"), status: e.getAttribute("data-status") })));
+  const notGreen = rows.filter((r) => r.status !== "pass");
+  check(rows.length === 9 && notGreen.length === 0, `audit of ${label}: all 9 rows verified${notGreen.length ? ` (not verified: ${notGreen.map((r) => `${r.id}=${r.status}`).join(", ")})` : ""}`);
+  check(await page.locator('[data-testid="audited-seal"]').isVisible(), `audit of ${label}: AUDITED seal shown`);
+  if (shots && name) {
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: join(shots, `${name}-1440x900.png`) });
+    await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
+  }
+}
+
 try {
   await page.goto(base);
   await page.getByRole("button", { name: "Create new cluster" }).click();
@@ -146,6 +165,10 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="budgets"] tbody tr')].every((r) => r.getAttribute("data-claimed") === "true"), null, { timeout: 60_000 });
   log("all 5 claims done");
   await shot("round-claimed", true);
+  const round1Address = await page.locator('[data-testid="round-id"]').getAttribute("data-round");
+  // The Audit link in the navigation carries the round on screen.
+  check((await page.locator('[data-testid="nav-audit"]').getAttribute("href")) === `/audit?round=${round1Address}`, "Audit link from the round screen points at this round");
+  await auditChecks(round1Address, "round 1", "audit-round-1");
 
   // ---- Round 2: budgets of 10 % of the remaining debt, tEURC from the faucet, deposits, Solve, Settle, claims ----
   await page.goto(base + "/");
@@ -228,12 +251,23 @@ try {
   const bal = await (await page.request.post(base + "/api/rpc", { data: { jsonrpc: "2.0", id: 1, method: "getTokenAccountBalance", params: [vault, { commitment: "confirmed" }] } })).json();
   check(bal.result?.value?.amount === "0", `the round 2 vault ends at 0 (got ${bal.result?.value?.amount ?? JSON.stringify(bal.error)})`);
   await shot("round-2-claimed", true);
+  await auditChecks(roundAddress, "round 2", "audit");
+  // The same round by (cluster, round number) through the form.
+  const clusterAddress = await page.evaluate(() => JSON.parse(localStorage.getItem("unknot:sandbox:v1") ?? "{}").cluster);
+  await page.goto(`${base}/audit`);
+  await page.locator('[data-testid="audit-input-cluster"]').fill(clusterAddress);
+  await page.locator('[data-testid="audit-input-n"]').fill("2");
+  await page.getByRole("button", { name: "Audit this round" }).click();
+  await page.waitForFunction((r) => document.querySelector('[data-testid="audit-round"]')?.getAttribute("data-round") === r && document.querySelectorAll('[data-testid="audit-row"]').length === 9, roundAddress, { timeout: 90_000 });
+  check(true, "audit by (cluster, round 2) resolves to the round 2 address");
+  // Round 1 again, now rebuilt backwards from the state after round 2 (plan 6c).
+  await auditChecks(round1Address, "round 1 after round 2", null);
 
   // DESIGN §13.4: with the chain unreadable no figure may be invented; every number turns into "—".
   const FORBIDDEN = /\b(first|private|pseudonymous|anonymous|provably optimal|unrivaled|revolutionary|seamless|magic)\b|peppol (integrated|certified)|legally final|mica compliant/i;
-  for (const path of ["/", "/round", "/round/next"]) {
+  for (const path of ["/", "/round", "/round/next", `/audit?round=${roundAddress}`]) {
     await page.goto(base + path);
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(path.startsWith("/audit") ? 6000 : 1500);
     const text = await page.locator("body").innerText();
     check(!FORBIDDEN.test(text), `no forbidden word on ${path}`);
   }
@@ -245,6 +279,12 @@ try {
   await page.goto(base + "/round");
   await page.waitForFunction(() => document.querySelector("main")?.textContent?.includes("Reading the ledger"), null, { timeout: 20_000 });
   check(true, 'round screen shows "Reading the ledger…" instead of figures when the chain cannot be read');
+  await page.goto(`${base}/audit?round=${roundAddress}`);
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="audit-row"]').length === 9, null, { timeout: 30_000 });
+  const greyRows = await page.locator('[data-testid="audit-row"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-status")));
+  check(greyRows.every((st) => st === "unknown"), `audit rows are all "unknown" (grey) when the chain cannot be read (got ${greyRows.join(", ")})`);
+  check((await page.locator('[data-testid="audited-seal"]').count()) === 0, "no AUDITED seal without chain data");
+  check(await page.locator('[data-testid="audit-notice"]').isVisible(), "audit page shows the paper-sunk notice");
 } catch (e) {
   fail(String(e));
   await shot("failure", true);

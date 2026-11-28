@@ -9,4 +9,5 @@ export * from "./errors.ts";
 export * from "./cycles.ts";
 export * from "./liquidity.ts";
 export * from "./settlement-events.ts";
+export * from "./events.ts";
 export * from "./token-account.ts";

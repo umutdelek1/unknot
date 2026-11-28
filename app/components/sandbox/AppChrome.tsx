@@ -13,12 +13,15 @@ import { useSandbox } from "./SandboxProvider";
 const SCREENS = [
   { href: "/", label: "Cluster" },
   { href: "/round", label: "Round" },
+  { href: "/audit", label: "Audit" },
 ] as const;
 
 export function AppChrome({ children }: { children: ReactNode }) {
   const sb = useSandbox();
   const pathname = usePathname();
   const round = sb.view?.round?.data;
+  // From the cluster and round screens, "Audit" opens the audit of the round on screen.
+  const auditHref = sb.view?.round ? `/audit?round=${sb.view.round.address}` : "/audit";
   // The development styleguide draws its own page furniture.
   if (pathname.startsWith("/styleguide")) return <>{children}</>;
 
@@ -39,7 +42,8 @@ export function AppChrome({ children }: { children: ReactNode }) {
             return (
               <li key={href}>
                 <Link
-                  href={href}
+                  href={href === "/audit" ? auditHref : href}
+                  data-testid={`nav-${label.toLowerCase()}`}
                   aria-current={active ? "page" : undefined}
                   className={cx(
                     "text-label font-semibold uppercase tracking-[0.08em]",
