@@ -12,6 +12,8 @@ import {
   type Rpc,
   type SolanaRpcApi,
 } from "@solana/kit";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { RelayRejection } from "./relay-policy.ts";
 
 export const ENV = {
@@ -120,8 +122,21 @@ export async function serverRpc(): Promise<Rpc<SolanaRpcApi>> {
   return rpcCache.rpc;
 }
 
+/** Public addresses written by scripts/setup-mint.ts (no secrets). Used when the variable is not set. */
+function devnetJsonMint(): string | undefined {
+  for (const rel of ["../scripts/devnet.json", "scripts/devnet.json"]) {
+    try {
+      const m = (JSON.parse(readFileSync(resolve(process.cwd(), rel), "utf8")) as { mint?: unknown }).mint;
+      if (typeof m === "string" && m) return m;
+    } catch {
+      // not there: try the next location
+    }
+  }
+  return undefined;
+}
+
 export function teurcMint(): Address {
-  const raw = process.env[ENV.teurcMint];
-  if (!raw) throw notConfigured(`${ENV.teurcMint} is not set`);
+  const raw = process.env[ENV.teurcMint] || devnetJsonMint();
+  if (!raw) throw notConfigured(`${ENV.teurcMint} is not set and scripts/devnet.json has no mint`);
   return address(raw);
 }

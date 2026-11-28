@@ -301,6 +301,21 @@ Komutlar (CLAUDE.md ile aynı): `anchor build && cargo test -p unknot`, `pnpm -r
   - Her biri önce simüle edilir; "Record on-chain" seçilirse (a)-5 kuralıyla gönderilir. Sunucu yalnızca bu sabit saldırı türlerini imzalar.
 - **Gerçek EURC turu:** `scripts/eurc-round.ts`, kullanıcının makinesindeki anahtarlarla (repoya girmez); 1/1000 ölçek (S7, §7-P7 kabul edildi).
 
+#### Devnet kurulumu (28 Kas 2026)
+
+Sunucu anahtarlarının hiçbiri ayrıca saklanmaz; hepsi deploy cüzdanından (`UNKNOT_DEPLOYER_KEYPAIR`) türetilir: `seed = sha256(deploy anahtarının 32 baytlık tohumu ‖ "unknot:" ‖ rol)`. Roller: `operator`, `solver`, `relayer`, `faucet`, `teurc-mint` (mint adresi için; böylece `scripts/setup-mint.ts` tekrar çalıştırılınca aynı mint'i bulur) ve `cluster-token-secret` (hash'in hex'i, HMAC sırrı). `node scripts/server-env.ts` bunları `app/.env.local`'a (gitignore'da, izin 600) `app/.env.example` değişken adlarıyla yazar. Deploy anahtarı kaybolursa tüm roller yeniden türetilebilir; ele geçerse hepsi ele geçmiş sayılır (yalnızca devnet).
+
+| Rol | Public adres |
+|---|---|
+| deploy cüzdanı (güncelleme yetkisi) | `Dt4THQxa2W4BW1GGAgxLpuqEkdeXqttLYKQrtxtJeWsX` |
+| operator | `3dwdP7BbX4sfZw64hvrT4czwWH4S8hYeJEQpf74mrCWG` |
+| solver | `2bDXnB2gds1p9J6LRjRrWzwMhNZGUMC5vECtwisfWQyZ` |
+| relayer | `BJLHPHi8bE9PynsmerMApQPKvK4sJXzhbPd2CuQpsMEK` |
+| faucet (tEURC mint yetkisi) | `9KwRH9L5d3RDHPXPwZ1FK7k8jEqTDYtwFgkLqYT7iJxV` |
+| tEURC mint (6 ondalık, uzantısız, dondurma yok) | `BszfTaSy6Ler4ootNp41mTibhXNVLjfu8di3ojnZfAJ4` |
+
+Program `EKint63YteFp17EZtBtJSTK7kjcAEGKvyE9haJVQri6k` devnet'e deploy edildi ve IDL zincire yüklendi. Uygulama program, mint ve adresleri `scripts/devnet.json`'dan okur (`NEXT_PUBLIC_TEURC_MINT` tanımlıysa o öncelikli).
+
 ### (c) Doğrulama sayfası: tam girdinin zincirden kurulması
 
 Sunucunun settle'ı ile doğrulama sayfası **aynı** `packages/client/src/round-input.ts` modülündeki `buildSolverInput(snapshot, roundId)` fonksiyonunu çağırır. Çözücü ayarı her ikisinde de `{ maxInvoices: 6, limitMode: "oldest-first" }`.
