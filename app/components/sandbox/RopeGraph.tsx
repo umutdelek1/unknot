@@ -243,16 +243,23 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playKey, playing]);
 
+  // React Flow forgets a node's measured handles whenever it is handed a new node object, and draws no edge until it
+  // has measured again (one frame). The screens re-render every second (chain clock), so the ropes blinked; the node
+  // list is kept as long as the companies are the same.
+  const nodeKey = nodes.map((n) => `${n.id}\u0000${n.name}`).join("\n");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stableNodes = useMemo(() => nodes, [nodeKey]);
+
   const centres = useMemo(() => {
-    const layout = circleLayout(nodes.length);
-    return new Map(nodes.map((n, i) => [n.id, layout[i]!]));
-  }, [nodes]);
+    const layout = circleLayout(stableNodes.length);
+    return new Map(stableNodes.map((n, i) => [n.id, layout[i]!]));
+  }, [stableNodes]);
 
   const largest = useMemo(() => invoices.reduce((m, i) => (i.before > m ? i.before : m), 0n), [invoices]);
 
   const flowNodes: SealNodeType[] = useMemo(
     () =>
-      nodes.map((n) => {
+      stableNodes.map((n) => {
         const c = centres.get(n.id)!;
         return {
           id: n.id,
@@ -266,7 +273,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
           height: NODE_H,
         };
       }),
-    [nodes, centres],
+    [stableNodes, centres],
   );
 
   const showLive = playing && live !== null;
@@ -287,9 +294,9 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
         weight: Number(remaining / 1_000n),
       });
     }
-    const obstacles = nodes.flatMap((n) => sealObstacles(centres.get(n.id)!, nameWidth(n.name)));
+    const obstacles = stableNodes.flatMap((n) => sealObstacles(centres.get(n.id)!, nameWidth(n.name)));
     return placeLabels(requests, obstacles);
-  }, [invoices, nodes, centres, showLive, live, largest]);
+  }, [invoices, stableNodes, centres, showLive, live, largest]);
 
   const flowEdges: RopeEdgeType[] = useMemo(
     () =>

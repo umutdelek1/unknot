@@ -155,3 +155,61 @@ test("per cluster: accept_invoice names no cluster and is scoped by its debtor M
     { clusterLimitPerMinute: 2 },
   );
 });
+
+test("per cluster: transactions that fail simulation do not use up the cluster's limit (security review 2, M-1)", async () => {
+  const victim = await key();
+  // A non-member names the victim's cluster; the program refuses it, so the simulation fails and nothing is sent.
+  const failing: RelayRpc & { simulated: number; sent: number } = {
+    ...okRpc(),
+    simulated: 0,
+    sent: 0,
+    simulate: async () => {
+      failing.simulated += 1;
+      return { err: { InstructionError: [0, { Custom: 6006 }] }, logs: [], innerInstructions: [], relayerLamportsAfter: 10n * SOL };
+    },
+  };
+  for (let i = 0; i < 5; i++) {
+    await assert.rejects(relayTransaction(await createInvoice(victim), { rpc: failing, relayer, policy }, { clusterLimitPerMinute: 5 }), (e: unknown) => {
+      assert.ok(e instanceof RelayRejection);
+      assert.notEqual(e.code, "RATE_LIMITED");
+      return true;
+    });
+  }
+  assert.equal(failing.simulated, 5);
+  assert.equal(failing.sent, 0);
+  // The cluster's own members still get through, up to the limit.
+  const rpc = okRpc();
+  const wires = await Promise.all(Array.from({ length: 5 }, () => createInvoice(victim)));
+  assert.equal(await relayMany(wires, rpc, 5), 5);
+  await rejectsRateLimited(relayTransaction(await createInvoice(victim), { rpc, relayer, policy }, { clusterLimitPerMinute: 5 }));
+});
+
+test("per cluster: create_invoice stops at the sandbox's invoice cap, counted on chain (security review 2, M-4)", async () => {
+  const { MAX_SANDBOX_INVOICES } = await import("../app/api/_lib/sandbox-limits.ts");
+  const cluster = await key();
+  const withCount = (count: number) => Object.assign(okRpc(), { invoiceCount: async (c: Address) => (c === cluster ? count : 0) });
+  // Below the cap: relayed.
+  const below = withCount(MAX_SANDBOX_INVOICES - 1);
+  await relayTransaction(await createInvoice(cluster), { rpc: below, relayer, policy });
+  assert.equal(below.sent, 1);
+  // At the cap: refused before simulation, nothing sent.
+  const full = withCount(MAX_SANDBOX_INVOICES);
+  await assert.rejects(relayTransaction(await createInvoice(cluster), { rpc: full, relayer, policy }), (e: unknown) => {
+    assert.ok(e instanceof RelayRejection, String(e));
+    assert.equal(e.code, "SANDBOX_LIMIT");
+    assert.equal(e.status, 409);
+    return true;
+  });
+  assert.equal(full.simulated, 0);
+  assert.equal(full.sent, 0);
+  // Two create_invoice in one transaction count as two.
+  const two = await wireOf(
+    await Promise.all([0, 1].map(async () =>
+      getCreateInvoiceInstruction({
+        sellerOps: ops, payer: createNoopSigner(relayer.address), cluster, seller: await key(), debtor: await key(),
+        invoice: await key(), invKey: new Uint8Array(32), amount: 1_000_000_000n, dueTs: 0n, ublHash: new Uint8Array(32),
+      }),
+    )),
+  );
+  await assert.rejects(relayTransaction(two, { rpc: withCount(MAX_SANDBOX_INVOICES - 1), relayer, policy }), /at most/);
+});

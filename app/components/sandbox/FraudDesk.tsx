@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Stamp, TxLink } from "@/components/ui";
 import { cx } from "@/lib/cx";
 import { formatCountdown, formatUnits } from "@/lib/format";
-import { ATTACKS, RUN, roundFigures, type AttackId, type AttackInfo, type AttackOutcome } from "@/lib/sandbox/attacks";
+import { ATTACKS, attackAvailable, RUN, roundFigures, type AttackId, type AttackInfo, type AttackOutcome } from "@/lib/sandbox/attacks";
 import { readChain } from "@/lib/sandbox/chain";
 import { roundPhase, secondsLeft } from "@/lib/sandbox/derive";
 import { toUiError, type UiError } from "@/lib/sandbox/tx";
@@ -30,6 +30,8 @@ const FLASH_MS = 600;
 export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (working: boolean) => void }) {
   const sb = useSandbox();
   const [results, setResults] = useState<Partial<Record<AttackId, Result>>>({});
+  // Finished attempts per row, so a repeated attempt (claim after the settlement) is told apart from the earlier one.
+  const [runs, setRuns] = useState<Partial<Record<AttackId, number>>>({});
   const [running, setRunning] = useState<AttackId | null>(null);
   const [record, setRecord] = useState(true);
   const [flash, setFlash] = useState<AttackId | null>(null);
@@ -44,11 +46,19 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
   const opensIn = round ? secondsLeft(round.fundingDeadline, sb.now) : null;
   const settleLeft = round ? secondsLeft(round.settleDeadline, sb.now) : null;
   const open = phase === "closed-funding" && settleLeft !== 0;
-  const ready = open && !!sb.tx && !!sb.signers && !!sb.token && !!sb.rpc;
+  // The victim of "claim" is company L (attacks.ts): it still has a payout to steal until it has claimed.
+  const victimOps = sb.signers?.L.ops.address ?? null;
+  const victim = victimOps ? sb.view?.members.find((m) => m.data.opsKey === victimOps) : undefined;
+  const victimUnclaimed = !!victim && !!sb.view?.memberRounds.some((mr) => mr.data.member === victim.address && !mr.data.claimed);
+  const window_ = { phase, settleWindowOpen: settleLeft !== 0, victimUnclaimed };
+  const canRun = !!sb.tx && !!sb.signers && !!sb.token && !!sb.rpc;
+  const available = (id: AttackId) => canRun && attackAvailable(id, window_);
+  const ready = ATTACKS.some((a) => available(a.id));
+  const afterSettle = phase === "settled" && available("claim");
   const refused = ATTACKS.filter((a) => results[a.id]?.outcome).length;
 
   async function attempt(info: AttackInfo) {
-    if (inFlight.current || !ready || !sb.tx || !sb.signers || !sb.token || !sb.rpc || !sb.cluster) return;
+    if (inFlight.current || !available(info.id) || !sb.tx || !sb.signers || !sb.token || !sb.rpc || !sb.cluster) return;
     inFlight.current = true;
     setRunning(info.id);
     onWorking(true);
@@ -76,6 +86,7 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
       onWorking(false);
     }
     setResults((r) => ({ ...r, [info.id]: result }));
+    setRuns((n) => ({ ...n, [info.id]: (n[info.id] ?? 0) + 1 }));
     if (result.outcome) {
       if (result.figures) setLastFigures(result.figures);
       setFlash(info.id);
@@ -111,7 +122,8 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
           </span>
         )}
         {phase === "closed-funding" && !open && <span className="text-ink-muted">The settle window has passed.</span>}
-        {(phase === "settled" || phase === "aborted") && <span className="text-ink-muted">This round is closed. Open the next one to try again.</span>}
+        {afterSettle && <span className="text-ink-muted">The round is settled. Payouts wait to be claimed: try to take one.</span>}
+        {(phase === "settled" || phase === "aborted") && !afterSettle && <span className="text-ink-muted">This round is closed. Open the next one to try again.</span>}
         {phase === null && <span className="text-ink-muted">Reading the chain clock…</span>}
       </p>
 
@@ -123,6 +135,7 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
               key={info.id}
               data-testid={`attack-${info.id}`}
               data-error={r?.outcome?.error ?? ""}
+              data-runs={runs[info.id] ?? 0}
               className={cx("border-t border-rule px-1 py-2.5", flash === info.id && "bg-red-wash")}
             >
               <div className="flex items-center justify-between gap-3">
@@ -133,7 +146,7 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
                   data-testid={`attack-${info.id}-button`}
                   onClick={() => void attempt(info)}
                   loading={running === info.id ? "confirming" : null}
-                  disabled={!ready || locked || running !== null}
+                  disabled={!available(info.id) || locked || running !== null}
                 >
                   {info.action}
                 </Button>

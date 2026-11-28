@@ -17,10 +17,11 @@ import {
   setTransactionMessageFeePayer,
   setTransactionMessageLifetimeUsingBlockhash,
 } from "@solana/kit";
-import { deriveMemberPda, fetchMaybeCluster, getAddMemberInstruction } from "@unknot/client";
+import { deriveMemberPda, fetchMaybeCluster, fetchMembers, getAddMemberInstruction } from "@unknot/client";
 import { normalizeVat, vatHash } from "@unknot/ubl";
 import { addr, BadRequest, errorResponse, json, limited, readJson, str } from "../../_lib/http.ts";
 import { requireClusterToken } from "../../_lib/cluster-token.ts";
+import { MAX_SANDBOX_MEMBERS, requireRelayerFloor } from "../../_lib/sandbox-limits.ts";
 import { serverRpc, serverSigner } from "../../_lib/server-env.ts";
 
 export const runtime = "nodejs";
@@ -63,8 +64,14 @@ export async function POST(req: Request): Promise<Response> {
     const account = await fetchMaybeCluster(rpc, cluster);
     if (!account.exists) throw new BadRequest("cluster does not exist");
     if (account.data.operator !== operator.address) throw new BadRequest("cluster is not run by the sandbox operator");
+    await requireRelayerFloor(async () => (await rpc.getBalance(relayer.address, { commitment: "confirmed" }).send()).value);
 
     const [member] = await deriveMemberPda(cluster, hash);
+    // A sandbox cluster is the demo's five companies (security review 2, M-4: member rent is never paid back).
+    const members = await fetchMembers(rpc, cluster);
+    if (members.length >= MAX_SANDBOX_MEMBERS && !members.some((m) => m.address === member)) {
+      throw new BadRequest(`a sandbox cluster has at most ${MAX_SANDBOX_MEMBERS} members`);
+    }
     const ix = getAddMemberInstruction({
       operator,
       admin: createNoopSigner(admin),

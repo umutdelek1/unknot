@@ -5,7 +5,8 @@
 // A budget above its cap is refused, not silently reduced, and every amount is a whole cent.
 
 import { CENT } from "@unknot/solver";
-import { BadRequest } from "./http.ts";
+import { BadRequest, Conflict } from "./http.ts";
+import { MAX_SANDBOX_MEMBERS } from "./sandbox-limits.ts";
 
 /** Plan section 6b: at most 100,000 tEURC per member (6 decimals). */
 export const MAX_BUDGET_PER_MEMBER = 100_000n * 1_000_000n;
@@ -58,4 +59,34 @@ export function resolveBudgets(
     out.push({ member: m, amount });
   }
   return out;
+}
+
+/** A member's ops-key token account for the sandbox mint, as read from chain. */
+export interface OpsAccount {
+  member: string;
+  exists: boolean;
+  /** Token amount; 0 when the account does not exist. */
+  amount: bigint;
+  /** The account does not exist but its address has a transaction history: it existed and was closed. */
+  closedBefore: boolean;
+}
+
+/**
+ * "Once per round" (security review 2, H-1). The ops keys live in the visitor's browser, so the visitor can empty and
+ * close these accounts; a closed account would make the relayer pay its rent again on the next request, and the
+ * closing owner takes that rent. So:
+ *   - an account that still holds tokens means this round was funded already (AlreadyFunded);
+ *   - an account that was closed is never created again by the faucet (AccountClosed);
+ *   - a sandbox cluster has at most MAX_SANDBOX_MEMBERS members to fund.
+ * Accounts emptied by deposit_budget stay open, so later rounds are funded as before.
+ */
+export function checkOnceThisRound(accounts: readonly OpsAccount[], round: bigint): void {
+  if (accounts.length > MAX_SANDBOX_MEMBERS) {
+    throw new BadRequest(`a sandbox cluster has at most ${MAX_SANDBOX_MEMBERS} members`);
+  }
+  if (accounts.some((a) => a.exists && a.amount > 0n)) throw new Conflict("AlreadyFunded", `round ${round} has been funded already`);
+  const closed = accounts.find((a) => !a.exists && a.closedBefore);
+  if (closed) {
+    throw new Conflict("AccountClosed", `the ops token account of ${closed.member} was closed; the sandbox does not pay for it again`);
+  }
 }

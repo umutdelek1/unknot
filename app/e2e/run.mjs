@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // End-to-end run in a real browser against a running app + chain (local validator or devnet):
-// new cluster → 10 invoices → Round 1 (automatic €0 budgets → Solve → Settle → claims) → Round 2 (budgets of 10 % of
+// new cluster → 9 invoices → upload and accept the 10th → Round 1 (automatic €0 budgets → Solve → Settle → claims) → Round 2 (budgets of 10 % of
 // the remaining debt, faucet, deposits → Solve → the four Fraud desk attacks, each refused by the program with the screen's
 // numbers unchanged → honest Settle → claims).
 // Round 1 must close €33,000 with no cash; Round 2 €37,900 with €15,400 of cash (S1 takes out €3,100, L €13,500,
@@ -63,6 +63,24 @@ async function viewShot(name) {
   await page.waitForTimeout(300);
 }
 
+
+/** The ropes stay drawn on every animation frame for 3 s: the screens re-render every second (chain clock). */
+async function ropesSteady(label) {
+  const r = await page.evaluate(() => new Promise((done) => {
+    let frames = 0, gaps = 0, max = 0;
+    const end = performance.now() + 3000;
+    const tick = () => {
+      const n = document.querySelectorAll('[data-testid="rope-graph"] .react-flow__edge').length;
+      max = Math.max(max, n);
+      frames++;
+      if (n < max) gaps++;
+      if (performance.now() < end) requestAnimationFrame(tick);
+      else done({ frames, gaps, max });
+    };
+    requestAnimationFrame(tick);
+  }));
+  check(r.max > 0 && r.gaps === 0, `${label}: the ropes stay drawn on every frame (${r.gaps} of ${r.frames} frames without them)`);
+}
 
 /** Ropes of the rope graph against the reference: how much is still outstanding on each invoice after `rounds` rounds. */
 async function ropeChecks(rounds) {
@@ -380,13 +398,17 @@ async function firstVisit() {
   check((await welcome.locator("h1").innerText()) === "Untie supply-chain debt.", "first visit: the slogan is the page's heading");
   const steps = await welcome.locator('[data-testid="welcome-steps"] > li h2').allInnerTexts();
   check(JSON.stringify(steps) === JSON.stringify(["Create new cluster", "Round 1", "Round 2 + Fraud desk"]), `first visit: three steps (${steps.join(" → ")})`);
-  await page.waitForFunction(() => /\d+ companies and \d+ Peppol/.test(document.querySelector('[data-testid="welcome-steps"]')?.textContent ?? ""), null, { timeout: 10_000 });
-  const counted = (await welcome.locator('[data-testid="welcome-steps"]').innerText()).match(/(\d+) companies and (\d+) Peppol/);
-  check(Number(counted[1]) === fixtures.companies.length && Number(counted[2]) === fixtures.invoices.length, `first visit: counts come from the demo files (${counted[1]} companies, ${counted[2]} invoices)`);
+  // Setup registers all demo invoices but the last; the visitor uploads that one.
+  await page.waitForFunction(() => /\d+ companies and \d+ of the \d+ Peppol/.test(document.querySelector('[data-testid="welcome-steps"]')?.textContent ?? ""), null, { timeout: 10_000 });
+  const counted = (await welcome.locator('[data-testid="welcome-steps"]').innerText()).match(/(\d+) companies and (\d+) of the (\d+) Peppol/);
+  check(
+    Number(counted[1]) === fixtures.companies.length && Number(counted[3]) === fixtures.invoices.length && Number(counted[2]) === fixtures.invoices.length - 1,
+    `first visit: counts come from the demo files (${counted[1]} companies, ${counted[2]} of ${counted[3]} invoices)`,
+  );
   const note = (await welcome.locator('[data-testid="welcome-note"]').innerText()).toLowerCase();
   check(note.includes("devnet") && note.includes("test token") && note.includes("read from the chain"), "first visit: devnet, test token, every figure from chain");
   // The only digits allowed are the step names ("Round 1", "Round 2"), the format name ("BIS 3") and the counted companies/invoices.
-  const figures = text.replace(/\d+ companies and \d+ Peppol/, "").replace(/Round [12]|BIS 3/g, "").match(/[€\d]/g);
+  const figures = text.replace(/\d+ companies and \d+ of the \d+ Peppol/, "").replace(/Round [12]|BIS 3/g, "").match(/[€\d]/g);
   check(figures === null || figures.length === 0, `first visit: no invented figure in the guide (found ${figures?.join("") ?? "none"})`);
   check(!FORBIDDEN.test(await page.locator("main").innerText()), "first visit: no forbidden word");
   check((await page.locator("main button.bg-green-ink, main button[class*='bg-green-ink']").count()) === 1, "first visit: exactly one green button");
@@ -456,20 +478,52 @@ try {
   await page.locator('[data-testid="setup-progress"] [data-step]').first().waitFor();
   await page.waitForFunction(() => {
     const steps = [...document.querySelectorAll('[data-testid="setup-progress"] [data-step]')];
-    return steps.length === 16 && steps.every((s) => s.getAttribute("data-status") === "done");
+    return steps.length > 0 && steps.every((s) => s.getAttribute("data-status") === "done");
   }, null, { timeout: 120_000 });
-  log("16 setup steps done");
+  const stepCount = await page.locator('[data-testid="setup-progress"] [data-step]').count();
+  check(stepCount === 15, `setup: cluster, five members and nine invoices, the tenth is left for upload (got ${stepCount} steps)`);
   // The page reads chain every 3 s: wait for the figure instead of racing the poll.
-  await page.waitForFunction(() => {
-    const u = document.querySelector('[data-testid="outstanding"]')?.getAttribute("data-units");
-    return !!u && u !== "0";
-  }, null, { timeout: 60_000 });
+  const waitOutstanding = (units) =>
+    page
+      .waitForFunction((u) => document.querySelector('[data-testid="outstanding"]')?.getAttribute("data-units") === u, units, { timeout: 60_000 })
+      .catch(() => {});
+  const lastInvoice = demo.invoices[demo.invoices.length - 1];
+  await waitOutstanding(units(199_000 - lastInvoice.amount_eur));
+  // KAPI-2 #1: until every invoice of the setup is read back the big figure is "—", then the final one (nine invoices).
+  const setupFigure = `€${(199_000 - lastInvoice.amount_eur).toLocaleString("en-US")}`;
   const seen = await page.evaluate(() => [...window.__figures]);
-  check(seen.every((f) => f === "—" || f === "€199,000"), `setup: the big figure was only ever "—" or the final €199,000 (saw ${seen.join(", ")})`);
+  check(seen.every((f) => f === "—" || f === setupFigure), `setup: the big figure was only ever "—" or the final ${setupFigure} (saw ${seen.join(", ")})`);
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="accounts"] li').length === 5 && document.querySelectorAll('[data-testid="ledger"] tbody tr, table tbody tr').length > 0, null, { timeout: 30_000 });
-  const outstanding = await page.locator('[data-testid="outstanding"]').getAttribute("data-units");
-  check(outstanding === "199000000000", `outstanding is €199,000 from chain (got ${outstanding})`);
+  let outstanding = await page.locator('[data-testid="outstanding"]').getAttribute("data-units");
+  check(outstanding === units(199_000 - lastInvoice.amount_eur), `after setup, nine invoices: €${199_000 - lastInvoice.amount_eur} from chain (got ${outstanding})`);
   check((await page.locator('[data-testid="accounts"] li').count()) === 5, "five account cards");
+  check(await page.getByRole("button", { name: "Open round" }).isDisabled(), "Open round waits for the last demo invoice");
+
+  // SPEC "Fatura yükleme" (demo scene 3): the visitor uploads the tenth Peppol UBL file, the debtor accepts it.
+  const suggestion = page.locator('[data-testid="upload-suggestion"]');
+  const offered = await suggestion.waitFor({ timeout: 15_000 }).then(() => true, () => false);
+  check(offered && (await suggestion.getAttribute("data-file")) === "inv-09-D-to-L.xml", "the tenth demo file is offered for upload");
+  if (offered) {
+    await page.locator('[data-testid="upload-suggested"]').click();
+    await page.getByRole("button", { name: "Create invoice" }).click();
+    // The cluster body is hidden while the new invoice syncs back from chain; then it waits on the debtor's desk.
+    const deskSlip = page.locator('[data-testid="desk"] li').filter({ has: page.getByRole("button", { name: "Accept invoice" }) });
+    await deskSlip.first().waitFor({ timeout: 90_000 });
+    check(true, "create_invoice from the uploaded UBL file, signed by the seller's key: the invoice waits on the debtor's desk");
+    const slipText = await deskSlip.first().innerText();
+    check(slipText.includes("€3,000") && slipText.includes(fixtures.companies.find((c) => c.id === "D").name), "the debtor's desk reads the amount and the seller's name from chain");
+    await deskSlip.first().getByRole("button", { name: "Accept invoice" }).click();
+  }
+  await waitOutstanding("199000000000");
+  outstanding = await page.locator('[data-testid="outstanding"]').getAttribute("data-units");
+  check(outstanding === "199000000000", `after the upload and acceptance: outstanding is €199,000 from chain (got ${outstanding})`);
+  check((await page.locator('[data-testid="upload-suggestion"]').count()) === 0, "no demo invoice left to upload");
+
+  // SPEC "Küme paneli": the static rope graph, one rope per invoice, five seals.
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="rope-graph"] [data-testid="rope"]').length === 10, null, { timeout: 15_000 }).catch(() => {});
+  check((await page.locator('[data-testid="rope-graph"] [data-testid="rope"]').count()) === 10, "cluster screen: rope graph with ten ropes");
+  check((await page.locator('[data-testid="rope-graph"] [data-testid="rope-seal"]').count()) === 5, "cluster screen: five seals");
+  await ropesSteady("cluster screen");
   await shot("cluster-setup", true);
 
   // Eligibility countdown, then Open round.
@@ -577,6 +631,25 @@ try {
   await ropeChecks(2);
   const remaining2 = await page.locator('[data-testid="rope"]').evaluateAll((els) => els.reduce((n, e) => n + BigInt(e.getAttribute("data-remaining")), 0n).toString());
   check(remaining2 === units(199_000 - demo.total_closed_eur), `€${199_000 - demo.total_closed_eur} outstanding after both rounds, read from the ropes`);
+  await ropesSteady("round screen");
+  // SPEC demo step 5: "199,000 → 128,100" on the round screen, from the Invoice accounts.
+  const debtLine = page.locator('[data-testid="cluster-debt"]');
+  const debtSeen = (await debtLine.count()) === 1 ? [await debtLine.getAttribute("data-invoiced"), await debtLine.getAttribute("data-outstanding")] : ["none", "none"];
+  check(debtSeen[0] === "199000000000" && debtSeen[1] === units(199_000 - demo.total_closed_eur), `round screen: cluster debt €199,000 invoiced → €${199_000 - demo.total_closed_eur} outstanding (got ${debtSeen.join(" → ")})`);
+  // SPEC demo step 5: after the honest closing someone tries to take L's €13,500 to their own account.
+  const claimRow = page.locator('[data-testid="attack-claim"]');
+  const claimRuns = Number((await claimRow.getAttribute("data-runs")) ?? "0");
+  const claimButton = page.locator('[data-testid="attack-claim-button"]');
+  await page.waitForFunction(() => document.querySelector('[data-testid="attack-claim-button"]')?.disabled === false, null, { timeout: 15_000 }).catch(() => {});
+  check(await claimButton.isEnabled(), "after the settlement, stealing L's payout is still open (SPEC demo step 5)");
+  check(await page.locator('[data-testid="attack-overbudget-button"]').isDisabled(), "after the settlement, the settle attempts are shut");
+  if (await claimButton.isEnabled()) {
+    await claimButton.click();
+    await page.waitForFunction((n) => Number(document.querySelector('[data-testid="attack-claim"]')?.getAttribute("data-runs") ?? "0") > n, claimRuns, { timeout: 90_000 });
+    check((await claimRow.locator('[data-testid="attack-error"]').innerText()) === "WrongPayoutAccount", "taking L's payout after the settlement is refused with WrongPayoutAccount");
+    check((await claimRow.locator('[data-testid="attack-unchanged"]').getAttribute("data-same")) === "true", "WrongPayoutAccount after the settlement: round figures unchanged");
+    check((await claimRow.locator('[data-testid="attack-proof"]').getAttribute("data-recorded")) === "true", "the refused claim is recorded on chain (Explorer link)");
+  }
   await shot("round-2-settled", true);
   await viewShot("round-2-settled");
   // At 10 % the slider reproduces the round that was just settled: same budgets, same closing, same cash.

@@ -1,22 +1,12 @@
-// Reads the RoundSettled event out of a transaction's logs. The program uses emit!, so the event is the
-// "Program data: <base64>" log line of the settle_round instruction.
+// Reads the RoundSettled event out of a transaction's logs. The program uses emit!, so the event is a
+// "Program data: <base64>" log line written while unknot is the running program. parseUnknotEvents follows the
+// invoke stack, so a RoundSettled-shaped line written by any other program is never taken for it (review 2, L-1).
 
-import { getBase64Encoder } from "@solana/kit";
-import { getRoundSettledEventDecoder, type RoundSettledEvent } from "./generated/events/roundSettled.ts";
+import type { RoundSettledEvent } from "./generated/events/roundSettled.ts";
+import { parseUnknotEvents } from "./events.ts";
 
-const PREFIX = "Program data: ";
-
-/** The first RoundSettled event in `logs`, or null when there is none. Lines that are other events or malformed are skipped. */
+/** The first RoundSettled event unknot wrote in `logs`, or null when there is none. Other events are skipped. */
 export function parseRoundSettled(logs: readonly string[] | null | undefined): RoundSettledEvent | null {
-  const encoder = getBase64Encoder();
-  const decoder = getRoundSettledEventDecoder();
-  for (const line of logs ?? []) {
-    if (!line.startsWith(PREFIX)) continue;
-    try {
-      return decoder.decode(new Uint8Array(encoder.encode(line.slice(PREFIX.length))));
-    } catch {
-      // another event (discriminator mismatch) or malformed data
-    }
-  }
+  for (const event of parseUnknotEvents(logs)) if (event.name === "RoundSettled") return event.data;
   return null;
 }

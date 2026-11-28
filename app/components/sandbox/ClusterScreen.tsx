@@ -1,12 +1,12 @@
 "use client";
 
-// DESIGN §8.1. The cluster: outstanding debt as the big figure, five account cards, who owes whom, the ledger of
-// every invoice, upload and the debtor's desk. Every figure is computed from chain accounts.
-// (The rope graph and the animated closing live on the round screen; the static debt table stands in here.)
+// DESIGN §8.1. The cluster: outstanding debt as the big figure, five account cards, who owes whom (the static rope
+// graph, closed ropes faded, and the debt table), the ledger of every invoice, upload and the debtor's desk. Every
+// figure is computed from chain accounts. The animated closing plays on the round screen.
 
 import { InvoiceStatus, SANDBOX_ROLES } from "@unknot/client";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AccountCard, Button, EmptyState, LedgerTable, LoadingLedger, type LedgerRow } from "@/components/ui";
 import { EM_DASH, formatCountdown, formatUnits, shortKey } from "@/lib/format";
 import {
@@ -20,7 +20,7 @@ import {
   sortMembers,
   totalOutstanding,
 } from "@/lib/sandbox/derive";
-import { loadDemoData } from "@/lib/sandbox/demo";
+import { loadDemoData, uploadSuggestion, type DemoData, type DemoInvoice } from "@/lib/sandbox/demo";
 import { findTx } from "@/lib/sandbox/meta";
 import { openRound } from "@/lib/sandbox/round";
 import { createSandbox, planSteps, type SetupStep } from "@/lib/sandbox/setup";
@@ -30,6 +30,7 @@ import { DebtTable } from "./DebtTable";
 import { InvoiceUpload } from "./InvoiceUpload";
 import { Notice } from "./Notice";
 import { PendingNote } from "./PendingNote";
+import { RopeGraph, type RopeInvoice } from "./RopeGraph";
 import { useSandbox } from "./SandboxProvider";
 import { SetupProgress } from "./SetupProgress";
 import { Welcome } from "./Welcome";
@@ -48,17 +49,27 @@ export function ClusterScreen() {
   const openingRef = useRef(false);
   const view = sb.view;
   const creating = setup.state === "running";
+  // The demo files (public/demo-ubl): the invoice left for the visitor to upload comes from them.
+  const [demo, setDemo] = useState<DemoData | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadDemoData().then((d) => live && setDemo(d), () => {});
+    return () => {
+      live = false;
+    };
+  }, []);
 
   async function createNew() {
     if (!sb.tx) return;
     lastAction.current = "create";
     setError(null);
     try {
-      const demo = await loadDemoData();
-      setSetup({ state: "running", steps: planSteps(demo) });
+      const data = demo ?? (await loadDemoData());
+      setDemo(data);
+      setSetup({ state: "running", steps: planSteps(data) });
       await createSandbox(
         sb.tx,
-        demo,
+        data,
         (steps) => setSetup((s) => ({ ...s, steps })),
         (handle) => sb.adopt(handle),
       );
@@ -107,6 +118,11 @@ export function ClusterScreen() {
   const waiting = view && !partial ? secondsUntilEligible(view.invoices, delay, sb.now) : null;
   const total = view && !partial ? totalOutstanding(view.invoices) : null;
   const activeRound = view?.cluster.data.activeRound ?? 0n;
+  const suggestion = demo && view && view.members.length > 0 ? uploadSuggestion(demo, view.invoices) : null;
+  // A round opens with every invoice in it: none left to upload or accept, and all past the eligibility delay
+  // (a round opened earlier would leave the late ones out and close less than the reference).
+  const awaiting = total?.awaiting ?? 0;
+  const canOpen = eligible.length > 0 && waiting === null && awaiting === 0 && suggestion === null;
 
   // Nothing to show yet: say what to do (DESIGN §8.1 keeps the one green button on the screen, here inside the guide).
   const relayerLow = sb.config?.relayerLow === true;
@@ -154,15 +170,19 @@ export function ClusterScreen() {
                 <Button
                   onClick={view.cluster.data.roundCounter > 0n ? () => router.push("/round/next") : open}
                   loading={opening ? "confirming" : null}
-                  disabled={eligible.length === 0 || partial}
+                  disabled={!canOpen || partial}
                 >
                   Open round
                 </Button>
               ))}
           </div>
-          {view && !partial && activeRound === 0n && eligible.length === 0 && (
+          {view && !partial && activeRound === 0n && !canOpen && (
             <p className="text-small text-amber-ink" data-testid="eligibility">
-              {waiting !== null ? (
+              {suggestion ? (
+                "Upload the last demo invoice below, then accept it as its debtor."
+              ) : awaiting > 0 ? (
+                <><span className="font-mono tabular-nums">{awaiting}</span> {awaiting === 1 ? "invoice waits" : "invoices wait"} for the debtor&apos;s acceptance below.</>
+              ) : waiting !== null ? (
                 <>Invoices become eligible in <span className="font-mono tabular-nums">{formatCountdown(waiting)}</span></>
               ) : (
                 "No accepted invoice is due yet."
@@ -184,12 +204,12 @@ export function ClusterScreen() {
       )}
 
       {(!view || partial) && <LoadingLedger rows={5} />}
-      {view && !partial && <ClusterBody />}
+      {view && !partial && <ClusterBody suggestion={suggestion} />}
     </Page>
   );
 }
 
-function ClusterBody() {
+function ClusterBody({ suggestion }: { suggestion: DemoInvoice | null }) {
   const sb = useSandbox();
   const view = sb.view!;
   const preferred = sb.signers ? SANDBOX_ROLES.map((r) => sb.signers![r].ops.address as string) : [];
@@ -200,6 +220,11 @@ function ClusterBody() {
     return m ? memberName(m.data) : EM_DASH;
   };
   const cells = debtMatrix(members, view.invoices);
+  // Static rope graph (SPEC "Küme paneli"): one rope per accepted invoice, thickness = what is still outstanding.
+  const ropeNodes = members.map((m) => ({ id: m.address as string, name: memberName(m.data) }));
+  const ropeInvoices: RopeInvoice[] = view.invoices
+    .filter((i) => i.data.status === InvoiceStatus.Accepted)
+    .map((i) => ({ id: i.address, debtor: i.data.debtor, seller: i.data.seller, before: i.data.outstanding, after: i.data.outstanding }));
   const settleTx = findTx(sb.meta, "settle")?.signature ?? null;
 
   const rows: LedgerRow[] = [...view.invoices]
@@ -240,10 +265,11 @@ function ClusterBody() {
       <div className="grid grid-cols-12 gap-6">
         <section aria-labelledby="debt-h" className="col-span-7 flex flex-col gap-4">
           <h2 id="debt-h" className="font-serif text-h2">Who owes whom</h2>
+          <RopeGraph nodes={ropeNodes} invoices={ropeInvoices} cycles={null} playKey={null} />
           <DebtTable names={members.map((m) => memberName(m.data))} cells={cells} />
         </section>
         <div className="col-span-5">
-          <InvoiceUpload />
+          <InvoiceUpload suggested={suggestion} />
         </div>
       </div>
 

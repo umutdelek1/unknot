@@ -14,7 +14,7 @@ const STEPS = [
     title: "Create new cluster",
     text: (c: { companies: number; invoices: number } | null) => (
       <>
-        Registers {c ? <><span className="font-mono tabular-nums">{c.companies}</span> companies and <span className="font-mono tabular-nums">{c.invoices}</span> Peppol BIS 3 UBL compatible invoices</> : "the demo companies and their Peppol BIS 3 UBL compatible invoices"} on-chain. Each debtor accepts its invoices.
+        Registers {c ? <><span className="font-mono tabular-nums">{c.companies}</span> companies and <span className="font-mono tabular-nums">{c.invoices - 1}</span> of the <span className="font-mono tabular-nums">{c.invoices}</span> Peppol BIS 3 UBL compatible invoices</> : "the demo companies and their Peppol BIS 3 UBL compatible invoices"} on-chain. You upload the last one, and its debtor accepts it.
       </>
     ),
   },

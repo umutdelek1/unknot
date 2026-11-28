@@ -6,6 +6,7 @@ import type { Address } from "@solana/kit";
 import { InvoiceStatus, MemberStatus, RoundState, type Invoice, type Keyed, type Member, type MemberRound, type Round } from "@unknot/client";
 import {
   cashUsed,
+  clusterDebt,
   claimAmount,
   daysSinceDue,
   debtMatrix,
@@ -138,4 +139,16 @@ test("eligibility follows the delay and the due date on the chain clock", () => 
   assert.equal(secondsUntilEligible([a], delay, 1_020), null);
   assert.deepEqual(eligibleInvoices(all, delay, null), []);
   assert.equal(secondsUntilEligible(all, delay, null), null);
+});
+
+test("clusterDebt: invoiced → outstanding over accepted invoices (SPEC demo step 5, 199,000 → 128,100)", () => {
+  const invoices = [
+    invoice("i1", "M", "S", 10_000n * EUR, { outstanding: 1_000n * EUR }),
+    invoice("i2", "S", "L", 5_000n * EUR, { outstanding: 0n }),
+    invoice("i3", "L", "M", 2_000n * EUR),
+    invoice("i4", "L", "M", 7_000n * EUR, { status: InvoiceStatus.Vetoed }),
+    invoice("i5", "L", "M", 3_000n * EUR, { status: InvoiceStatus.Created }),
+  ];
+  assert.deepEqual(clusterDebt(invoices), { invoiced: 17_000n * EUR, outstanding: 3_000n * EUR });
+  assert.deepEqual(clusterDebt([]), { invoiced: 0n, outstanding: 0n });
 });

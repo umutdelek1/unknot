@@ -8,6 +8,7 @@ import {
   type Signature,
   type SolanaRpcApi,
 } from "@solana/kit";
+import { fetchInvoices } from "@unknot/client";
 import type { RelayRpc } from "./relay.ts";
 import {
   ATA_PROGRAM,
@@ -24,6 +25,9 @@ export function kitRelayRpc(rpc: Rpc<SolanaRpcApi>): RelayRpc {
     async getBalance(address: Address): Promise<bigint> {
       const { value } = await rpc.getBalance(address, { commitment: COMMITMENT }).send();
       return BigInt(value);
+    },
+    async invoiceCount(cluster: Address): Promise<number> {
+      return (await fetchInvoices(rpc, cluster)).length;
     },
     async simulate(wireBase64: string, relayer: Address): Promise<SimulationOutcome> {
       const keys = decodeTransaction(wireBase64).message.staticAccounts;

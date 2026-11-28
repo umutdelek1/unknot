@@ -403,13 +403,18 @@ export function auditRound(data: AuditData): AuditReport {
     } else if (!data.vault || data.vault.amount === null) {
       rows.push(unknown("vault", "The vault balance could not be read.", context));
     } else {
+      // Anyone can send tokens to a token account, so the vault may hold more than in − out; that surplus is shown,
+      // not judged (security review 2, M-2). Less than in − out would mean a payout the events do not show.
+      const owed = vaultIn - vaultOut;
+      const surplus = data.vault.amount - owed;
       rows.push(
         judge(
           "vault",
           [
             ...context,
-            { text: `In − out = ${formatUnits(vaultIn - vaultOut)}`, ok: vaultIn === vaultOut },
-            { text: `Vault holds ${formatUnits(data.vault.amount)}`, ok: data.vault.amount === vaultIn - vaultOut, link: vaultLink },
+            { text: `In − out = ${formatUnits(owed)}`, ok: vaultIn === vaultOut },
+            { text: `Vault holds ${formatUnits(data.vault.amount)}`, ok: surplus >= 0n, link: vaultLink },
+            ...(surplus > 0n ? [{ text: `${formatUnits(surplus)} received outside deposit_budget (a plain transfer to the vault)`, link: vaultLink }] : []),
           ],
           "The vault did not pay out exactly what it took in.",
         ),

@@ -77,6 +77,18 @@ export function totalOutstanding(invoices: readonly Keyed<Invoice>[]): Outstandi
   return { amount, count, awaiting };
 }
 
+/** The cluster's debt over accepted invoices: what was invoiced and what is still outstanding (chain accounts only). */
+export function clusterDebt(invoices: readonly Keyed<Invoice>[]): { invoiced: bigint; outstanding: bigint } {
+  let invoiced = 0n;
+  let outstanding = 0n;
+  for (const { data: inv } of invoices) {
+    if (inv.status !== InvoiceStatusValue.Accepted) continue;
+    invoiced += inv.amount;
+    outstanding += inv.outstanding;
+  }
+  return { invoiced, outstanding };
+}
+
 /** `cells[d][s]`: what members[d] owes members[s], over accepted invoices. */
 export function debtMatrix(members: readonly Keyed<Member>[], invoices: readonly Keyed<Invoice>[]): bigint[][] {
   const index = new Map(members.map((m, i) => [m.address, i]));

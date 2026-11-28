@@ -21,6 +21,7 @@ import { requireClusterToken } from "../../_lib/cluster-token.ts";
 import { addr, BadRequest, Conflict, errorResponse, json, limited, readJson } from "../../_lib/http.ts";
 import { serverRpc, serverSigner } from "../../_lib/server-env.ts";
 import { singleFlight } from "../../_lib/single-flight.ts";
+import { requireRelayerFloor } from "../../_lib/sandbox-limits.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 60; // seconds; sends and confirms transactions (fits the Vercel Hobby limit)
@@ -49,6 +50,7 @@ export async function POST(req: Request): Promise<Response> {
       const c = account.data;
       if (c.operator !== operator.address) throw new BadRequest("cluster is not run by the sandbox operator");
       if (c.activeRound !== 0n) throw new Conflict("RoundAlreadyActive", `round ${c.activeRound} is still open`);
+      await requireRelayerFloor(async () => (await rpc.getBalance(relayer.address, { commitment: "confirmed" }).send()).value);
 
       const roundId = c.roundCounter + 1n;
       const [round] = await deriveRoundPda(cluster, roundId);

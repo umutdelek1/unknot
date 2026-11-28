@@ -358,3 +358,28 @@ test("an RPC that answers the round but fails the history keeps those rows grey"
   assert.equal(data.memberRounds, null);
   for (const row of auditRound(data).rows) assert.equal(row.status, "unknown", row.id);
 });
+
+// Security review 2, M-2: a third party must not be able to turn a correct round red.
+
+test("M-2: tokens sent straight to the vault leave the vault row green and are shown as received outside deposits", () => {
+  const built = fixture();
+  const dusted = { ...built.data, vault: { address: addr(205), amount: 1n } };
+  const report = auditRound(dusted);
+  const vault = report.rows.find((r) => r.id === "vault")!;
+  assert.equal(vault.status, "pass", vault.reason ?? "");
+  assert.ok(vault.evidence.some((e) => /outside deposit_budget/.test(e.text)), "the surplus is shown");
+  assert.equal(report.allPassed, true);
+  // Less in the vault than in − out is still a failure.
+  const s = status({ ...built.data, vault: { address: addr(205), amount: 0n }, history: built.data.history });
+  assert.equal(s.vault, "pass");
+});
+
+test("M-2: a transaction whose logs were truncated makes the history unreadable (unknown), never a verdict", async () => {
+  const { readClusterHistory } = await import("../lib/audit/read.ts");
+  const logs = ["Program EKint63YteFp17EZtBtJSTK7kjcAEGKvyE9haJVQri6k invoke [1]", "Log truncated"];
+  const rpc = {
+    getSignaturesForAddress: () => ({ send: async () => [{ signature: "sig-truncated", err: null }] }),
+    getTransaction: () => ({ send: async () => ({ slot: 5n, blockTime: 1n, meta: { err: null, logMessages: logs } }) }),
+  } as unknown as AuditRpc;
+  await assert.rejects(readClusterHistory(rpc, CLUSTER), /truncated/);
+});

@@ -20,6 +20,7 @@ import { sendAndConfirm } from "../../_lib/confirm.ts";
 import { errorResponse, json, limited } from "../../_lib/http.ts";
 import { serverRpc, serverSigner, teurcMint } from "../../_lib/server-env.ts";
 import { signClusterToken } from "../../_lib/cluster-token.ts";
+import { CLUSTERS_PER_IP_PER_HOUR, requireRelayerFloor } from "../../_lib/sandbox-limits.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 60; // seconds; sends and confirms transactions (fits the Vercel Hobby limit)
@@ -36,10 +37,11 @@ function randomClusterId(): bigint {
 }
 
 export async function POST(req: Request): Promise<Response> {
-  const blocked = limited(req, "sandbox-cluster", 6);
+  const blocked = limited(req, "sandbox-cluster", 6) ?? limited(req, "sandbox-cluster-hour", CLUSTERS_PER_IP_PER_HOUR, 3_600_000);
   if (blocked) return blocked;
   try {
     const [rpc, operator, relayer] = await Promise.all([serverRpc(), serverSigner("operator"), serverSigner("relayer")]);
+    await requireRelayerFloor(async () => (await rpc.getBalance(relayer.address, { commitment: "confirmed" }).send()).value);
     const mint = teurcMint();
     const clusterId = randomClusterId();
     const [clusterAddress] = await deriveClusterPda(operator.address, clusterId);

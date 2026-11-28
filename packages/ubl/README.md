@@ -22,5 +22,12 @@ The same code runs in browsers (platform `DOMParser`) and in Node (`@xmldom/xmld
 is chosen by the `#dom` import map in `package.json`.
 
 `fixtures/demo/` holds the 10 demo invoices (fictional Belgian companies, marked
-"FICTIONAL DEMO DATA"). Regenerate for a demo day with
+"FICTIONAL DEMO DATA"). All 10 pass the UBL 2.1 Invoice schema, the CEN EN 16931 UBL rules and the
+Peppol BIS Billing 3 rules (OpenPeppol Schematron 2026.11 from phive-rules-peppol 4.7.3) with no error
+and no warning (checked 2026-11-28):
+
+```bash
+scripts/validate-invoice-responses.sh setup
+scripts/validate-invoice-responses.sh packages/ubl/fixtures/demo
+``` Regenerate for a demo day with
 `node scripts/gen-ubl-fixtures.ts --today YYYY-MM-DD`.

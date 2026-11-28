@@ -1,6 +1,7 @@
 // "Create new cluster": init_cluster on the server, five add_member (operator + admin signatures, relayer
-// last), then the 10 demo invoices created with the seller's ops key and accepted with the debtor's ops key
-// (plan section 6b). Every step is reported so the screen can show it.
+// last), then nine of the ten demo invoices created with the seller's ops key and accepted with the debtor's ops
+// key (plan section 6b). The tenth is left for the visitor to upload and accept on screen (demo.ts splitDemo).
+// Every step is reported so the screen can show it.
 
 import type { Address } from "@solana/kit";
 import { vatHash } from "@unknot/ubl";
@@ -17,7 +18,7 @@ import {
   type SandboxState,
 } from "@unknot/client";
 import { addMemberOnServer, createClusterOnServer } from "./api.ts";
-import type { DemoData } from "./demo.ts";
+import { splitDemo, type DemoData } from "./demo.ts";
 import { noteInvoice, recordTx } from "./meta.ts";
 import { sendRelayed, signAndRelay, toUiError, type TxContext } from "./tx.ts";
 import { writeToken } from "./token.ts";
@@ -49,7 +50,7 @@ export function planSteps(demo: DemoData): SetupStep[] {
   return [
     { id: "cluster", label: "Create cluster", status: "pending" },
     ...demo.companies.map((c): SetupStep => ({ id: `member:${c.id}`, label: `Register ${c.name}`, status: "pending" })),
-    ...demo.invoices.map(
+    ...splitDemo(demo).setup.map(
       (inv, i): SetupStep => ({
         id: `invoice:${i}`,
         label: `Invoice ${inv.parsed.invoiceNo}: ${nameOf.get(inv.parsed.sellerVat) ?? inv.parsed.sellerVat} → ${nameOf.get(inv.parsed.buyerVat) ?? inv.parsed.buyerVat}`,
@@ -125,10 +126,11 @@ export async function createSandbox(
     const [address] = await deriveMemberPda(cluster, vatHash(company.vat));
     memberOf.set(company.vat, { role: company.id, address });
   }
+  const toRegister = splitDemo(demo).setup;
   let next = 0;
   const worker = async () => {
-    for (let i = next++; i < demo.invoices.length; i = next++) {
-      const inv = demo.invoices[i]!;
+    for (let i = next++; i < toRegister.length; i = next++) {
+      const inv = toRegister[i]!;
       await run(`invoice:${i}`, async () => {
         const seller = memberOf.get(inv.parsed.sellerVat);
         const debtor = memberOf.get(inv.parsed.buyerVat);

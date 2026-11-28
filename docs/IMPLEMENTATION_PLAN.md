@@ -309,7 +309,7 @@ Sunucu anahtarlarının hiçbiri ayrıca saklanmaz; hepsi deploy cüzdanından (
 
 | Rol | Public adres |
 |---|---|
-| deploy cüzdanı (güncelleme yetkisi) | `Dt4THQxa2W4BW1GGAgxLpuqEkdeXqttLYKQrtxtJeWsX` |
+| deploy cüzdanı (program güncelleme yetkisi artık ayrı anahtarda: `docs/deploy.md`) | `Dt4THQxa2W4BW1GGAgxLpuqEkdeXqttLYKQrtxtJeWsX` |
 | operator | `3dwdP7BbX4sfZw64hvrT4czwWH4S8hYeJEQpf74mrCWG` |
 | solver | `2bDXnB2gds1p9J6LRjRrWzwMhNZGUMC5vECtwisfWQyZ` |
 | relayer | `BJLHPHi8bE9PynsmerMApQPKvK4sJXzhbPd2CuQpsMEK` |

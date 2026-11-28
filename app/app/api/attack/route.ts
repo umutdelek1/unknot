@@ -13,9 +13,11 @@ import { ATTACK_SCENARIOS, stageAttack, type AttackRpc, type AttackScenario } fr
 import { requireClusterToken } from "../_lib/cluster-token.ts";
 import { addr, BadRequest, errorResponse, json, limited, readJson, str } from "../_lib/http.ts";
 import { serverRpc, serverSigner } from "../_lib/server-env.ts";
+import { requireRelayerFloor } from "../_lib/sandbox-limits.ts";
 import { singleFlight } from "../_lib/single-flight.ts";
 
 export const runtime = "nodejs";
+export const maxDuration = 60; // seconds; a recorded attempt waits up to 30 s for confirmation
 export const dynamic = "force-dynamic";
 
 const CLOCK_SYSVAR = "SysvarC1ock11111111111111111111111111111111" as Address;
@@ -81,6 +83,7 @@ export async function POST(req: Request): Promise<Response> {
         serverSigner("relayer"),
         serverSigner("operator"),
       ]);
+      await requireRelayerFloor(async () => (await rpc.getBalance(relayer.address, { commitment: "confirmed" }).send()).value);
       return stageAttack(
         { rpc: kitAttackRpc(rpc), solver, relayer, operator: operator.address },
         { cluster, round, scenario: scenario as AttackScenario, record: body.record === true },

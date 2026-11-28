@@ -22,6 +22,7 @@ import { EM_DASH, formatCountdown, formatUnits, shortKey } from "@/lib/format";
 import {
   cashUsed,
   claimAmount,
+  clusterDebt,
   hex,
   memberName,
   railCurrent,
@@ -184,6 +185,7 @@ export function RoundScreen() {
       )
     : null;
   const ropeNodes = members.map((m) => ({ id: m.address as string, name: memberName(m.data) }));
+  const debt = clusterDebt(view.invoices);
   const sliderBase = liquidityBase({ members: view.members, invoices: view.invoices, round, cluster: view.cluster, settled: thisEvent });
   const cash = settled ? cashUsed(view.memberRounds) : thisPreview ? thisPreview.result.cashUsed : null;
   const fundingLeft = secondsLeft(r.fundingDeadline, sb.now);
@@ -348,6 +350,12 @@ export function RoundScreen() {
                   : <>closed with <span className="font-mono tabular-nums">{formatUnits(cash)}</span> of cash.</>}
               {thisPreview && " Preview from the solver in this browser; it is made again if a budget or an invoice changes before settling."}
             </p>
+            {debt.invoiced > 0n && (
+              <p className="text-small text-ink-muted" data-testid="cluster-debt" data-invoiced={debt.invoiced.toString()} data-outstanding={debt.outstanding.toString()}>
+                Cluster debt: <span className="font-mono tabular-nums">{formatUnits(debt.invoiced)}</span> invoiced →{" "}
+                <span className="font-mono tabular-nums">{formatUnits(debt.outstanding)}</span> still outstanding.
+              </p>
+            )}
           </section>
 
           <RopeGraph

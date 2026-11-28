@@ -3,6 +3,7 @@
 import { toHex } from "@unknot/ubl";
 import { useState } from "react";
 import { Button, InvoiceSlip, UblDropzone } from "@/components/ui";
+import { DEMO_UBL_BASE, type DemoInvoice } from "@/lib/sandbox/demo";
 import { daysSinceDue, memberName } from "@/lib/sandbox/derive";
 import { createInvoice, planUpload, signersOf, UploadError, type UploadPlan } from "@/lib/sandbox/invoices";
 import { toUiError, type UiError } from "@/lib/sandbox/tx";
@@ -15,7 +16,7 @@ type Phase = { name: "idle" } | { name: "plan"; plan: UploadPlan } | { name: "se
  * UBL XML in → parsed by @unknot/ubl → shown as a slip → create_invoice with the seller's ops key (DESIGN §7.13).
  * The slip shows the names the operator registered on chain; what the file writes is shown separately, as unverified.
  */
-export function InvoiceUpload() {
+export function InvoiceUpload({ suggested = null }: { suggested?: DemoInvoice | null }) {
   const sb = useSandbox();
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
   const [error, setError] = useState<UiError | null>(null);
@@ -63,6 +64,26 @@ export function InvoiceUpload() {
         <PlanView plan={phase.plan} now={sb.now} busy={busy} onCreate={() => create(phase.plan)} onCancel={() => setPhase({ name: "idle" })} />
       ) : (
         <>
+          {ready && suggested && phase.name === "idle" && (
+            <div className="flex flex-col gap-3 bg-paper-sunk px-4 py-3 text-small" data-testid="upload-suggestion" data-file={suggested.file}>
+              <p>
+                One demo invoice is left for you: <span className="font-mono">{suggested.parsed.invoiceNo}</span>, a Peppol BIS 3 UBL
+                compatible file. Drop it here, or take it straight from the demo files.
+              </p>
+              <div className="flex items-center gap-4">
+                <Button
+                  variant="secondary"
+                  data-testid="upload-suggested"
+                  onClick={() => void take(new File([suggested.bytes as BlobPart], suggested.file, { type: "application/xml" }))}
+                >
+                  Use {suggested.file}
+                </Button>
+                <a className="underline underline-offset-2" href={`${DEMO_UBL_BASE}/${suggested.file}`} download={suggested.file}>
+                  Download the XML
+                </a>
+              </div>
+            </div>
+          )}
           <UblDropzone key={dropKey} onFile={take} disabled={!ready} />
           {!ready && <p className="text-small text-ink-muted">Create a cluster to upload invoices.</p>}
           {phase.name === "sent" && (

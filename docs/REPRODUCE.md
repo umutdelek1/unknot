@@ -31,9 +31,10 @@ pnpm e2e:local
 ```
 
 Starts `solana-test-validator` with the built program, creates a tEURC test mint, starts the app, and drives it in
-Chromium (Playwright): new cluster, Round 1 (EUR 33,000 closed, no cash), the four Fraud desk attacks (each refused
-with its program error name), Round 2 (EUR 37,900 closed with EUR 15,400 cash), all claims, and the Audit page of both
-rounds (9 checks each). Expected numbers come from `reference-models/demo_expected.json`. At the end the validator and
+Chromium (Playwright): new cluster (nine invoices), upload and acceptance of the tenth UBL invoice, Round 1
+(EUR 33,000 closed, no cash), the four Fraud desk attacks (each refused with its program error name), Round 2
+(EUR 37,900 closed with EUR 15,400 cash), the payout theft after the settlement (WrongPayoutAccount), all claims, the
+settlement notices, and the Audit page of both rounds (9 checks each). Expected numbers come from `reference-models/demo_expected.json`. At the end the validator and
 the server are stopped. It takes about 5 minutes and prints `[e2e] PASSED`.
 
 Options: `pnpm e2e:local -- --no-build` reuses `app/.next`; `SHOTS_DIR=/some/dir pnpm e2e:local` saves screenshots;

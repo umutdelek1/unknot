@@ -15,6 +15,7 @@ import { RelayRejection } from "../../_lib/relay-policy.ts";
 import { serverRpc, serverSigner } from "../../_lib/server-env.ts";
 import { buildSettleTransaction, limitFromMeasurement, SIMULATION_CU_LIMIT } from "../../_lib/settle.ts";
 import { singleFlight } from "../../_lib/single-flight.ts";
+import { requireRelayerFloor } from "../../_lib/sandbox-limits.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 60; // seconds; sends and confirms transactions (fits the Vercel Hobby limit)
@@ -38,6 +39,7 @@ export async function POST(req: Request): Promise<Response> {
       const r = snapshot.round.data;
       if (r.solver !== solver.address) throw new BadRequest("round was not opened with the sandbox solver");
       if (r.state !== RoundState.Funding) throw new Conflict("WrongPhase", "round is not in Funding");
+      await requireRelayerFloor(async () => (await rpc.getBalance(relayer.address, { commitment: "confirmed" }).send()).value);
 
       const plan = planSettlement(snapshot);
       const cluster = address(snapshot.cluster.address);

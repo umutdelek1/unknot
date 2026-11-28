@@ -103,6 +103,7 @@ export type RelayErrorCode =
   | "RATE_LIMITED"
   | "SEND_FAILED"
   | "CLUSTER_TOKEN_INVALID"
+  | "SANDBOX_LIMIT"
   | "NOT_CONFIGURED";
 
 export class RelayRejection extends Error {
@@ -478,6 +479,22 @@ export function relayScopes(decoded: DecodedTransaction, policy: RelayPolicy): s
     }
   }
   return [...scopes];
+}
+
+/** Clusters named by the create_invoice instructions of a transaction, with how many invoices each would get. */
+export function createInvoiceClusters(decoded: DecodedTransaction, policy: RelayPolicy): Map<string, number> {
+  const keys = decoded.message.staticAccounts;
+  const out = new Map<string, number>();
+  for (const ix of decoded.message.instructions) {
+    if (keys[ix.programAddressIndex] !== policy.unknotProgram) continue;
+    const data = bytesOf(ix.data);
+    if (policy.unknotInstructionName(data) !== "CreateInvoice") continue;
+    const pos = (policy.unknotAccountNames(data) ?? []).indexOf("cluster");
+    const accounts = ix.accountIndices ?? [];
+    const cluster = pos >= 0 && pos < accounts.length ? keys[accounts[pos]!] : undefined;
+    if (cluster) out.set(cluster, (out.get(cluster) ?? 0) + 1);
+  }
+  return out;
 }
 
 export interface AttackFailure {

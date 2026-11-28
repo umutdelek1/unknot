@@ -63,6 +63,9 @@ export async function readClusterHistory(rpc: AuditRpc, cluster: Address): Promi
       const tx = await rpc.getTransaction(signature, { encoding: "json", maxSupportedTransactionVersion: 0, commitment: "confirmed" }).send();
       if (tx) {
         if (tx.meta?.err) return null;
+        // The runtime drops log lines past its limit; events may be missing, so the history cannot be trusted
+        // complete (security review 2, M-2): unknown, not a verdict.
+        if (tx.meta?.logMessages?.some((l) => l.startsWith("Log truncated"))) throw new Error(`transaction ${signature} has truncated logs`);
         const events = parseUnknotEvents(tx.meta?.logMessages);
         return { signature, slot: tx.slot, blockTime: tx.blockTime === null ? null : Number(tx.blockTime), events };
       }

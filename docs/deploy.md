@@ -69,7 +69,7 @@ Vercel aynı anda birden çok örnek çalıştırabilir; örnekler bellek payla�
 
 | Mekanizma | Nerede tutulur | İkinci örnekte etki |
 | --- | --- | --- |
-| `/api/sandbox/fund` "tur başına bir kez" | **Zincir**: ops hesaplarının ATA bakiyesi (> 0 ise `AlreadyFunded`) ve `activeRound` | Korunur. Tek açık nokta: iki örnek aynı anda kontrolü geçerse iki kez basılabilir; bu yalnızca değersiz tEURC'dir, kapsam: istek başına üst sınır, IP başına 6/dk |
+| `/api/sandbox/fund` "tur başına bir kez" | **Zincir**: ops hesaplarının ATA bakiyesi (> 0 ise `AlreadyFunded`), kapatılmış ATA'nın geçmişi (`AccountClosed`: relayer kirayı ikinci kez ödemez) ve `activeRound` | Korunur. Tek açık nokta: iki örnek aynı anda kontrolü geçerse iki kez basılabilir; bu yalnızca değersiz tEURC'dir, kapsam: istek başına üst sınır, IP başına 6/dk |
 | Çift tıklama (`singleFlight`: open-round, settle, fund) | Bellek (örnek başına) | Yalnızca ek koruma. Asıl koruma zincirde: ikinci `open_round` `RoundAlreadyActive`, ikinci `settle` `WrongPhase` ile program tarafından reddedilir. Kaybedilen örnek en fazla bir işlem ücreti (yaklaşık 5.000 lamport) öder |
 | IP hız sınırı (`limited`) | Bellek (örnek başına) | Etkin sınır örnek sayısı × değer olur |
 | Küme başına relay sınırı (60/dk) | Bellek (örnek başına) | Aynı şekilde örnek sayısı × 60 |
@@ -77,7 +77,9 @@ Vercel aynı anda birden çok örnek çalıştırabilir; örnekler bellek payla�
 Para kaybı olmaz çünkü:
 
 - Her relay işlemi politika ile sınırlıdır: işlem başına en fazla 0,01 SOL relayer harcaması (`MAX_RELAYER_LAMPORTS_PER_TX`), simülasyon ve statik denetimden geçmeyen işlem imzalanmaz.
-- Relayer bakiyesi 0,5 SOL altına inince relay durur (`RELAYER_LOW_BALANCE`). En kötü durumda sandbox salt-okunur kalır; relayer'a SOL göndermek yeter.
+- Relayer bakiyesi 0,5 SOL altına inince relay **ve relayer'ın ödediği bütün sunucu rotaları** (cluster, add-member, fund, open-round, settle, attack) durur (`RELAYER_LOW_BALANCE`). En kötü durumda sandbox salt-okunur kalır; relayer'a SOL göndermek yeter.
+- Kira geri gelmez (Invoice, Member, MemberRound kapanmaz), bu yüzden ziyaretçi başına harcama sınırlıdır (güvenlik incelemesi 2, H-1 ve M-4): küme başına en fazla 5 üye ve 30 fatura (zincirden sayılır, örnekler arasında geçerli), IP başına saatte en fazla 10 küme, kapatılmış ops ATA'sı faucet'ten yeniden açılmaz.
+- Küme başına relay sınırı yalnızca simülasyondan geçen işlemleri sayar; başkasının kümesini adlandıran başarısız işlemler o kümeyi kilitleyemez (M-1).
 - Faucet yalnızca değersiz devnet tEURC basar; üst sınır üye başına `min(100.000, kalan borç)`.
 - Tüm kurallar (faz, tutar, sıra) programda zorunludur; sunucu bellek durumu bunları gevşetemez.
 

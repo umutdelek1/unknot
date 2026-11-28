@@ -20,6 +20,7 @@ import {
   getAcceptInvoiceInstruction,
   getClaimInstruction,
   getCreateInvoiceInstruction,
+  fetchMaybeInvoice,
   getVetoInvoiceInstruction,
   InvoiceStatus,
   type Invoice,
@@ -30,6 +31,7 @@ import {
 } from "@unknot/client";
 import { attackOnServer } from "./api.ts";
 import { chainNow, type ChainView } from "./chain.ts";
+import type { RoundPhase } from "./derive.ts";
 import { noteInvoice, readMeta, recordTx } from "./meta.ts";
 import { relayAttack, sendRelayed, type TxContext } from "./tx.ts";
 import { signersOf } from "./invoices.ts";
@@ -73,6 +75,25 @@ export const ATTACKS: readonly AttackInfo[] = [
     explanation: { DuplicateInvoice: "This invoice number is already in use." },
   },
 ];
+
+export interface AttackWindow {
+  phase: RoundPhase | null;
+  /** The settle deadline has not passed yet. */
+  settleWindowOpen: boolean;
+  /** The victim of "claim" (company L) has a MemberRound in this round and has not claimed it. */
+  victimUnclaimed: boolean;
+}
+
+/**
+ * When an attempt can show the error it is meant to show (plan 1.4: the time checks come first). All four open once
+ * funding has closed, inside the settle window. Stealing a payout also stays open after the settlement, until the
+ * victim has claimed: that is when there is a payout to steal (SPEC demo step 5, L's €13,500). claim checks the
+ * destination before the phase, so it answers WrongPayoutAccount in either phase.
+ */
+export function attackAvailable(id: AttackId, w: AttackWindow): boolean {
+  if (w.phase === "closed-funding") return w.settleWindowOpen;
+  return id === "claim" && w.phase === "settled" && w.victimUnclaimed;
+}
 
 export interface RoundFigures {
   /** Σ budgets deposited (Round.total_budget). */
@@ -169,6 +190,34 @@ export async function attackOverBudget(c: AttackContext): Promise<AttackOutcome>
 
 const DAY = 86_400;
 
+/**
+ * The fake invoice falls due this many days after the attempt. settle_round checks eligibility before the due date, so
+ * the attempt still answers NotYetEligible; and should the veto miss its 15 s window, the invoice is not due in any
+ * later round of the demo, so the honest solver leaves it out ("not due") and the program would refuse it (NotDue).
+ */
+export const FAKE_INVOICE_DUE_DAYS = 400;
+
+/** Due date of the fake invoice: midnight UTC, FAKE_INVOICE_DUE_DAYS after `now` (a due date is a day). */
+export function fakeInvoiceDueTs(now: number): bigint {
+  return BigInt(Math.floor(now / DAY) * DAY + FAKE_INVOICE_DUE_DAYS * DAY);
+}
+
+/**
+ * Sends the veto up to `attempts` times. A failed send may still have landed (a lost answer), so the chain is asked
+ * after each failure; true once the invoice is Vetoed.
+ */
+export async function vetoUntilDone(veto: () => Promise<unknown>, isVetoed: () => Promise<boolean>, attempts = 3): Promise<boolean> {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      await veto();
+      return true;
+    } catch {
+      if (await isVetoed().catch(() => false)) return true;
+    }
+  }
+  return false;
+}
+
 /** An invoice the delay still keeps out of this round and nobody has vetoed yet. */
 function ineligibleInvoice(view: ChainView): Keyed<Invoice> | null {
   const round = view.round?.data;
@@ -201,8 +250,7 @@ export async function attackIneligible(c: AttackContext): Promise<AttackOutcome>
     const number = `SIM-FAKE-${round.data.id}-${Date.now().toString(36).toUpperCase()}`;
     const key = invKey(number, new Date(now * 1000).getUTCFullYear());
     const [invoice] = await deriveInvoicePda(view.clusterAddress, seller.address, key);
-    // Due a month ago at midnight UTC, like the real invoices (a due date is a day, not a moment).
-    const dueTs = BigInt(Math.floor(now / DAY) * DAY - 30 * DAY);
+    const dueTs = fakeInvoiceDueTs(now);
     const signature = await sendRelayed(c.tx, [
       getCreateInvoiceInstruction({
         sellerOps: c.signers.S2.ops,
@@ -232,21 +280,24 @@ export async function attackIneligible(c: AttackContext): Promise<AttackOutcome>
   } finally {
     if (created && fakeAddress) {
       // The defence: the debtor's admin vetoes the fake invoice inside the delay. Best effort, never hides the result.
-      try {
-        await sendRelayed(c.tx, [
-          getVetoInvoiceInstruction({ debtorAdmin: c.signers.M.admin, debtor: debtor.address, invoice: fakeAddress, cluster: view.clusterAddress }),
-        ]);
-        vetoed = true;
-      } catch {
-        vetoed = false;
-      }
+      const invoice = fakeAddress;
+      vetoed = await vetoUntilDone(
+        () =>
+          sendRelayed(c.tx, [
+            getVetoInvoiceInstruction({ debtorAdmin: c.signers.M.admin, debtor: debtor.address, invoice, cluster: view.clusterAddress }),
+          ]),
+        async () => {
+          const account = await fetchMaybeInvoice(c.tx.rpc, invoice, { commitment: "confirmed" });
+          return account.exists && account.data.status === InvoiceStatus.Vetoed;
+        },
+      );
     }
   }
   const note = !created
     ? "An invoice inside the delay was already on the ledger."
     : vetoed
       ? "Fake invoice, vetoed by its debtor."
-      : "Fake invoice; the veto window had already closed.";
+      : "Fake invoice; the veto window had already closed. It is not due for a year, so no round of this demo can close it.";
   return { ...result, note };
 }
 /** create_invoice again with the very same invoice (same seller, same key): the address is already in use. */

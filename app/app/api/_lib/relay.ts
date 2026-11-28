@@ -8,13 +8,15 @@ import {
   type KeyPairSigner,
   type Signature,
 } from "@solana/kit";
-import { rateLimit } from "./rate-limit.ts";
+import { rateLimit, rateLimitPeek } from "./rate-limit.ts";
+import { MAX_SANDBOX_INVOICES, RELAYER_MIN_BALANCE } from "./sandbox-limits.ts";
 import {
   attackFailure,
   checkAttackShape,
   checkSimulation,
   checkTransactionStatic,
   decodeTransaction,
+  createInvoiceClusters,
   relayScopes,
   RelayRejection,
   type AttackFailure,
@@ -22,11 +24,12 @@ import {
   type SimulationOutcome,
 } from "./relay-policy.ts";
 
-/** Below this balance the relayer stops relaying (plan 6a-6): 0.5 SOL. */
-export const RELAYER_MIN_BALANCE = 500_000_000n;
+export { RELAYER_MIN_BALANCE } from "./sandbox-limits.ts";
 
 export interface RelayRpc {
   getBalance(address: Address): Promise<bigint>;
+  /** Invoice accounts of a cluster on chain, for the sandbox cap (review 2, M-4); no cap when absent. */
+  invoiceCount?(cluster: Address): Promise<number>;
   /** sigVerify off (the relayer has not signed yet), inner instructions on, relayer account returned. */
   simulate(wireBase64: string, relayer: Address): Promise<SimulationOutcome>;
   send(wireBase64: string, options?: { skipPreflight?: boolean }): Promise<Signature>;
@@ -77,17 +80,35 @@ export async function relayTransaction(
   const staticResult = checkTransactionStatic(decoded, policy);
   const attackIndex = options.attack ? checkAttackShape(decoded, policy) : null;
 
-  // Per-cluster limit (plan 6a-6), on top of the per-IP limit in the route.
+  // Per-cluster limit (plan 6a-6), on top of the per-IP limit in the route. A full cluster is refused before
+  // simulation; a transaction counts against its clusters only once it has passed the simulation (below), so anyone
+  // naming somebody else's cluster in transactions that fail cannot use up that cluster's budget (review 2, M-1).
   const limit = options.clusterLimitPerMinute ?? relayClusterLimitPerMinute();
-  for (const scope of relayScopes(decoded, policy)) {
-    const r = rateLimit(`relay-scope:${scope}`, limit, 60_000);
-    if (!r.ok) {
-      throw new RelayRejection(
-        "RATE_LIMITED",
-        `Too many relayed transactions for this cluster; try again in ${r.retryAfterS} s.`,
-        429,
-        { scope, retryAfterS: r.retryAfterS },
-      );
+  const scopes = relayScopes(decoded, policy);
+  const overLimit = (count: typeof rateLimit) => {
+    for (const scope of scopes) {
+      const r = count(`relay-scope:${scope}`, limit, 60_000);
+      if (!r.ok) {
+        throw new RelayRejection(
+          "RATE_LIMITED",
+          `Too many relayed transactions for this cluster; try again in ${r.retryAfterS} s.`,
+          429,
+          { scope, retryAfterS: r.retryAfterS },
+        );
+      }
+    }
+  };
+  overLimit(rateLimitPeek);
+
+  // Invoice rent is never paid back (Invoice accounts are never closed), so a sandbox cluster holds a bounded number
+  // of invoices (review 2, M-4). Counted on chain, so the cap holds across server instances. A recorded attack
+  // creates nothing.
+  if (attackIndex === null && deps.rpc.invoiceCount) {
+    for (const [cluster, adding] of createInvoiceClusters(decoded, policy)) {
+      const have = await deps.rpc.invoiceCount(cluster as Address);
+      if (have + adding > MAX_SANDBOX_INVOICES) {
+        throw new RelayRejection("SANDBOX_LIMIT", `a sandbox cluster holds at most ${MAX_SANDBOX_INVOICES} invoices`, 409, { cluster, have });
+      }
     }
   }
 
@@ -124,6 +145,8 @@ export async function relayTransaction(
   } else {
     relayerSpend = checkSimulation(decoded, staticResult, before, sim, policy).relayerSpend;
   }
+
+  overLimit(rateLimit);
 
   // The relayer always signs last, over exactly the bytes that were checked.
   const signed = await signTransaction([deps.relayer.keyPair], decoded.transaction);

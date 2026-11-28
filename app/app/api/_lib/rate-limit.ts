@@ -30,6 +30,14 @@ export function rateLimit(
   return { ok: bucket.count <= limit, retryAfterS };
 }
 
+/** Like rateLimit, without counting: ok while the current window still has room for one more. */
+export function rateLimitPeek(key: string, limit: number, windowMs: number, now: number = Date.now()): RateLimitResult {
+  const bucket = buckets.get(key);
+  if (!bucket || now - bucket.windowStart >= windowMs) return { ok: true, retryAfterS: 0 };
+  const retryAfterS = Math.max(1, Math.ceil((bucket.windowStart + windowMs - now) / 1000));
+  return { ok: bucket.count < limit, retryAfterS };
+}
+
 /** Client IP as seen behind Vercel / a reverse proxy; "unknown" when absent. */
 export function clientIp(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for");
