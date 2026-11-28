@@ -49,10 +49,8 @@ import {
 } from "@solana/kit";
 import { getCreateAccountInstruction, getTransferSolInstruction } from "@solana-program/system";
 import {
-  getCreateAssociatedTokenIdempotentInstructionAsync,
   getInitializeMint2Instruction,
   getMintSize,
-  getMintToInstruction,
   TOKEN_PROGRAM_ADDRESS as SPL_TOKEN,
 } from "@solana-program/token";
 import {
@@ -184,7 +182,7 @@ async function waitForChainTime(t: bigint): Promise<void> {
 
 // Route handlers, imported after the environment is set.
 type Handler = (request: Request) => Promise<Response>;
-let routes: { cluster: Handler; addMember: Handler; relay: Handler; openRound: Handler; settle: Handler };
+let routes: { cluster: Handler; addMember: Handler; relay: Handler; openRound: Handler; settle: Handler; fund: Handler };
 let relayerAddress: Address;
 const relayerPlaceholder = (a: Address) => createNoopSigner(a);
 
@@ -292,6 +290,7 @@ test("sandbox end to end on a local validator: two demo rounds through the API r
     relay: (await import("../app/api/relay/route.ts")).POST,
     openRound: (await import("../app/api/operator/open-round/route.ts")).POST,
     settle: (await import("../app/api/solver/settle/route.ts")).POST,
+    fund: (await import("../app/api/sandbox/fund/route.ts")).POST,
   };
 
   // ---- cluster (POST /api/sandbox/cluster: operator signs, relayer pays), browser keys, add_member ----
@@ -492,20 +491,39 @@ test("sandbox end to end on a local validator: two demo rounds through the API r
     { InstructionError: [0, { Custom: 6026 }] },
   );
 
-  // Round 2: the faucet funds the ops keys with the reference budgets.
+  // Round 2: POST /api/sandbox/fund mints the budgets into the ops keys' token accounts. Omitting `budgets` asks the
+  // server for its chain-derived default (10% of each member's remaining debt): it must equal the reference budgets.
   const budgets = Object.fromEntries(
     SANDBOX_ROLES.map((r) => [r, BigInt(demo.round2.budgets_eur[r]) * EUR]),
   ) as Record<SandboxRole, bigint>;
-  for (const role of SANDBOX_ROLES) {
-    if (budgets[role] === 0n) continue;
-    const owner = keys[role].ops.address;
-    const [ata] = await deriveAta(owner, mint.signer.address);
-    await sendDirect(faucet.signer, [
-      await getCreateAssociatedTokenIdempotentInstructionAsync({ payer: faucet.signer, owner, mint: mint.signer.address }),
-      getMintToInstruction({ mint: mint.signer.address, token: ata, mintAuthority: faucet.signer, amount: budgets[role] }),
-    ]);
+  const fromIp = { "x-forwarded-for": "198.51.100.77" };
+  const noFundToken = await call(routes.fund, { cluster }, fromIp);
+  assert.equal(noFundToken.status, 401);
+  assert.equal(noFundToken.json.error, "CLUSTER_TOKEN_INVALID");
+  // Above the cap (L owes nothing after round 1), a fraction of a cent, a stranger: refused, nothing minted.
+  const asFund = { ...token, ...fromIp };
+  for (const budgets of [{ [member.L]: String(10_000n) }, { [member.M]: "10001" }, { [attacker]: "10000" }, { [member.M]: String(85_001n * EUR) } /* M still owes €85,000 */]) {
+    const refusedFund = await call(routes.fund, { cluster, budgets }, asFund);
+    assert.equal(refusedFund.status, 400, JSON.stringify(refusedFund.json));
   }
-  const r2 = await runRound(2n, budgets, ["M"]);
+  for (const role of SANDBOX_ROLES) {
+    const [ata] = await deriveAta(keys[role].ops.address, mint.signer.address);
+    assert.equal((await rpc.getAccountInfo(ata).send()).value, null, `nothing minted for ${role} by a refused request`);
+  }
+  const funded = await call(routes.fund, { cluster }, asFund);
+  assert.equal(funded.status, 200, JSON.stringify(funded.json));
+  assert.equal(funded.json.round, "2");
+  assert.equal(funded.json.total, String(BigInt(demo.round2.vault_in_eur) * EUR));
+  for (const role of SANDBOX_ROLES) {
+    const [ata] = await deriveAta(keys[role].ops.address, mint.signer.address);
+    const held = budgets[role] === 0n ? null : BigInt((await rpc.getTokenAccountBalance(ata).send()).value.amount);
+    assert.equal(held, budgets[role] === 0n ? null : budgets[role], `ops account of ${role}`);
+  }
+  // Once per round: the accounts hold the budgets, so a second request is refused by name.
+  const fundedAgain = await call(routes.fund, { cluster }, { ...token, "x-forwarded-for": "198.51.100.78" }); // the per-IP limit is 6 a minute
+  assert.equal(fundedAgain.status, 409);
+  assert.equal(fundedAgain.json.error, "AlreadyFunded");
+  const r2 = await runRound(2n, budgets, ["M"]); // M's MemberRound is prefunded (security review 1, H-1)
   assert.equal(r2.settled.closed, String(BigInt(demo.round2.closed_eur) * EUR));
   const balance = async (a: Address) => BigInt((await rpc.getTokenAccountBalance(a).send()).value.amount);
   assert.equal(await balance(r2.vault), BigInt(demo.round2.vault_in_eur) * EUR);

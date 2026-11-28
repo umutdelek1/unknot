@@ -2,7 +2,7 @@
 
 // DESIGN §8.1. The cluster: outstanding debt as the big figure, five account cards, who owes whom, the ledger of
 // every invoice, upload and the debtor's desk. Every figure is computed from chain accounts.
-// (The rope graph and the animated closing belong to the round screen work; the static debt table stands in here.)
+// (The rope graph and the animated closing live on the round screen; the static debt table stands in here.)
 
 import { InvoiceStatus, SANDBOX_ROLES } from "@unknot/client";
 import { useRouter } from "next/navigation";
@@ -127,7 +127,12 @@ export function ClusterScreen() {
               (activeRound !== 0n ? (
                 <Button onClick={() => router.push("/round")}>Go to round {activeRound.toString()}</Button>
               ) : (
-                <Button onClick={open} loading={opening ? "confirming" : null} disabled={eligible.length === 0 || creating}>
+                // The first round opens at once (no cash). Later rounds go through the budgets screen.
+                <Button
+                  onClick={view.cluster.data.roundCounter > 0n ? () => router.push("/round/next") : open}
+                  loading={opening ? "confirming" : null}
+                  disabled={eligible.length === 0 || creating}
+                >
                   Open round
                 </Button>
               ))}

@@ -14,5 +14,7 @@ export * from "./createInvoice.ts";
 export * from "./depositBudget.ts";
 export * from "./initCluster.ts";
 export * from "./openRound.ts";
+export * from "./reduceInvoice.ts";
+export * from "./setOpsKey.ts";
 export * from "./settleRound.ts";
 export * from "./vetoInvoice.ts";

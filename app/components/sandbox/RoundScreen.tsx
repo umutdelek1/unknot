@@ -4,7 +4,16 @@
 // budgets and the single green action of the moment: Settle in one transaction, then the claims.
 // open_round → deposit_budget for every member (0 included, automatic) → Solve (browser) → Settle (server, solver key) → Claim.
 
-import { RoundState, type Keyed, type Member, type MemberRound, type SettlementPlan } from "@unknot/client";
+import {
+  decomposeCycles,
+  InvoiceStatus,
+  RoundState,
+  type Keyed,
+  type Member,
+  type MemberRound,
+  type RoundSettledEvent,
+  type SettlementPlan,
+} from "@unknot/client";
 import type { Address } from "@solana/kit";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -21,11 +30,14 @@ import {
   sortMembers,
 } from "@/lib/sandbox/derive";
 import { findTx } from "@/lib/sandbox/meta";
-import { abortExpiredRound, claimFor, depositZeroBudgets, membersToFund, settle, solvePreview } from "@/lib/sandbox/round";
+import { liquidityBase } from "@/lib/sandbox/liquidity";
+import { abortExpiredRound, claimFor, depositBudgets, fetchSettledEvent, membersToFund, settle, solvePreview } from "@/lib/sandbox/round";
 import { toUiError, type UiError } from "@/lib/sandbox/tx";
 import { SANDBOX_ROLES } from "@unknot/client";
 import { CountingAmount } from "./CountingAmount";
+import { LiquiditySlider } from "./LiquiditySlider";
 import { Notice } from "./Notice";
+import { RopeGraph, type RopeInvoice } from "./RopeGraph";
 import { useSandbox } from "./SandboxProvider";
 
 type Busy = null | "fund" | "solve" | "settle" | "claim" | "abort";
@@ -40,23 +52,52 @@ export function RoundScreen() {
   const [error, setError] = useState<UiError | null>(null);
   const [retry, setRetry] = useState(0);
   const funded = useRef<string | null>(null);
+  // The closing: RoundSettled of this round, and whether the rope graph is still playing it. The big figure counts up and
+  // the logo's knot opens only when the graph has finished.
+  const [event, setEvent] = useState<RoundSettledEvent | null>(null);
+  const [animating, setAnimating] = useState(false);
   // Synchronous guard: a second click before React re-renders the disabled button sends nothing.
   const inFlight = useRef(false);
 
   const phase = round ? roundPhase(round.data, sb.now) : null;
 
-  // Funding is automatic: every member without a MemberRound deposits 0, once per round.
+  // Funding is automatic: every member without a MemberRound deposits what its ops account holds (0 in round 1), once per round.
   useEffect(() => {
     if (!view || !round || phase !== "funding" || !sb.signers || !sb.tx) return;
     if (membersToFund(view).length === 0 || funded.current === `${round.address}:${retry}`) return;
     funded.current = `${round.address}:${retry}`;
     setBusy("fund");
     setError(null);
-    depositZeroBudgets(sb.tx, view, sb.signers)
+    depositBudgets(sb.tx, view, sb.signers)
       .then(() => sb.refresh())
       .catch((e: unknown) => setError(toUiError(e)))
       .finally(() => setBusy(null));
   }, [view, round, phase, sb, retry]);
+
+  // RoundSettled of the settled round, read from the settle transaction's logs (a reload scans the round's signatures).
+  const settledAddress = round && round.data.state === RoundState.Settled ? round.address : null;
+  const settleSig = settledAddress ? (findTx(sb.meta, "settle", settledAddress)?.signature ?? null) : null;
+  useEffect(() => {
+    if (!settledAddress || !sb.rpc || event?.round === settledAddress) return;
+    const rpc = sb.rpc;
+    let live = true;
+    (async () => {
+      for (let attempt = 0; attempt < 4 && live; attempt++) {
+        const found = await fetchSettledEvent(rpc, settledAddress, settleSig).catch(() => null);
+        if (found) return live && setEvent(found);
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+      if (live) {
+        // Unreadable: show the settled state as it is on chain, without the animation.
+        setAnimating(false);
+        sb.setClosing(false);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settledAddress, sb.rpc, settleSig, event?.round]);
 
   if (!sb.ready) return <Page><LoadingLedger rows={4} /></Page>;
   if (!sb.cluster || sb.missing) {
@@ -92,6 +133,35 @@ export function RoundScreen() {
   });
 
   const closed = settled ? r.totalX : thisPreview ? thisPreview.result.closed : null;
+  const thisEvent = event && event.round === round.address ? event : null;
+  // The graph plays the closing once the event is known, only for a settlement this page watched happen.
+  const playKey = settled && animating && thisEvent ? round.address : null;
+  const figure = settled && animating ? 0n : closed;
+
+  const prev = new Map((thisEvent?.invoices ?? []).map((i) => [i.invoice as string, i]));
+  const ropeInvoices: RopeInvoice[] = view.invoices
+    .filter((i) => i.data.status === InvoiceStatus.Accepted)
+    .map((i) => {
+      const e = prev.get(i.address);
+      return {
+        id: i.address,
+        debtor: i.data.debtor,
+        seller: i.data.seller,
+        before: e ? e.prevOutstanding : i.data.outstanding,
+        after: e ? e.prevOutstanding - e.x : i.data.outstanding,
+      };
+    });
+  const partiesOf = new Map(view.invoices.map((i) => [i.address as string, i.data]));
+  const cycles = thisEvent
+    ? decomposeCycles(
+        thisEvent.invoices.flatMap((e) => {
+          const inv = partiesOf.get(e.invoice);
+          return inv ? [{ invoice: e.invoice, debtor: inv.debtor, seller: inv.seller, x: e.x }] : [];
+        }),
+      )
+    : null;
+  const ropeNodes = members.map((m) => ({ id: m.address as string, name: memberName(m.data) }));
+  const sliderBase = liquidityBase({ members: view.members, invoices: view.invoices, round, cluster: view.cluster, settled: thisEvent });
   const cash = settled ? cashUsed(view.memberRounds) : thisPreview ? thisPreview.result.cashUsed : null;
   const fundingLeft = secondsLeft(r.fundingDeadline, sb.now);
   const settleLeft = secondsLeft(r.settleDeadline, sb.now);
@@ -131,8 +201,16 @@ export function RoundScreen() {
 
   const settleNow = () =>
     run("settle", async () => {
-      await settle(view.clusterAddress, round.address, sb.now);
-      await sb.refresh();
+      setAnimating(true);
+      sb.setClosing(true);
+      try {
+        await settle(view.clusterAddress, round.address, sb.now);
+        await sb.refresh();
+      } catch (e) {
+        setAnimating(false);
+        sb.setClosing(false);
+        throw e;
+      }
     });
 
   const claimOne = (m: Keyed<Member>) =>
@@ -179,7 +257,7 @@ export function RoundScreen() {
           <header className="flex items-start justify-between gap-6">
             <div>
               <h1 className="font-serif text-h1">
-                Round <span className="font-mono tabular-nums text-h2" data-testid="round-id">{r.id.toString()}</span>
+                Round <span className="font-mono tabular-nums text-h2" data-testid="round-id" data-round={round.address}>{r.id.toString()}</span>
               </h1>
               <p className="mt-1 text-body" data-testid="round-status">
                 {phase === "funding" && (
@@ -205,7 +283,7 @@ export function RoundScreen() {
           </header>
 
           <section aria-label="Result">
-            <p className="font-serif text-display opsz-display figures"><CountingAmount units={closed} /></p>
+            <p className="font-serif text-display opsz-display figures"><CountingAmount units={figure} /></p>
             <p className="text-body text-ink-muted" data-testid="figure-caption">
               {closed === null
                 ? settled || aborted ? "nothing was closed." : "Run Solve to see what this round would close."
@@ -215,6 +293,17 @@ export function RoundScreen() {
               {thisPreview && " Preview from the solver in this browser; nothing is written yet."}
             </p>
           </section>
+
+          <RopeGraph
+            nodes={ropeNodes}
+            invoices={ropeInvoices}
+            cycles={cycles}
+            playKey={playKey}
+            onPlayed={() => {
+              setAnimating(false);
+              sb.setClosing(false);
+            }}
+          />
 
           <Notice error={error} />
           {busy === "fund" && <p className="text-small text-ink-muted" role="status">Depositing budgets for every member (€0 where a member brings none)…</p>}
@@ -233,6 +322,8 @@ export function RoundScreen() {
             claimTx={(mr) => findTx(sb.meta, "claim", mr.address)?.signature ?? null}
             depositTx={(mr) => findTx(sb.meta, "deposit", mr.address)?.signature ?? null}
           />
+
+          <LiquiditySlider key={round.address} base={sliderBase} />
 
           {settled && unclaimed.length === 0 && members.length > 0 && (
             <div className="flex items-center gap-4">

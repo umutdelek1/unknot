@@ -61,6 +61,8 @@ import {
   getDepositBudgetInstructionAsync,
   getInitClusterInstructionAsync,
   getOpenRoundInstruction,
+  getReduceInvoiceInstruction,
+  getSetOpsKeyInstruction,
   getSettleRoundInstruction,
   getVetoInvoiceInstruction,
   parseAbortRoundInstruction,
@@ -71,6 +73,8 @@ import {
   parseDepositBudgetInstruction,
   parseInitClusterInstruction,
   parseOpenRoundInstruction,
+  parseReduceInvoiceInstruction,
+  parseSetOpsKeyInstruction,
   parseSettleRoundInstruction,
   parseVetoInvoiceInstruction,
   type AbortRoundInput,
@@ -89,8 +93,12 @@ import {
   type ParsedDepositBudgetInstruction,
   type ParsedInitClusterInstruction,
   type ParsedOpenRoundInstruction,
+  type ParsedReduceInvoiceInstruction,
+  type ParsedSetOpsKeyInstruction,
   type ParsedSettleRoundInstruction,
   type ParsedVetoInvoiceInstruction,
+  type ReduceInvoiceInput,
+  type SetOpsKeyInput,
   type SettleRoundInput,
   type VetoInvoiceInput,
 } from "../instructions/index.ts";
@@ -343,8 +351,10 @@ export const UnknotInstruction = {
   5: "DepositBudget",
   6: "InitCluster",
   7: "OpenRound",
-  8: "SettleRound",
-  9: "VetoInvoice",
+  8: "ReduceInvoice",
+  9: "SetOpsKey",
+  10: "SettleRound",
+  11: "VetoInvoice",
   AbortRound: 0,
   AcceptInvoice: 1,
   AddMember: 2,
@@ -353,8 +363,10 @@ export const UnknotInstruction = {
   DepositBudget: 5,
   InitCluster: 6,
   OpenRound: 7,
-  SettleRound: 8,
-  VetoInvoice: 9,
+  ReduceInvoice: 8,
+  SetOpsKey: 9,
+  SettleRound: 10,
+  VetoInvoice: 11,
 } as const;
 
 export type UnknotInstruction = (typeof UnknotInstruction)[Exclude<
@@ -458,6 +470,28 @@ export function identifyUnknotInstruction(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([197, 146, 255, 91, 202, 146, 222, 200]),
+      ),
+      0,
+    )
+  ) {
+    return UnknotInstruction.ReduceInvoice;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([207, 193, 243, 17, 52, 110, 46, 230]),
+      ),
+      0,
+    )
+  ) {
+    return UnknotInstruction.SetOpsKey;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([40, 101, 18, 1, 31, 129, 52, 77]),
       ),
       0,
@@ -509,6 +543,12 @@ export type ParsedUnknotInstruction<
   | ({
       instructionType: typeof UnknotInstruction.OpenRound;
     } & ParsedOpenRoundInstruction<TProgram>)
+  | ({
+      instructionType: typeof UnknotInstruction.ReduceInvoice;
+    } & ParsedReduceInvoiceInstruction<TProgram>)
+  | ({
+      instructionType: typeof UnknotInstruction.SetOpsKey;
+    } & ParsedSetOpsKeyInstruction<TProgram>)
   | ({
       instructionType: typeof UnknotInstruction.SettleRound;
     } & ParsedSettleRoundInstruction<TProgram>)
@@ -575,6 +615,20 @@ export function parseUnknotInstruction<TProgram extends string>(
       return {
         instructionType: UnknotInstruction.OpenRound,
         ...parseOpenRoundInstruction(instruction),
+      };
+    }
+    case UnknotInstruction.ReduceInvoice: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: UnknotInstruction.ReduceInvoice,
+        ...parseReduceInvoiceInstruction(instruction),
+      };
+    }
+    case UnknotInstruction.SetOpsKey: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: UnknotInstruction.SetOpsKey,
+        ...parseSetOpsKeyInstruction(instruction),
       };
     }
     case UnknotInstruction.SettleRound: {
@@ -659,6 +713,15 @@ export type UnknotPluginInstructions = {
     input: MakeOptional<OpenRoundInput, "payer">,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getOpenRoundInstruction> & SelfPlanAndSendFunctions;
+  reduceInvoice: (
+    input: ReduceInvoiceInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getReduceInvoiceInstruction> &
+    SelfPlanAndSendFunctions;
+  setOpsKey: (
+    input: SetOpsKeyInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getSetOpsKeyInstruction> & SelfPlanAndSendFunctions;
   settleRound: (
     input: SettleRoundInput,
     config?: { programAddress?: Address | HasAddress },
@@ -780,6 +843,22 @@ export function unknotProgram(
                     instructionConfig?.programAddress ?? config.programAddress,
                 },
               ),
+            ),
+          reduceInvoice: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getReduceInvoiceInstruction(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          setOpsKey: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getSetOpsKeyInstruction(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
             ),
           settleRound: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(

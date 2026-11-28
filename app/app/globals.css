@@ -152,3 +152,73 @@
   mask-position: top left, bottom left;
   mask-size: 16px 8px, 100% calc(100% - 8px);
 }
+
+/*
+ * §7.8 rope graph. Closing ink: the green rope is drawn over the ink one from end to end (pathLength is 1, so the dash
+ * is one whole rope). Duration and start delay come from the component, which staggers the ropes of a cycle.
+ * React Flow's base sheet draws nothing else: no background, no grid, no controls.
+ */
+.rope-ink {
+  stroke-dasharray: 1;
+  animation: rope-ink var(--rope-ink-ms, 500ms) ease-in-out var(--rope-ink-delay, 0ms) both;
+}
+@keyframes rope-ink {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rope-ink {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
+.react-flow {
+  --xy-background-color-default: transparent;
+  background: transparent;
+}
+.react-flow .react-flow__attribution {
+  background: transparent;
+  color: var(--color-ink-faint);
+  font-size: 0.6875rem;
+}
+.react-flow__attribution a {
+  color: inherit;
+}
+
+/* §7.9 liquidity slider: a 1 px ink rail and a 14 px solid square handle. */
+.liquidity-range {
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.liquidity-range::-webkit-slider-runnable-track {
+  height: 1px;
+  background: var(--color-ink);
+}
+.liquidity-range::-moz-range-track {
+  height: 1px;
+  background: var(--color-ink);
+}
+.liquidity-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-ink);
+}
+.liquidity-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-ink);
+}

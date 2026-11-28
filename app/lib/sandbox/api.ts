@@ -92,6 +92,15 @@ export const addMemberOnServer = (token: string, req: MemberRequest) =>
 export const openRoundOnServer = (token: string, cluster: Address) =>
   call<{ signature: string; round: Address; roundId: string }>("POST", "/api/operator/open-round", { cluster }, { [TOKEN_HEADER]: token });
 
+export interface FundResult {
+  round: string;
+  total: string;
+  minted: { member: Address; opsKey: Address; account: Address; amount: string; signature: string }[];
+}
+/** tEURC faucet for the next round: `budgets` maps member address → base units (decimal string). */
+export const fundOnServer = (token: string, cluster: Address, budgets: Record<string, string>) =>
+  call<FundResult>("POST", "/api/sandbox/fund", { cluster, budgets }, { [TOKEN_HEADER]: token });
+
 export const settleOnServer = (round: Address) =>
   call<{ signature: string; closed: string; cashUsed: string }>("POST", "/api/solver/settle", { round });
 

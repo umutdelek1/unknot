@@ -42,6 +42,9 @@ export interface Sandbox {
   ready: boolean;
   meta: Meta | null;
   refresh: (refreshMembers?: boolean) => Promise<void>;
+  /** True while the closing animation of the rope graph plays: the logo's knot opens only when it has finished. */
+  closing: boolean;
+  setClosing: (closing: boolean) => void;
   /** Switch to a cluster that was just created (keys, token, cluster). */
   adopt: (result: ClusterHandle) => void;
 }
@@ -65,6 +68,7 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
   const [slow, setSlow] = useState(false);
   const [missing, setMissing] = useState(false);
   const [tick, setTick] = useState(0);
+  const [closing, setClosing] = useState(false);
 
   const rpc = useMemo(() => (typeof window === "undefined" ? null : browserRpc()), []);
   const viewRef = useRef<ChainView | null>(null);
@@ -184,6 +188,8 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
     ready,
     meta,
     refresh,
+    closing,
+    setClosing,
     adopt,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

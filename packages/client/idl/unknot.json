@@ -647,6 +647,77 @@
       ]
     },
     {
+      "name": "reduce_invoice",
+      "docs": [
+        "11. The seller's ops key lowers an invoice's outstanding amount while no",
+        "round is active (Should)."
+      ],
+      "discriminator": [
+        197,
+        146,
+        255,
+        91,
+        202,
+        146,
+        222,
+        200
+      ],
+      "accounts": [
+        {
+          "name": "seller_ops",
+          "signer": true
+        },
+        {
+          "name": "seller"
+        },
+        {
+          "name": "invoice",
+          "writable": true
+        },
+        {
+          "name": "cluster"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "set_ops_key",
+      "docs": [
+        "12. The member's admin key replaces its ops key (Should)."
+      ],
+      "discriminator": [
+        207,
+        193,
+        243,
+        17,
+        52,
+        110,
+        46,
+        230
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "member",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "new_ops_key",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "settle_round",
       "docs": [
         "7. The round's solver closes the round in one transaction.",

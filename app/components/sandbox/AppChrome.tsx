@@ -28,8 +28,8 @@ export function AppChrome({ children }: { children: ReactNode }) {
         clusterName={sb.cluster ? shortKey(sb.cluster) : null}
         network={sb.config?.network ?? "devnet"}
         chainTime={sb.view?.chainTime ?? null}
-        // The knot opens again every time a round has settled.
-        untieKey={round && round.state === RoundState.Settled ? Number(round.id) : 0}
+        // The knot opens again every time a round has settled (after the closing animation of the rope graph).
+        untieKey={!sb.closing && round && round.state === RoundState.Settled ? Number(round.id) : 0}
         verifiedHref={sb.cluster ? explorerAddressUrl(sb.cluster) : undefined}
       />
       <nav aria-label="Screens" className="mx-auto max-w-page px-6 pt-4">

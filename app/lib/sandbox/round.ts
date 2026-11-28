@@ -1,7 +1,7 @@
 // Round actions: open (server, operator), deposit_budget for every member (browser, ops keys, 0 included),
 // solve in the browser, settle (server, solver), claim (anyone; the relayer is the only signer).
 
-import type { Address } from "@solana/kit";
+import { getBase64Encoder, type Address, type Signature } from "@solana/kit";
 import {
   deriveAta,
   deriveMemberRoundPda,
@@ -10,16 +10,19 @@ import {
   getAbortRoundInstruction,
   getClaimInstruction,
   getDepositBudgetInstruction,
+  parseRoundSettled,
   planSettlement,
+  tokenAccountAmount,
   ASSOCIATED_TOKEN_PROGRAM_ADDRESS,
   type Keyed,
   type Member,
   type MemberSigners,
   type Round,
+  type RoundSettledEvent,
   type SandboxRole,
   type SettlementPlan,
 } from "@unknot/client";
-import { openRoundOnServer, settleOnServer } from "./api.ts";
+import { ApiError, fundOnServer, openRoundOnServer, settleOnServer } from "./api.ts";
 import type { BrowserRpc, ChainView } from "./chain.ts";
 import { chainNow } from "./chain.ts";
 import { recordTx } from "./meta.ts";
@@ -39,12 +42,38 @@ export function membersToFund(view: ChainView): Keyed<Member>[] {
   return view.members.filter((m) => !funded.has(m.address));
 }
 
+/** What each member's ops key holds in the cluster's token (0 when it has no token account yet). Keyed by member address. */
+export async function opsBalances(rpc: BrowserRpc, view: ChainView): Promise<Map<Address, bigint>> {
+  const { mint, tokenProgram } = view.cluster.data;
+  const accounts = await Promise.all(view.members.map(async (m) => (await deriveAta(m.data.opsKey, mint, tokenProgram))[0]));
+  if (accounts.length === 0) return new Map();
+  const { value } = await rpc.getMultipleAccounts(accounts, { encoding: "base64", commitment: "confirmed" }).send();
+  const b64 = getBase64Encoder();
+  return new Map(view.members.map((m, i) => [m.address, value[i] ? tokenAccountAmount(new Uint8Array(b64.encode(value[i]!.data[0]))) : 0n]));
+}
+
 /**
- * deposit_budget with amount 0 for every member that has none yet (a member without a budget still gets a
- * MemberRound, otherwise its invoices cannot enter the round). One relayed transaction per member, in parallel.
- * Zero needs no token account: `source` is left out.
+ * Funds the next round: asks the faucet to mint each member's budget into its ops-key token account (a round-1
+ * style all-zero request mints nothing). An earlier request for this round (AlreadyFunded) is not an error: the
+ * round then deposits what the accounts already hold.
  */
-export async function depositZeroBudgets(
+export async function fundBudgets(token: string, cluster: Address, budgets: ReadonlyMap<Address, bigint>): Promise<void> {
+  const wanted = Object.fromEntries([...budgets].filter(([, v]) => v > 0n).map(([k, v]) => [k, v.toString()]));
+  if (Object.keys(wanted).length === 0) return;
+  try {
+    await fundOnServer(token, cluster, wanted);
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "AlreadyFunded") return;
+    throw e;
+  }
+}
+
+/**
+ * deposit_budget for every member that has no MemberRound yet: the whole balance of its ops-key token account
+ * (Round 1: nothing, so 0). A member without a budget still gets a MemberRound, otherwise its invoices cannot enter
+ * the round; zero needs no token account, so `source` is left out. One relayed transaction per member, in parallel.
+ */
+export async function depositBudgets(
   ctx: TxContext,
   view: ChainView,
   signers: Record<SandboxRole, MemberSigners>,
@@ -53,11 +82,14 @@ export async function depositZeroBudgets(
   if (!round) throw new Error("no round to fund");
   const { mint, tokenProgram } = view.cluster.data;
   const vault = await deriveVaultAddress(round.address, mint, tokenProgram);
+  const balances = await opsBalances(ctx.rpc, view);
   const results = await Promise.allSettled(
     membersToFund(view).map(async (member) => {
       const s = signersOf(member, signers);
       if (!s) throw new Error("This browser does not hold the keys of this cluster.");
+      const amount = balances.get(member.address) ?? 0n;
       const [memberRound] = await deriveMemberRoundPda(round.address, member.address);
+      const [source] = await deriveAta(member.data.opsKey, mint, tokenProgram);
       const signature = await sendRelayed(ctx, [
         getDepositBudgetInstruction({
           ops: s.ops,
@@ -69,7 +101,8 @@ export async function depositZeroBudgets(
           vault,
           mint,
           tokenProgram,
-          amount: 0n,
+          source: amount > 0n ? source : undefined,
+          amount,
         }),
       ]);
       recordTx(view.clusterAddress, { kind: "deposit", ref: memberRound, signature, time: chainNow(view) });
@@ -134,4 +167,34 @@ export async function abortExpiredRound(
   ]);
   recordTx(view.clusterAddress, { kind: "abort", ref: round.address, signature, time: chainNow(view) });
   return signature;
+}
+
+/**
+ * The RoundSettled event of a round, from the settle transaction's logs. With the signature (this browser sent it)
+ * one transaction is read; otherwise the round's recent signatures are scanned, newest first (claims come after
+ * the settlement). Null when it cannot be found.
+ */
+export async function fetchSettledEvent(rpc: BrowserRpc, round: Address, signature: string | null): Promise<RoundSettledEvent | null> {
+  const read = async (sig: string, tries: number): Promise<RoundSettledEvent | null> => {
+    for (let i = 0; i < tries; i++) {
+      const tx = await rpc.getTransaction(sig as Signature, { encoding: "json", maxSupportedTransactionVersion: 0, commitment: "confirmed" }).send();
+      if (tx) {
+        const event = parseRoundSettled(tx.meta?.logMessages);
+        return event && event.round === round ? event : null;
+      }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return null;
+  };
+  if (signature) {
+    const event = await read(signature, 6);
+    if (event) return event;
+  }
+  const recent = await rpc.getSignaturesForAddress(round, { limit: 25, commitment: "confirmed" }).send();
+  for (const s of recent) {
+    if (s.err || s.signature === signature) continue;
+    const event = await read(s.signature, 1);
+    if (event) return event;
+  }
+  return null;
 }

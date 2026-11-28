@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // End-to-end run in a real browser against a running app + chain (local validator or devnet):
-// new cluster → 10 invoices → open round → automatic €0 budgets → Solve → Settle → claims.
-// Round 1 must close €33,000 with no cash. Chain state is checked through the app's own RPC proxy.
+// new cluster → 10 invoices → Round 1 (automatic €0 budgets → Solve → Settle → claims) → Round 2 (budgets of 10 % of
+// the remaining debt, faucet, deposits → Solve → Settle → claims).
+// Round 1 must close €33,000 with no cash; Round 2 €37,900 with €15,400 of cash (S1 takes out €3,100, L €13,500,
+// the vault ends at 0). The rope graph's closing and the liquidity slider are checked against
+// reference-models/demo_expected.json. Chain state is read through the app's own RPC proxy.
 //
 //   E2E_BASE_URL=http://localhost:3100 node e2e/run.mjs        (SHOTS_DIR=... saves 1440x900 screenshots)
 // Needs Playwright (pre-installed in the cloud container). The app and chain are started separately
 // (scripts/local-chain.mjs up; next start with $E2E_DIR/app.env).
 
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 
@@ -15,6 +18,10 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const base = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const shots = process.env.SHOTS_DIR;
 if (shots) mkdirSync(shots, { recursive: true });
+
+const demo = JSON.parse(readFileSync(new URL("../../reference-models/demo_expected.json", import.meta.url), "utf8"));
+const EUR = 1_000_000n;
+const units = (eur) => (BigInt(eur) * EUR).toString();
 
 const log = (m) => console.log(`[e2e] ${m}`);
 const fail = (m) => {
@@ -29,6 +36,52 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 const shot = async (name, full = false) => shots && (await page.screenshot({ path: join(shots, `${name}.png`), fullPage: full }));
+
+
+/** Ropes of the rope graph against the reference: how much is still outstanding on each invoice after `rounds` rounds. */
+async function ropeChecks(rounds) {
+  const x = demo.invoices.map((inv, i) => demo.round1.x_eur[i] + (rounds >= 2 ? demo.round2.x_eur[i] : 0));
+  const left = demo.invoices.map((inv, i) => inv.amount_eur - x[i]);
+  const ropes = await page.locator('[data-testid="rope"]').evaluateAll((els) => els.map((e) => ({ remaining: e.getAttribute("data-remaining"), closed: e.getAttribute("data-closed") })));
+  check(ropes.length === 10, `rope graph draws 10 ropes after round ${rounds} (got ${ropes.length})`);
+  check(JSON.stringify(ropes.map((r) => r.remaining).sort()) === JSON.stringify(left.map(units).sort()), `rope amounts after round ${rounds} equal the reference`);
+  const closed = left.filter((v) => v === 0).length;
+  check(ropes.filter((r) => r.closed === "true").length === closed, `${closed} ropes are closed (dashed trace) after round ${rounds}`);
+  check((await page.locator('[data-testid="rope-seal"]').count()) === 5, "five company seals");
+}
+
+/** Moves the slider with the keyboard and compares both figures with the vectors. */
+async function sliderChecks(vectors, label) {
+  const slider = page.locator('[data-testid="slider"]');
+  await slider.scrollIntoViewIfNeeded();
+  await slider.focus();
+  const badge = (await page.locator('[data-testid="simulation-badge"]').innerText()).toLowerCase();
+  check(badge.includes("simulation") && badge.includes("nothing is written on-chain"), "slider says it is a simulation and nothing is written on-chain");
+  for (const v of vectors) {
+    await slider.press("Home");
+    for (let i = 0; i < v.pct; i++) await slider.press("ArrowRight");
+    const ok = await page
+      .waitForFunction(
+        ([c, k]) =>
+          document.querySelector('[data-testid="slider-closed"]')?.getAttribute("data-units") === c &&
+          document.querySelector('[data-testid="slider-cash"]')?.getAttribute("data-units") === k,
+        [v.closed, v.cash],
+        { timeout: 5_000 },
+      )
+      .then(() => true, () => false);
+    const got = await page.evaluate(() => [document.querySelector('[data-testid="slider-closed"]')?.getAttribute("data-units"), document.querySelector('[data-testid="slider-cash"]')?.getAttribute("data-units")]);
+    check(ok, `slider at ${v.pct}% (${label}): debt closed ${v.closed}, cash ${v.cash} (got ${got.join(" / ")})`);
+  }
+}
+
+/** A real 1440x900 screenshot with the slider in view. */
+async function shotSliderView(name) {
+  await page.locator('[data-testid="liquidity"]').scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, 200));
+  await page.waitForTimeout(300);
+  if (shots) await page.screenshot({ path: join(shots, `${name}.png`) });
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
 
 try {
   await page.goto(base);
@@ -73,22 +126,112 @@ try {
   await shot("round-preview", true);
   await page.getByRole("button", { name: "Settle in one transaction" }).click();
   await page.waitForFunction(() => document.querySelector('[data-testid="round-status"]')?.textContent?.includes("Settled"), null, { timeout: 60_000 });
+  // The closing plays on the rope graph (500 + 300 ms per cycle, 150 ms between), then the figure counts up (600 ms).
+  const graph = page.locator('[data-testid="rope-graph"]');
+  await graph.waitFor();
+  await page.waitForFunction(() => document.querySelector('[data-testid="rope-graph"]')?.getAttribute("data-state") === "done", null, { timeout: 30_000 });
+  check(Number(await graph.getAttribute("data-cycles")) >= 1, "round 1 closes in at least one cycle (decomposed from the RoundSettled event)");
   await page.waitForTimeout(900); // the figure counts for 600 ms
   const settled = await page.locator('[data-testid="figure"]').getAttribute("data-units");
   check(settled === "33000000000", `settled round closed €33,000 on chain (got ${settled})`);
   check((await page.locator('[data-testid="figure"]').innerText()) === "€33,000", "big figure reads €33,000");
   check((await page.locator('[data-testid="figure-caption"]').innerText()).includes("no cash at all"), "closed with no cash at all");
   await shot("round-settled", true);
-  await page.screenshot({ path: shots ? join(shots, "round-1440x900.png") : undefined });
+  await page.screenshot({ path: shots ? join(shots, "round-1-settled-1440x900.png") : undefined });
+  await ropeChecks(1);
+  await sliderChecks(demo.slider_single_round_from_scratch.map((v) => ({ pct: v.budget_pct, closed: units(v.closed_eur), cash: units(v.cash_eur) })), "round 1");
+  await shotSliderView("round-1-slider-1440x900");
 
   await page.getByRole("button", { name: "Claim for all members" }).click();
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="budgets"] tbody tr')].every((r) => r.getAttribute("data-claimed") === "true"), null, { timeout: 60_000 });
   log("all 5 claims done");
   await shot("round-claimed", true);
 
+  // ---- Round 2: budgets of 10 % of the remaining debt, tEURC from the faucet, deposits, Solve, Settle, claims ----
+  await page.goto(base + "/");
+  const open2 = page.getByRole("button", { name: "Open round" });
+  await open2.waitFor({ timeout: 30_000 });
+  for (let i = 0; i < 60 && !(await open2.isEnabled()); i++) await page.waitForTimeout(500);
+  await open2.click();
+  await page.waitForURL("**/round/next");
+  const budgetInputs = page.locator('[data-testid="budget-input"]');
+  await budgetInputs.first().waitFor({ timeout: 30_000 });
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="budget-input"]').length === 5 && document.querySelector('[data-testid="next-total"]')?.getAttribute("data-units") !== "");
+  const defaults = (await budgetInputs.evaluateAll((els) => els.map((e) => e.value))).map(Number);
+  const expectedBudgets = demo.members.map((m) => demo.round2.budgets_eur[m]);
+  check(JSON.stringify(defaults) === JSON.stringify(expectedBudgets), `default budgets are 10% of the remaining debt: ${expectedBudgets.join(", ")} (got ${defaults.join(", ")})`);
+  check((await page.locator('[data-testid="next-total"]').getAttribute("data-units")) === units(demo.round2.vault_in_eur), "budgets add up to €16,600");
+  await shot("round-2-budgets", true);
+  if (shots) await page.screenshot({ path: join(shots, "round-2-budgets-1440x900.png") });
+  // An amount above what the member owes is refused on the screen before anything is sent.
+  await budgetInputs.nth(3).fill("5"); // L owes nothing
+  check(await page.getByRole("button", { name: "Fund wallets and open round" }).isDisabled(), "a budget above the cap disables the action");
+  await budgetInputs.nth(3).fill("0");
+  await page.getByRole("button", { name: "Fund wallets and open round" }).click();
+  await page.waitForURL("**/round", { timeout: 90_000 });
+  log("round 2 opened with funded wallets");
+  await page.waitForFunction(
+    (expected) => {
+      const cells = [...document.querySelectorAll('[data-testid="budgets"] tbody tr')].map((r) => r.querySelectorAll("td")[0]?.textContent?.replace(/[€,]/g, "").trim() ?? "");
+      return cells.length === 5 && JSON.stringify(cells.map(Number).sort((a, b) => a - b)) === JSON.stringify(expected);
+    },
+    [...expectedBudgets].sort((a, b) => a - b),
+    { timeout: 60_000 },
+  );
+  log("5 budgets deposited (€16,600)");
+  await shot("round-2-funding");
+  const solve2 = page.getByRole("button", { name: "Solve", exact: true });
+  await solve2.waitFor({ timeout: 60_000 });
+  await solve2.click();
+  await page.locator('[data-testid="preview"]').waitFor({ timeout: 30_000 });
+  check((await page.locator('[data-testid="figure"]').getAttribute("data-units")) === units(demo.round2.closed_eur), "round 2 solver preview closes €37,900");
+  check((await page.locator('[data-testid="figure-caption"]').innerText()).includes("€15,400"), "preview uses €15,400 of cash");
+  check((await page.locator('[data-testid="preview"] tbody tr').count()) === 6, "round 2 preview touches 6 invoices");
+  await ropeChecks(1);
+  await shot("round-2-preview", true);
+  await page.getByRole("button", { name: "Settle in one transaction" }).click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="round-status"]')?.textContent?.includes("Settled"), null, { timeout: 60_000 });
+  await page.waitForFunction(() => document.querySelector('[data-testid="rope-graph"]')?.getAttribute("data-state") === "done", null, { timeout: 30_000 });
+  check(Number(await page.locator('[data-testid="rope-graph"]').getAttribute("data-cycles")) >= 1, "round 2 closes in cycles, some of them through the vault");
+  await page.waitForTimeout(900);
+  check((await page.locator('[data-testid="figure"]').getAttribute("data-units")) === units(demo.round2.closed_eur), "settled round 2 closed €37,900 on chain");
+  check((await page.locator('[data-testid="figure"]').innerText()) === "€37,900", "big figure reads €37,900");
+  check((await page.locator('[data-testid="figure-caption"]').innerText()).includes("closed with €15,400 of cash"), "closed with €15,400 of cash");
+  await ropeChecks(2);
+  const remaining2 = await page.locator('[data-testid="rope"]').evaluateAll((els) => els.reduce((n, e) => n + BigInt(e.getAttribute("data-remaining")), 0n).toString());
+  check(remaining2 === units(199_000 - demo.total_closed_eur), `€${199_000 - demo.total_closed_eur} outstanding after both rounds, read from the ropes`);
+  await shot("round-2-settled", true);
+  if (shots) await page.screenshot({ path: join(shots, "round-2-settled-1440x900.png") });
+  // At 10 % the slider reproduces the round that was just settled: same budgets, same closing, same cash.
+  await sliderChecks([{ pct: 10, closed: units(demo.round2.closed_eur), cash: units(demo.round2.cash_used_eur) }], "round 2 = its own budgets");
+  const slider2 = page.locator('[data-testid="slider"]');
+  await slider2.focus();
+  await slider2.press("Home");
+  for (let i = 0; i < 30; i++) await slider2.press("ArrowRight");
+  await page.waitForFunction((min) => BigInt(document.querySelector('[data-testid="slider-closed"]')?.getAttribute("data-units") || "0") > BigInt(min), units(demo.round2.closed_eur), { timeout: 5_000 }).then(
+    () => check(true, "at 30 % the slider closes more than this round did: more cash, more debt closed"),
+    () => fail("at 30 % the slider should close more than €37,900"),
+  );
+  await page.waitForTimeout(600);
+  await shotSliderView("round-2-slider-1440x900");
+
+  const takes = await page.locator('[data-testid="budgets"] tbody tr').evaluateAll((rows) => rows.map((r) => r.querySelectorAll("td")[2]?.textContent?.trim()));
+  check(takes.includes("€3,100") && takes.includes("€13,500") && takes.filter((t) => t === "€0").length === 3, `S1 takes out €3,100, L €13,500, the others nothing (got ${takes.join(", ")})`);
+  await page.getByRole("button", { name: "Claim for all members" }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="budgets"] tbody tr')].every((r) => r.getAttribute("data-claimed") === "true"), null, { timeout: 60_000 });
+  log("all 5 round 2 claims done");
+  // The vault is empty: €16,600 went in, €16,600 came out.
+  const roundAddress = await page.locator('[data-testid="round-id"]').getAttribute("data-round");
+  const cfg = await (await page.request.get(base + "/api/sandbox/config")).json();
+  const { deriveVaultAddress } = await import("@unknot/client");
+  const vault = (await deriveVaultAddress(roundAddress, cfg.mint));
+  const bal = await (await page.request.post(base + "/api/rpc", { data: { jsonrpc: "2.0", id: 1, method: "getTokenAccountBalance", params: [vault, { commitment: "confirmed" }] } })).json();
+  check(bal.result?.value?.amount === "0", `the round 2 vault ends at 0 (got ${bal.result?.value?.amount ?? JSON.stringify(bal.error)})`);
+  await shot("round-2-claimed", true);
+
   // DESIGN §13.4: with the chain unreadable no figure may be invented; every number turns into "—".
   const FORBIDDEN = /\b(first|private|pseudonymous|anonymous|provably optimal|unrivaled|revolutionary|seamless|magic)\b|peppol (integrated|certified)|legally final|mica compliant/i;
-  for (const path of ["/", "/round"]) {
+  for (const path of ["/", "/round", "/round/next"]) {
     await page.goto(base + path);
     await page.waitForTimeout(1500);
     const text = await page.locator("body").innerText();
