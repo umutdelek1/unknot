@@ -2,11 +2,11 @@
 
 import type { Address } from "@solana/kit";
 
-const KEY = "unknot:sandbox:token:v1";
+export const SANDBOX_TOKEN_KEY = "unknot:sandbox:token:v1";
 
 export function writeToken(cluster: Address, token: string): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ cluster, token }));
+    localStorage.setItem(SANDBOX_TOKEN_KEY, JSON.stringify({ cluster, token }));
   } catch {
     // blocked storage: the token then lives only as long as the page state does
   }
@@ -15,7 +15,7 @@ export function writeToken(cluster: Address, token: string): void {
 export function readToken(cluster: Address | null): string | null {
   if (!cluster) return null;
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(SANDBOX_TOKEN_KEY);
     const v = raw ? (JSON.parse(raw) as { cluster?: string; token?: string }) : null;
     return v?.cluster === cluster && typeof v.token === "string" ? v.token : null;
   } catch {

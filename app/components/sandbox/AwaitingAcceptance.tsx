@@ -39,6 +39,8 @@ export function AwaitingAcceptance() {
       setError({ text: "This browser does not hold the debtor's key for this cluster.", program: false });
       return;
     }
+    const finish = sb.beginAction();
+    if (!finish) return;
     setBusy(inv.address);
     setError(null);
     try {
@@ -47,6 +49,7 @@ export function AwaitingAcceptance() {
     } catch (e) {
       setError(toUiError(e));
     } finally {
+      finish();
       setBusy(null);
     }
   }

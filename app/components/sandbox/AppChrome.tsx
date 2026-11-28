@@ -3,14 +3,15 @@
 import { useLanguage } from "@/components/LanguageProvider";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { RoundState } from "@unknot/client";
 import { Masthead, RpcNotice } from "@/components/ui";
 import { explorerAddressUrl } from "@/lib/explorer";
 import { cx } from "@/lib/cx";
 import { formatSol } from "@/lib/format";
 import { useSandbox } from "./SandboxProvider";
+import { StartOver } from "./StartOver";
 
 const SCREENS = [
   { href: "/", label: "Cluster" },
@@ -22,6 +23,19 @@ export function AppChrome({ children }: { children: ReactNode }) {
   const { language, t } = useLanguage();
   const sb = useSandbox();
   const pathname = usePathname();
+  const router = useRouter();
+  const [returning, setReturning] = useState(false);
+  useEffect(() => {
+    if (pathname === "/") setReturning(false);
+  }, [pathname]);
+
+  function startOver() {
+    if (!sb.startOver()) return;
+    if (pathname !== "/") {
+      setReturning(true);
+      router.replace("/");
+    }
+  }
   const round = sb.view?.round?.data;
   // From the cluster and round screens, "Audit" opens the audit of the round on screen.
   const auditHref = sb.view?.round ? `/audit?round=${sb.view.round.address}` : "/audit";
@@ -38,6 +52,16 @@ export function AppChrome({ children }: { children: ReactNode }) {
         // The knot opens again every time a round has settled (after the closing animation of the rope graph).
         untieKey={!sb.closing && round && round.state === RoundState.Settled ? Number(round.id) : 0}
         verifiedHref={sb.cluster ? explorerAddressUrl(sb.cluster) : undefined}
+        demoAction={sb.cluster && (
+          <StartOver
+            key={sb.cluster}
+            cluster={sb.cluster}
+            roundOpen={(sb.view?.cluster.data.activeRound ?? 0n) !== 0n}
+            checkingRound={!sb.view && !sb.slow && !sb.missing}
+            busy={sb.hasActions}
+            onConfirm={startOver}
+          />
+        )}
       />
       <nav aria-label={t("Screens")} className="mx-auto max-w-page px-6 pt-4">
         <ul className="flex gap-6">
@@ -80,7 +104,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
           </p>
         </div>
       )}
-      {children}
+      {(!returning || pathname === "/") && <Fragment key={sb.demoRevision}>{children}</Fragment>}
     </>
   );
 }

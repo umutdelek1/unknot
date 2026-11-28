@@ -80,13 +80,18 @@ export function RoundScreen() {
   useEffect(() => {
     if (!view || !round || phase !== "funding" || !sb.signers || !sb.tx) return;
     if (membersToFund(view).length === 0 || funded.current === `${round.address}:${retry}`) return;
+    const finish = sb.beginAction();
+    if (!finish) return;
     funded.current = `${round.address}:${retry}`;
     setBusy("fund");
     setError(null);
     depositBudgets(sb.tx, view, sb.signers)
       .then(() => sb.refresh())
       .catch((e: unknown) => setError(toUiError(e)))
-      .finally(() => setBusy(null));
+      .finally(() => {
+        finish();
+        setBusy(null);
+      });
   }, [view, round, phase, sb, retry]);
 
   // A preview is a picture of the chain at the moment it was made. If a budget or an invoice changes before the round
@@ -110,11 +115,17 @@ export function RoundScreen() {
     if (!settledAddress || !sb.rpc || settlement?.event.round === settledAddress) return;
     const rpc = sb.rpc;
     let live = true;
+    let timer: number | undefined;
+    let resume: (() => void) | undefined;
     (async () => {
       for (let attempt = 0; attempt < 4 && live; attempt++) {
         const found = await fetchSettlement(rpc, settledAddress, settleSig).catch(() => null);
         if (found) return live && setSettlement(found);
-        await new Promise((r) => setTimeout(r, 1500));
+        if (!live) return;
+        if (attempt < 3) await new Promise<void>((resolve) => {
+          resume = resolve;
+          timer = window.setTimeout(resolve, 1500);
+        });
       }
       if (live) {
         // Unreadable: show the settled state as it is on chain, without the animation.
@@ -124,6 +135,8 @@ export function RoundScreen() {
     })();
     return () => {
       live = false;
+      window.clearTimeout(timer);
+      resume?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settledAddress, sb.rpc, settleSig, settlement?.event.round]);
@@ -219,6 +232,8 @@ export function RoundScreen() {
 
   async function run(kind: Exclude<Busy, null>, fn: () => Promise<void>) {
     if (inFlight.current) return;
+    const finish = sb.beginAction();
+    if (!finish) return;
     lastRun.current = () => void run(kind, fn);
     inFlight.current = true;
     setBusy(kind);
@@ -230,6 +245,7 @@ export function RoundScreen() {
       // After a timeout the transaction may still have landed: read the chain so the screen shows what is true.
       void sb.refresh();
     } finally {
+      finish();
       inFlight.current = false;
       setBusy(null);
     }

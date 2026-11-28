@@ -71,6 +71,8 @@ export function ClusterScreen() {
 
   async function createNew() {
     if (!sb.tx) return;
+    const finish = sb.beginAction();
+    if (!finish) return;
     lastAction.current = "create";
     setInvoiceCreated(null);
     setError(null);
@@ -89,7 +91,11 @@ export function ClusterScreen() {
       setSetup((s) => ({ ...s, state: "failed" }));
       setError(toUiError(e));
     } finally {
-      await sb.refresh(true);
+      try {
+        await sb.refresh(true);
+      } finally {
+        finish();
+      }
     }
   }
 
@@ -99,6 +105,8 @@ export function ClusterScreen() {
       return;
     }
     if (openingRef.current) return;
+    const finish = sb.beginAction();
+    if (!finish) return;
     lastAction.current = "open";
     openingRef.current = true;
     setOpening(true);
@@ -110,6 +118,7 @@ export function ClusterScreen() {
     } catch (e) {
       setError(toUiError(e));
     } finally {
+      finish();
       openingRef.current = false;
       setOpening(false);
     }

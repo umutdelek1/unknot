@@ -16,6 +16,7 @@ import { getConfig, type SandboxConfig } from "@/lib/sandbox/api";
 import { browserRpc, chainNow, ClusterNotFound, readChain, type BrowserRpc, type ChainView } from "@/lib/sandbox/chain";
 import { useMeta, type Meta } from "@/lib/sandbox/meta";
 import type { ClusterHandle } from "@/lib/sandbox/setup";
+import { clearDemoStorage } from "@/lib/sandbox/storage";
 import { readToken } from "@/lib/sandbox/token";
 import { makeTxContext, type TxContext } from "@/lib/sandbox/tx";
 import { setExplorerLocalUrl } from "@/lib/explorer";
@@ -60,6 +61,11 @@ export interface Sandbox {
   setClosing: (closing: boolean) => void;
   /** Switch to a cluster that was just created (keys, token, cluster). */
   adopt: (result: ClusterHandle) => void;
+  /** Reserve a local demo operation until it finishes writing its notes and accounts. */
+  beginAction: () => (() => void) | null;
+  hasActions: boolean;
+  demoRevision: number;
+  startOver: () => boolean;
 }
 
 const Ctx = createContext<Sandbox | null>(null);
@@ -83,7 +89,31 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
   const [tick, setTick] = useState(0);
   const [closing, setClosing] = useState(false);
 
-  const rpc = useMemo(() => (typeof window === "undefined" ? null : browserRpc()), []);
+  const [rpcScope, setRpcScope] = useState(() => new AbortController());
+  const scopeRef = useRef(rpcScope);
+  const rpc = useMemo(() => (typeof window === "undefined" ? null : browserRpc(window.location.origin, rpcScope.signal)), [rpcScope]);
+  const actions = useRef(0);
+  const [hasActions, setHasActions] = useState(false);
+  const [demoRevision, setDemoRevision] = useState(0);
+  const resetting = useRef(false);
+
+  const beginAction = useCallback(() => {
+    if (resetting.current) return null;
+    actions.current += 1;
+    setHasActions(true);
+    return () => {
+      actions.current -= 1;
+      setHasActions(actions.current > 0);
+    };
+  }, []);
+  const renewRpc = useCallback(() => {
+    scopeRef.current.abort();
+    scopeRef.current = new AbortController();
+    setRpcScope(scopeRef.current);
+  }, []);
+  useEffect(() => {
+    resetting.current = false;
+  }, [demoRevision]);
   const viewRef = useRef<ChainView | null>(null);
   const cluster = state?.cluster ?? null;
   const meta = useMeta(cluster);
@@ -143,19 +173,21 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
   // `light`: only the known accounts, one call. An explicit refresh (after an action) scans the program.
   const read = useCallback(
     async (refreshMembers: boolean, light: boolean) => {
-      if (!rpc || !cluster) return;
+      if (!rpc || !cluster || rpcScope.signal.aborted) return;
       try {
         const next = await readChain(rpc, cluster, viewRef.current, refreshMembers, { light, known: knownRef.current });
+        if (rpcScope.signal.aborted) return;
         viewRef.current = next;
         setView(next);
         setSlow(false);
         setMissing(false);
       } catch (e) {
+        if (rpcScope.signal.aborted) return;
         if (e instanceof ClusterNotFound) setMissing(true);
         else setSlow(true);
       }
     },
-    [rpc, cluster],
+    [rpc, cluster, rpcScope],
   );
   const refresh = useCallback((refreshMembers = false) => read(refreshMembers, false), [read]);
 
@@ -189,21 +221,43 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
 
   // The chain clock between polls.
   useEffect(() => {
+    if (!cluster) return;
     const id = window.setInterval(() => setTick((t) => t + 1), 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [cluster]);
   const now = useMemo(() => chainNow(view), [view, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const tx = useMemo(() => (rpc && config ? makeTxContext(rpc, config.relayer) : null), [rpc, config]);
+  // Setup continues after it adopts the new cluster. Its transaction context must survive that switch.
+  const tx = useMemo(() => (config ? makeTxContext(browserRpc(), config.relayer) : null), [config]);
 
   const adopt = useCallback((r: ClusterHandle) => {
+    renewRpc();
     viewRef.current = null;
     setView(null);
     setState(r.state);
     setSigners(r.signers);
     setToken(r.token);
     setMissing(false);
-  }, []);
+    setSlow(false);
+  }, [renewRpc]);
+
+  const startOver = useCallback(() => {
+    if (resetting.current || actions.current > 0) return false;
+    resetting.current = true;
+    renewRpc();
+    clearDemoStorage();
+    viewRef.current = null;
+    setState(null);
+    setView(null);
+    setSigners(null);
+    setToken(null);
+    setSlow(false);
+    setMissing(false);
+    setClosing(false);
+    setTick(0);
+    setDemoRevision((revision) => revision + 1);
+    return true;
+  }, [renewRpc]);
 
   const sync = useMemo(() => {
     const expected = Object.keys(meta?.invoices ?? {});
@@ -231,6 +285,10 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
     closing,
     setClosing,
     adopt,
+    beginAction,
+    hasActions,
+    demoRevision,
+    startOver,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

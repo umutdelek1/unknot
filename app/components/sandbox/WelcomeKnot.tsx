@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
+import { reserveWelcomeKnot } from "@/lib/sandbox/storage";
 
 const SEALS = [[13, 15], [13, 46], [13, 77], [113, 28], [113, 64]] as const;
 const ROPES = [
@@ -11,23 +12,12 @@ const ROPES = [
   ["M20 77 C36 42 97 20 101 50 C105 79 57 74 106 64", "M20 77 C39 80 49 79 66 74 C83 68 95 66 106 64"],
 ] as const;
 
-const PLAYED_KEY = "unknot:welcome-knot-played";
-let played = false;
-
 /** An abstract knot opens once during the browser visit. The seals have no data behind them. */
 export function WelcomeKnot() {
   const reduce = useReducedMotion();
   const [play, setPlay] = useState(false);
   useEffect(() => {
-    if (played) return;
-    played = true;
-    try {
-      if (sessionStorage.getItem(PLAYED_KEY)) return;
-      sessionStorage.setItem(PLAYED_KEY, "1");
-    } catch {
-      // This document still plays the scene at most once.
-    }
-    setPlay(!reduce);
+    if (reserveWelcomeKnot()) setPlay(!reduce);
   }, [reduce]);
   const animate = play && !reduce;
 

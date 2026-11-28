@@ -64,6 +64,8 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
 
   async function attempt(info: AttackInfo) {
     if (inFlight.current || !available(info.id) || !sb.tx || !sb.signers || !sb.token || !sb.rpc || !sb.cluster) return;
+    const finish = sb.beginAction();
+    if (!finish) return;
     inFlight.current = true;
     setRunning(info.id);
     onWorking(true);
@@ -86,6 +88,7 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
     } catch (e) {
       result = { outcome: null, error: toUiError(e), figures: null };
     } finally {
+      finish();
       inFlight.current = false;
       setRunning(null);
       onWorking(false);

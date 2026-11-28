@@ -82,6 +82,8 @@ export function NextRoundScreen() {
       setError({ text: "This browser has no token for this cluster. Create a new cluster.", program: false });
       return;
     }
+    const finish = sb.beginAction();
+    if (!finish) return;
     inFlight.current = true;
     setError(null);
     try {
@@ -94,6 +96,7 @@ export function NextRoundScreen() {
     } catch (e) {
       setError(toUiError(e));
     } finally {
+      finish();
       inFlight.current = false;
       setBusy(null);
     }

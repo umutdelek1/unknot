@@ -3,7 +3,7 @@
 import { useT } from "@/components/LanguageProvider";
 
 import { motion, useReducedMotion } from "motion/react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cx } from "@/lib/cx";
 
 // DESIGN §7.7.
@@ -15,7 +15,7 @@ import { cx } from "@/lib/cx";
 export type ButtonVariant = "primary" | "secondary" | "danger";
 export type ButtonLoading = "signing" | "confirming" | null;
 
-export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
+export interface ButtonProps extends Omit<ComponentPropsWithRef<"button">, "children"> {
   variant?: ButtonVariant;
   loading?: ButtonLoading;
   children: ReactNode;
