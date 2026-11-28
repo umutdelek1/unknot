@@ -59,7 +59,7 @@ export function InvoiceSlip(props: InvoiceSlipProps) {
       <div className="slip-edge relative m-px flex-1 bg-paper-raised px-5 pb-5 pt-7">
         <div className="flex items-start justify-between gap-4">
           <Field i={0} on={writeIn}>
-            <p className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Invoice")}</p>
+            <p className="text-label text-ink-muted">{t("Invoice")}</p>
             <p className="font-mono text-mono">{invoiceNo ?? EM_DASH}</p>
           </Field>
           <Field i={1} on={writeIn} className="text-right">
@@ -95,7 +95,7 @@ export function InvoiceSlip(props: InvoiceSlipProps) {
         </Field>
 
         <Field i={5} on={writeIn} className="mt-4 border-t border-dashed border-rule-strong pt-3">
-          <p className="font-mono text-mono-small text-ink-faint" title={ublHash ?? undefined}>
+          <p className="font-mono text-mono-small text-ink-muted" title={ublHash ?? undefined}>
             UBL {shortKey(ublHash)}
           </p>
         </Field>

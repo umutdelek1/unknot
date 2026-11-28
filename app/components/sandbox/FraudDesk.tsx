@@ -110,7 +110,7 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
     <section aria-labelledby="fraud-h" data-testid="fraud-desk" className="rounded-card border border-rule bg-paper-raised p-4 lg:sticky lg:top-6">
       <div className="flex items-baseline justify-between gap-3">
         <h3 id="fraud-h" className="text-h3 font-semibold">{t("Fraud desk")}</h3>
-        <p className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted" data-testid="attempt-count" data-count={refused}>
+        <p className="text-label text-ink-muted" data-testid="attempt-count" data-count={refused}>
           {refused} {t(refused === 1 ? "attempt" : "attempts")}
         </p>
       </div>

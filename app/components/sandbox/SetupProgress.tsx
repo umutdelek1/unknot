@@ -29,10 +29,10 @@ export function SetupProgress({ steps, open }: { steps: SetupStep[]; open: boole
           <li key={step.id} data-step={step.id} data-status={step.status} className="flex min-h-8 items-center gap-4 border-t border-rule px-4 py-1 text-small">
             <span
               className={cx(
-                "w-44 shrink-0 text-label font-semibold uppercase tracking-[0.08em]",
+                "w-44 shrink-0 text-label",
                 step.status === "done" && "text-green-ink",
                 step.status === "running" && "text-amber-ink",
-                step.status === "pending" && "text-ink-faint",
+                step.status === "pending" && "text-ink-muted",
                 step.status === "failed" && "text-ink",
               )}
             >

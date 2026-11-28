@@ -1,5 +1,6 @@
 export { AccountCard, type AccountCardProps } from "./AccountCard";
 export { Button, type ButtonProps } from "./Button";
+export { Figure, splitCurrency, type FigureProps, type FigureSize } from "./Figure";
 export { InvoiceSlip, type InvoiceSlipProps, type InvoiceStatus } from "./InvoiceSlip";
 export { LedgerTable, TxLink, type LedgerRow } from "./LedgerTable";
 export { Logo } from "./Logo";

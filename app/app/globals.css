@@ -7,18 +7,24 @@
  * Tailwind defaults for colors, radii and shadows are cleared so that off-spec utilities do not exist.
  */
 @theme {
-  /* §3 colors */
+  /* A.1 colours: linen desk, ledger paper, blue-black ink */
   --color-*: initial;
-  --color-paper: #f4f0e6;
-  --color-paper-raised: #fbf8f1;
-  --color-paper-sunk: #eae4d6;
-  --color-rule: #d8d0be;
+  --color-desk: #dcd6c8;
+  --color-desk-deep: #cfc8b7;
+  --color-paper: #f8f5ee;
+  --color-paper-raised: #fdfbf6;
+  --color-paper-sunk: #efeae0;
+  --color-paper-edge-1: #f1ece1;
+  --color-paper-edge-2: #e8e2d4;
+  --color-rule: #ddd5c4;
   --color-rule-strong: #b9ae96;
-  --color-ink: #1c1b19;
-  --color-ink-muted: #5e5a50;
-  --color-ink-faint: #8c8676;
+  --color-rule-blue: #c9d3dc;
+  --color-margin-red: #c4554a;
+  --color-ink: #1f2633;
+  --color-ink-muted: #545963;
+  --color-ink-faint: #7a7c79;
   --color-green-ink: #14532d;
-  --color-green-wash: #e3ede3;
+  --color-green-wash: #e2ece2;
   --color-stamp-red: #b42318;
   --color-red-wash: #f6e3df;
   --color-amber-ink: #8a5a00;
@@ -32,28 +38,51 @@
   --font-sans: var(--font-plex-sans), sans-serif;
   --font-mono: var(--font-plex-mono), monospace;
 
-  /* §4 type scale: size / line height, weight and tracking per role */
+  /* A.3 type scale: size / line height, weight and tracking per role (family: font-serif / font-sans / font-mono) */
   --text-*: initial;
-  --text-display: 4.5rem;
-  --text-display--line-height: 4.75rem;
+  --text-figure-hero: 7rem;
+  --text-figure-hero--line-height: 6.5rem;
+  --text-figure-hero--font-weight: 600;
+  --text-figure-hero--letter-spacing: -0.025em;
+  --text-figure: 5.5rem;
+  --text-figure--line-height: 5.5rem;
+  --text-figure--font-weight: 600;
+  --text-figure--letter-spacing: -0.02em;
+  /* Old name kept as an alias of "figure". */
+  --text-display: 5.5rem;
+  --text-display--line-height: 5.5rem;
   --text-display--font-weight: 600;
-  --text-h1: 2.5rem;
-  --text-h1--line-height: 2.75rem;
+  --text-display--letter-spacing: -0.02em;
+  --text-figure-sm: 3.375rem;
+  --text-figure-sm--line-height: 3.75rem;
+  --text-figure-sm--font-weight: 600;
+  --text-title: 4rem;
+  --text-title--line-height: 4rem;
+  --text-title--font-weight: 500;
+  --text-title--letter-spacing: -0.02em;
+  --text-h1: 2.75rem;
+  --text-h1--line-height: 3rem;
   --text-h1--font-weight: 500;
-  --text-h2: 1.75rem;
-  --text-h2--line-height: 2.125rem;
+  --text-h1--letter-spacing: -0.01em;
+  --text-h2: 1.875rem;
+  --text-h2--line-height: 2.25rem;
   --text-h2--font-weight: 500;
-  --text-h3: 1.25rem;
-  --text-h3--line-height: 1.75rem;
+  --text-h3: 1.125rem;
+  --text-h3--line-height: 1.5rem;
   --text-h3--font-weight: 600;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.75rem;
   --text-body: 1rem;
   --text-body--line-height: 1.5rem;
   --text-small: 0.875rem;
   --text-small--line-height: 1.25rem;
-  --text-label: 0.75rem;
-  --text-label--line-height: 1rem;
-  --text-label--font-weight: 600;
-  --text-label--letter-spacing: 0.08em;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.125rem;
+  --text-label--font-weight: 500;
+  --text-colhead: 0.6875rem;
+  --text-colhead--line-height: 1rem;
+  --text-colhead--font-weight: 600;
+  --text-colhead--letter-spacing: 0.06em;
   --text-mono: 0.9375rem;
   --text-mono--line-height: 1.375rem;
   --text-mono-small: 0.8125rem;
@@ -62,43 +91,60 @@
   --text-button--line-height: 1.25rem;
   --text-button--font-weight: 600;
 
-  /* §5 spacing: 4 px base. Used as p-4 = 16 px, gap-6 = 24 px, … */
+  /* A.4 spacing: 4 px base. Used as p-4 = 16 px, gap-6 = 24 px, … */
   --spacing: 0.25rem;
 
-  /* §5 radii: 2 px (inputs, buttons), 4 px (cards, slips). Nothing larger, except the seal circle. */
+  /* A.4 radii. Nothing larger, except the seal circle. */
   --radius-*: initial;
-  --radius-input: 2px;
+  --radius-input: 3px;
   --radius-card: 4px;
+  --radius-sheet: 6px;
   --radius-seal: 50%;
 
-  /* §11 no shadows, no blur */
+  /* A.5 shadows: light comes from the top (x = 0), tinted with the ink colour. Ink itself never gets one. */
   --shadow-*: initial;
+  --shadow-sheet: 0 1px 0 rgb(31 38 51 / 0.05), 0 1px 2px rgb(31 38 51 / 0.06), 0 8px 16px -8px rgb(31 38 51 / 0.16), 0 24px 48px -24px rgb(31 38 51 / 0.22);
+  --shadow-slip: 0 1px 0 rgb(31 38 51 / 0.05), 0 2px 4px -1px rgb(31 38 51 / 0.10), 0 8px 14px -10px rgb(31 38 51 / 0.18);
+  --shadow-lift: 0 1px 0 rgb(31 38 51 / 0.05), 0 6px 10px -4px rgb(31 38 51 / 0.14), 0 18px 28px -16px rgb(31 38 51 / 0.24);
+  --shadow-inset: inset 0 1px 2px rgb(31 38 51 / 0.10);
+  --shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 1px 2px rgb(20 83 45 / 0.25), 0 4px 8px -4px rgb(20 83 45 / 0.35);
+  --shadow-dialog: 0 2px 4px rgb(31 38 51 / 0.08), 0 32px 64px -24px rgb(31 38 51 / 0.40);
   --blur-*: initial;
   --drop-shadow-*: initial;
 
   --container-page: 75rem;
   --container-audit: 47.5rem;
 
-  /* §9 motion */
+  /* A.7 motion */
   --ease-ink: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-flow: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-hover: 120ms;
+  --dur-lift: 180ms;
+  --dur-stamp: 180ms;
+  --dur-focus: 240ms;
+  --dur-knot: 1200ms;
 }
 
 @layer base {
   html {
-    background-color: var(--color-paper);
+    background-color: var(--color-desk);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 16px;
     line-height: 1.5rem;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    /* B.17: the scrollbar never narrows the page when content arrives. */
+    scrollbar-gutter: stable;
   }
 
-  /* §3 paper texture: 3 % SVG noise (feTurbulence, baseFrequency 0.9) over `paper`. */
+  /* A.6 desk: linen with horizontal fibres (7 %), over a fine 3 % noise. Never behind text-heavy content: sheets cover it. */
   body {
     min-height: 100vh;
-    background-color: var(--color-paper);
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.03'/></svg>");
+    background-color: var(--color-desk);
+    background-image:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='0.012 0.9' numOctaves='3' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.12  0 0 0 0 0.15  0 0 0 0 0.2  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23f)' opacity='0.07'/></svg>"),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.03'/></svg>");
     background-repeat: repeat;
   }
 
@@ -135,6 +181,31 @@
   font-variant-numeric: lining-nums tabular-nums;
 }
 
+/* A.6 paper grain: only on sheets, so desk and sheet read as two materials. */
+@utility paper-grain {
+  background-color: var(--color-paper);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.04'/></svg>");
+}
+
+/*
+ * A.6 ledger ruling: faint blue rows (set on the rows) and a red double margin line at the left of the wrapper.
+ * The "gradient" is two hard-stop lines, not a colour blend.
+ */
+@utility ledger-ruled {
+  background-image: linear-gradient(to right, transparent 30px, rgb(196 85 74 / 0.45) 30px, rgb(196 85 74 / 0.45) 31px, transparent 31px, transparent 33px, rgb(196 85 74 / 0.45) 33px, rgb(196 85 74 / 0.45) 34px, transparent 34px);
+}
+
+/* Fraunces optical size 144 and 96 (§4) */
+@utility opsz-144 {
+  font-variation-settings: "opsz" 144, "SOFT" 0;
+}
+@utility opsz-96 {
+  font-variation-settings: "opsz" 96, "SOFT" 0;
+}
+@utility opsz-72 {
+  font-variation-settings: "opsz" 72, "SOFT" 0;
+}
+
 /* Fraunces display: optical size 144 (§4: opsz 96-144) */
 @utility opsz-display {
   font-variation-settings: "opsz" 144, "SOFT" 0;
@@ -151,6 +222,20 @@
   mask-repeat: repeat-x, no-repeat;
   mask-position: top left, bottom left;
   mask-size: 16px 8px, 100% calc(100% - 8px);
+}
+
+/* A.6 ink sits in the paper, not on it: stamps and rope ink multiply, so the grain shows through. */
+.stamp,
+.rope-ink {
+  mix-blend-mode: multiply;
+}
+
+/* A.3 the currency symbol of a big figure: smaller, raised, muted. */
+.figure-currency {
+  font-size: 0.55em;
+  vertical-align: 0.62em;
+  margin-right: 0.04em;
+  color: var(--color-ink-muted);
 }
 
 /* The reduced-motion state is also the prerendered state, without a browser-dependent render. */

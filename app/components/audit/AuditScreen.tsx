@@ -143,7 +143,7 @@ export function AuditScreen() {
       <form onSubmit={submit} className="mt-8 border-t border-ink pt-6" aria-label={t("Choose a round")}>
         <div className="grid gap-6 sm:grid-cols-[1fr_auto_1fr]">
           <label className="flex flex-col gap-2">
-            <span className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Round address")}</span>
+            <span className="text-label text-ink-muted">{t("Round address")}</span>
             <input
               className="h-11 rounded-input border border-ink bg-paper px-3 font-mono text-mono-small"
               value={roundText}
@@ -156,7 +156,7 @@ export function AuditScreen() {
           <span className="self-end pb-3 text-small text-ink-muted">{t("or")}</span>
           <div className="grid grid-cols-[1fr_6rem] gap-3">
             <label className="flex flex-col gap-2">
-              <span className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Cluster")}</span>
+              <span className="text-label text-ink-muted">{t("Cluster")}</span>
               <input
                 className="h-11 rounded-input border border-ink bg-paper px-3 font-mono text-mono-small"
                 value={clusterText}
@@ -170,7 +170,7 @@ export function AuditScreen() {
               />
             </label>
             <label className="flex flex-col gap-2">
-              <span className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Round no.")}</span>
+              <span className="text-label text-ink-muted">{t("Round no.")}</span>
               <input
                 inputMode="numeric"
                 className="h-11 rounded-input border border-ink bg-paper px-3 text-right font-mono text-mono tabular-nums"
@@ -185,7 +185,7 @@ export function AuditScreen() {
           </div>
         </div>
         <label className="mt-6 flex max-w-md flex-col gap-2">
-          <span className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Use my own RPC (optional)")}</span>
+          <span className="text-label text-ink-muted">{t("Use my own RPC (optional)")}</span>
           <input
             type="password"
             className="h-11 rounded-input border border-ink bg-paper px-3 font-mono text-mono-small"
@@ -296,7 +296,7 @@ function Result({ row }: { row: CheckRow }) {
     case "equivalent":
       return (
         <span className="flex shrink-0 flex-col items-end gap-2">
-          <span className="text-label font-semibold uppercase tracking-[0.08em] text-green-ink">{t("Equivalent optimum")}</span>
+          <span className="text-label text-green-ink">{t("Equivalent optimum")}</span>
           <Stamp kind="verified" size="sm" animated={false} />
         </span>
       );
@@ -316,7 +316,7 @@ function EvidenceLine({ e }: { e: Evidence }) {
   const href = e.link ? (e.link.kind === "tx" ? explorerTxUrl(e.link.value) : explorerAddressUrl(e.link.value)) : null;
   return (
     <li className="flex flex-wrap items-baseline gap-x-3 font-mono text-mono-small text-ink-muted">
-      {e.ok === false && <span className="text-label font-semibold uppercase tracking-[0.08em] text-stamp-red">{t("Failed")}</span>}
+      {e.ok === false && <span className="text-label text-stamp-red">{t("Failed")}</span>}
       <span className={e.ok === false ? "text-ink" : undefined}>{e.text}</span>
       {href && e.link && (
         <a

@@ -359,7 +359,7 @@ export function RoundScreen() {
           <section aria-label={t("Result")}>
             {thisPreview && (
               <p
-                className="mb-2 inline-block border border-dashed border-ink-muted px-3 py-1 text-label font-semibold uppercase tracking-[0.08em] text-ink-muted"
+                className="mb-2 inline-block border border-dashed border-ink-muted px-3 py-1 text-colhead uppercase text-ink-muted"
                 data-testid="preview-badge"
                 data-digest={previewDigestShort}
               >
@@ -485,7 +485,7 @@ function SettlementTable({ fills, confirmed = false, animate = false, view, meta
       <div className="rounded-card border border-rule bg-paper-raised">
         <table className="w-full border-collapse text-small" data-testid={confirmed ? "confirmed-settlement" : "preview"}>
           <thead>
-            <tr className="border-b border-ink text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
+            <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">
               <th scope="col" className="h-8 px-3">{t("Invoice")}</th>
               <th scope="col" className="h-8 px-3">{t("Seller")}</th>
               <th scope="col" className="h-8 px-3">{t("Debtor")}</th>
@@ -542,7 +542,7 @@ function BudgetsTable(props: {
       <div className="rounded-card border border-rule bg-paper-raised">
         <table className="w-full border-collapse text-small" data-testid="budgets">
           <thead>
-            <tr className="border-b border-ink text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
+            <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">
               <th scope="col" className="h-8 px-3">{t("Member")}</th>
               <th scope="col" className="h-8 px-3 text-right">{t("Budget")}</th>
               <th scope="col" className="h-8 px-3 text-right">{t("Net")}</th>

@@ -84,7 +84,7 @@ export function SettlementNotices({
       <div className="rounded-card border border-rule bg-paper-raised">
         <table className="w-full border-collapse text-small" data-testid="notices">
           <thead>
-            <tr className="border-b border-ink text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
+            <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">
               <th scope="col" className="h-8 px-3">{t("Member")}</th>
               <th scope="col" className="h-8 px-3 text-right">{t("Invoices closed")}</th>
               <th scope="col" className="h-8 px-3"><span className="sr-only">{t("Downloads")}</span></th>

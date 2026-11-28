@@ -25,7 +25,7 @@ export function DebtTable({ names, cells }: DebtTableProps) {
       <table className="w-full border-collapse text-small" data-testid="debt-table">
         <caption className="sr-only">{t("Who owes whom, by accepted invoices outstanding")}</caption>
         <thead>
-          <tr className="border-b border-ink text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
+          <tr className="border-b border-ink text-colhead uppercase text-ink-muted">
             <th scope="col" className="h-8 px-3 text-left">{t("Owes ↓ · Owed →")}</th>
             {names.map((n) => (
               <th key={n} scope="col" title={n} className="h-8 px-3 text-right">
@@ -53,7 +53,7 @@ export function DebtTable({ names, cells }: DebtTableProps) {
             </tr>
           ))}
           <tr>
-            <th scope="row" className="h-8 px-3 text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Total")}</th>
+            <th scope="row" className="h-8 px-3 text-left text-colhead uppercase text-ink-muted">{t("Total")}</th>
             {colTotals.map((v, s) => (
               <td key={s} className={cx(CELL, "font-medium")}>{formatUnits(v)}</td>
             ))}

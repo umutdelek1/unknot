@@ -42,7 +42,7 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
               : t("Calculated on the debt outstanding now; this round's own figures could not be read.")}
           </p>
         </div>
-        <p className="shrink-0 border border-dashed border-ink-muted px-3 py-1 text-label font-semibold uppercase tracking-[0.08em] text-ink-muted" data-testid="simulation-badge">
+        <p className="shrink-0 border border-dashed border-ink-muted px-3 py-1 text-colhead uppercase text-ink-muted" data-testid="simulation-badge">
           {t("Simulation — nothing is written on-chain")}
         </p>
       </div>
@@ -77,7 +77,7 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
 
       <dl className="grid grid-cols-2 gap-8">
         <div>
-          <dt className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Debt closed")}</dt>
+          <dt className="text-label text-ink-muted">{t("Debt closed")}</dt>
           <dd className="font-serif text-[3.375rem] leading-[3.75rem] font-semibold figures opsz-display">
             <CountingAmount units={point?.closed ?? null} ms={250} testId="slider-closed" />
           </dd>
@@ -86,7 +86,7 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
           </dd>
         </div>
         <div>
-          <dt className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Cash used")}</dt>
+          <dt className="text-label text-ink-muted">{t("Cash used")}</dt>
           <dd className="font-serif text-[3.375rem] leading-[3.75rem] font-semibold figures opsz-display">
             <CountingAmount units={point?.cashUsed ?? null} ms={250} testId="slider-cash" />
           </dd>

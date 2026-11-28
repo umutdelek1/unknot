@@ -74,7 +74,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
                   data-testid={`nav-${label.toLowerCase()}`}
                   aria-current={active ? "page" : undefined}
                   className={cx(
-                    "text-label font-semibold uppercase tracking-[0.08em]",
+                    "text-label",
                     active ? "border-b-2 border-ink pb-1 text-ink" : "pb-1 text-ink-muted hover:text-ink",
                   )}
                 >

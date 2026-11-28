@@ -40,7 +40,7 @@ export function LedgerTable({ rows, caption }: { rows: LedgerRow[]; caption?: st
       <table className="w-full border-collapse text-small">
         <caption className="sr-only">{caption ?? t("Ledger")}</caption>
         <thead>
-          <tr className="border-b border-ink text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
+          <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">
             <th scope="col" className={cx(CELL, "pl-9")}>{t("Date")}</th>
             <th scope="col" className={CELL}>{t("Invoice")}</th>
             <th scope="col" className={CELL}>{t("Seller")}</th>

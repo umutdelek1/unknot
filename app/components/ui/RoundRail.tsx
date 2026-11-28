@@ -45,7 +45,7 @@ export function RoundRail({ current, steps = [] }: RoundRailProps) {
                 "border-l-2 py-3 pl-4",
                 state === "active" ? "border-ink text-ink" : "border-transparent",
                 state === "done" && "text-green-ink",
-                state === "ahead" && "text-ink-faint",
+                state === "ahead" && "text-ink-muted",
               )}
             >
               <p className="flex items-baseline gap-2">
