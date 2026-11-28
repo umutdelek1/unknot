@@ -11,6 +11,8 @@
 //   claims through the relay; a recorded attack (attack: true)
 //   Round 2 with tEURC budgets → EUR 37,900; S1 claims 3,100 and L 13,500
 //   (the relayer funds the payout ATAs); the vault ends at 0.
+//   Prefunded addresses (security review 1, H-1): lamports sent in advance to an
+//   invoice PDA and to one MemberRound per round do not block the relay.
 //
 // Skips (and says so) when solana-test-validator or the built program is missing.
 // Waits for real windows (eligibility 15 s, funding 30 s): about two minutes.
@@ -45,7 +47,7 @@ import {
   type KeyPairSigner,
   type Signature,
 } from "@solana/kit";
-import { getCreateAccountInstruction } from "@solana-program/system";
+import { getCreateAccountInstruction, getTransferSolInstruction } from "@solana-program/system";
 import {
   getCreateAssociatedTokenIdempotentInstructionAsync,
   getInitializeMint2Instruction,
@@ -268,6 +270,12 @@ test("sandbox end to end on a local validator: two demo rounds through the API r
     getCreateAccountInstruction({ payer: faucet.signer, newAccount: mint.signer, lamports: rent, space, programAddress: SPL_TOKEN }),
     getInitializeMint2Instruction({ mint: mint.signer.address, decimals: 6, mintAuthority: faucet.signer.address }),
   ]);
+  // Anyone can send lamports to a predictable address before the program creates it
+  // (here the rent-exempt minimum of an empty account). Anchor's init then uses System
+  // CreateAccountAllowPrefund with the relayer funding the rest, and the relayer must
+  // accept that, or the account is locked for good (browser keys hold no SOL).
+  const prefund = (address: Address) =>
+    sendDirect(faucet.signer, [getTransferSolInstruction({ source: faucet.signer, destination: address, amount: 890_880n })]);
   Object.assign(process.env, {
     SOLANA_RPC_URL: RPC_URL,
     UNKNOT_OPERATOR_KEYPAIR: operator.json,
@@ -330,6 +338,7 @@ test("sandbox end to end on a local validator: two demo rounds through the API r
     const key = invKey(number, 2026);
     const [address] = await deriveInvoicePda(cluster, member[inv.creditor], key);
     invoice.push(address);
+    if (inv.id === 0) await prefund(address);
     const sellerOps = keys[inv.creditor].ops;
     const debtorOps = keys[inv.debtor].ops;
     await relayOk(
@@ -354,9 +363,11 @@ test("sandbox end to end on a local validator: two demo rounds through the API r
     );
   }
   const acceptedAt = (await fetchInvoice(rpc, invoice[invoice.length - 1]!)).data.acceptedAt;
+  assert.equal((await fetchInvoice(rpc, invoice[0]!)).data.amount, BigInt(demo.invoices[0]!.amount_eur) * EUR, "prefunded invoice");
 
   // ---- a round: open, deposit, settle, claim ---------------------------------------------
-  async function runRound(roundId: bigint, budgets: Record<SandboxRole, bigint>) {
+  // `prefunded`: members whose MemberRound address receives lamports before their deposit.
+  async function runRound(roundId: bigint, budgets: Record<SandboxRole, bigint>, prefunded: SandboxRole[]) {
     // Each round from its own client address: the double-click checks add requests, and the
     // per-IP limits of open-round and settle (6 a minute) are not what this test is about.
     const from = { "x-forwarded-for": `198.51.100.${roundId}` };
@@ -376,6 +387,7 @@ test("sandbox end to end on a local validator: two demo rounds through the API r
     assert.equal(opened.json.round, round);
     const fundingDeadline = (await fetchRound(rpc, round, { commitment: "confirmed" })).data.fundingDeadline;
 
+    for (const role of prefunded) await prefund((await deriveMemberRoundPda(round, member[role]))[0]);
     for (const role of SANDBOX_ROLES) {
       const ops = keys[role].ops;
       const amount = budgets[role];
@@ -399,6 +411,10 @@ test("sandbox end to end on a local validator: two demo rounds through the API r
         ],
         [ops],
       );
+    }
+    for (const role of prefunded) {
+      const mr = (await fetchMemberRound(rpc, (await deriveMemberRoundPda(round, member[role]))[0])).data;
+      assert.deepEqual([mr.round, mr.member, mr.budget], [round, member[role], budgets[role]], `prefunded MemberRound of ${role}`);
     }
 
     // Too early: the program's own check, reported by name.
@@ -448,7 +464,7 @@ test("sandbox end to end on a local validator: two demo rounds through the API r
   // Round 1 opens once the last invoice is eligible: no cash, EUR 33,000 closed.
   await waitForChainTime(acceptedAt + 15n);
   const zero = Object.fromEntries(SANDBOX_ROLES.map((r) => [r, 0n])) as Record<SandboxRole, bigint>;
-  const r1 = await runRound(1n, zero);
+  const r1 = await runRound(1n, zero, ["L"]);
   assert.equal(r1.settled.closed, String(BigInt(demo.round1.closed_eur) * EUR));
   for (const [i, inv] of demo.invoices.entries()) {
     const outstanding = (await fetchInvoice(rpc, invoice[i]!)).data.outstanding;
@@ -489,7 +505,7 @@ test("sandbox end to end on a local validator: two demo rounds through the API r
       getMintToInstruction({ mint: mint.signer.address, token: ata, mintAuthority: faucet.signer, amount: budgets[role] }),
     ]);
   }
-  const r2 = await runRound(2n, budgets);
+  const r2 = await runRound(2n, budgets, ["M"]);
   assert.equal(r2.settled.closed, String(BigInt(demo.round2.closed_eur) * EUR));
   const balance = async (a: Address) => BigInt((await rpc.getTokenAccountBalance(a).send()).value.amount);
   assert.equal(await balance(r2.vault), BigInt(demo.round2.vault_in_eur) * EUR);

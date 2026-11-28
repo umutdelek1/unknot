@@ -10,7 +10,7 @@ use unknot::{
     constants::CENT,
     errors::UnknotError,
     events::{InvoiceReduced, RoundAborted},
-    state::{InvoiceStatus, MemberStatus, RoundState},
+    state::{InvoiceStatus, MemberRound, MemberStatus, RoundState},
 };
 
 #[test]
@@ -269,6 +269,30 @@ fn test_prefunded_round_pda_ok() {
     f.open_round(1).assert_success();
     assert_eq!(f.round_account(1).id, 1);
     assert_eq!(f.token_balance(&vault), 0);
+}
+
+/// Lamports sent in advance to a MemberRound PDA do not block deposit_budget:
+/// init_if_needed uses CreateAccountAllowPrefund and the payer tops the account up
+/// to rent exemption. The relayer accepts that instruction too (security review 1,
+/// H-1; app/test/relay-attack-parsed.test.ts and the local-validator e2e test).
+#[test]
+fn test_prefunded_member_round_pda_ok() {
+    let mut f = Fixture::with_members();
+    f.open_round(1).assert_success();
+    let mr = member_round_pda(&f.round(1), &f.members[L].address);
+    f.svm.airdrop(&mr, 890_880).unwrap();
+    f.fund_ops(L, 100 * EUR);
+    f.deposit(1, L, 100 * EUR).assert_success();
+    let account = f.member_round_account(1, L);
+    assert_eq!(
+        (account.round, account.member, account.budget),
+        (f.round(1), f.members[L].address, 100 * EUR)
+    );
+    let space = 8 + <MemberRound as anchor_lang::Space>::INIT_SPACE;
+    assert_eq!(
+        f.svm.get_account(&mr).unwrap().lamports,
+        f.svm.minimum_balance_for_rent_exemption(space)
+    );
 }
 
 /// settle_round only inside [funding_deadline, settle_deadline) and only once

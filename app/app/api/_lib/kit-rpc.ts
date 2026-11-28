@@ -83,11 +83,11 @@ function stringsIn(value: unknown, out: string[] = []): string[] {
  * `{ programId, accounts: [address], data }`, rarely compiled
  * (`programIdIndex`). This turns all three into the compiled shape the policy
  * checks: account positions as indices into the transaction's static keys,
- * base58 data. For the parsed types the policy allows (System createAccount
- * and transfer, ATA create and createIdempotent) the accounts are rebuilt in
- * instruction order and the data is the instruction's tag. Any other parsed
- * instruction gets an unknown tag and every address it mentions, so the
- * relayer appearing in it is rejected.
+ * base58 data. For the parsed types the policy allows (System createAccount,
+ * createAccountAllowPrefund and transfer, ATA create and createIdempotent) the
+ * accounts are rebuilt in instruction order and the data is the instruction's
+ * tag. Any other parsed instruction gets an unknown tag and every address it
+ * mentions, so the relayer appearing in it is rejected.
  */
 export function normalizeInnerInstruction(ix: unknown, keys: readonly Address[]): SimulatedInnerInstruction {
   const r = ix as Record<string, unknown>;
@@ -119,6 +119,12 @@ export function normalizeInnerInstruction(ix: unknown, keys: readonly Address[])
   if (r.programId === SYSTEM_PROGRAM && type === "createAccount") {
     accounts = [info.source, info.newAccount];
     data = new Uint8Array([0, 0, 0, 0]);
+  } else if (r.programId === SYSTEM_PROGRAM && type === "createAccountAllowPrefund") {
+    // Anchor's init of an address that already holds lamports (SIMD-0312); without this
+    // the relayer would refuse every init of a prefunded PDA (security review 1, H-1).
+    // Order: new account, then the funding account, absent when no lamports move.
+    accounts = info.source === undefined ? [info.newAccount] : [info.newAccount, info.source];
+    data = new Uint8Array([13, 0, 0, 0]);
   } else if (r.programId === SYSTEM_PROGRAM && type === "transfer") {
     accounts = [info.source, info.destination];
     data = new Uint8Array([2, 0, 0, 0]);

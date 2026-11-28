@@ -35,7 +35,7 @@ Bu dosya `node scripts/attack-matrix.ts` ile `cargo test -p unknot -- --show-out
 ```
 src/lib.rs: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 tests/attacks.rs: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
-tests/checks.rs: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+tests/checks.rs: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 tests/flow.rs: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 doc-tests: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ```

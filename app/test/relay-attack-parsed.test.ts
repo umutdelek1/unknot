@@ -27,6 +27,7 @@ import {
   deriveAta,
   getClaimInstruction,
   getCreateInvoiceInstruction,
+  getDepositBudgetInstruction,
   unknotErrorName,
   unknotInstructionAccountNames,
   unknotInstructionName,
@@ -261,4 +262,68 @@ test("parsed inner instructions are checked like compiled ones", async () => {
   // Compiled form still works.
   const compiled = normalizeInnerInstruction({ programIdIndex: 3, accounts: [0, 1], data: "1", stackHeight: 2 }, keys);
   assert.deepEqual(compiled, { programIdIndex: 3, accounts: [0, 1], data: "1", stackHeight: 2 });
+});
+
+// Security review 1, H-1 (docs/review/security-review-1.md). MemberRound, Invoice and
+// Member addresses are predictable, and anyone can send lamports to one before it is
+// created. Anchor's init / init_if_needed then calls System CreateAccountAllowPrefund
+// (SIMD-0312) with the payer as funding account. If the relayer refused that, one cheap
+// transfer would lock the member out for good: browser keys hold no SOL.
+test("parsed createAccountAllowPrefund: the relayer may fund the init of a prefunded PDA", async () => {
+  const relayer = await generateKeyPairSigner();
+  const ops = await generateKeyPairSigner();
+  const memberRound = await key();
+  const deposit = getDepositBudgetInstruction({
+    ops,
+    payer: createNoopSigner(relayer.address),
+    round: await key(),
+    cluster: await key(),
+    member: await key(),
+    memberRound,
+    vault: await key(),
+    mint: await key(),
+    tokenProgram: TOKEN_PROGRAM_ADDRESS,
+    systemProgram: SYSTEM_PROGRAM,
+    amount: 0n,
+  });
+  const decoded = decodeTransaction(await wireOf(relayer.address, [deposit], [ops]));
+  const keys = decoded.message.staticAccounts;
+  const full = { ...policy, relayer: relayer.address };
+  const st = checkTransactionStatic(decoded, full);
+  const check = (instructions: unknown[], spent: bigint) =>
+    checkSimulation(
+      decoded,
+      st,
+      10n * SOL,
+      {
+        err: null,
+        logs: [],
+        relayerLamportsAfter: 10n * SOL - spent,
+        innerInstructions: [{ index: 0, instructions: instructions.map((i) => normalizeInnerInstruction(i, keys)) }],
+      },
+      full,
+    );
+  const reject = (instructions: unknown[]) =>
+    assert.throws(
+      () => check(instructions, 0n),
+      (e: unknown) => e instanceof RelayRejection && e.code === "FEE_PAYER_NOT_ALLOWED_HERE",
+    );
+  // The shapes of agave transaction-status parse_system.rs (v4.1.2).
+  const allowPrefund = (info: Record<string, unknown>, stackHeight = 2) => ({
+    program: "system",
+    programId: SYSTEM_PROGRAM,
+    parsed: { type: "createAccountAllowPrefund", info },
+    stackHeight,
+  });
+  // 98-byte MemberRound: rent 1,572,960 lamports; 890,880 were sent in advance.
+  const topUp = { newAccount: memberRound, source: relayer.address, lamports: 682_080, space: 98, owner: UNKNOT_PROGRAM_ADDRESS };
+
+  // Partly prefunded: the relayer tops the account up to rent exemption.
+  assert.equal(check([allowPrefund(topUp)], 682_080n).relayerSpend, 682_080n + st.fee);
+  // Fully prefunded: no lamports move, so there is no funding account.
+  assert.equal(check([allowPrefund({ newAccount: memberRound, space: 98, owner: UNKNOT_PROGRAM_ADDRESS })], 0n).relayerSpend, st.fee);
+  // Still refused: the relayer as the account being created ...
+  reject([allowPrefund({ ...topUp, newAccount: relayer.address, source: memberRound })]);
+  // ... and funding called by any program other than unknot or the ATA program.
+  reject([{ programId: TOKEN_PROGRAM_ADDRESS, accounts: [memberRound], data: "", stackHeight: 2 }, allowPrefund(topUp, 3)]);
 });
