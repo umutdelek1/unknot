@@ -312,5 +312,7 @@ Each fix has a test that failed before it and passes after it. No program change
 | L-2 | The fake invoice is due 400 days later; the veto is retried and confirmed on chain | `app/test/fraud-desk.test.ts` |
 | Note: `/api/attack` maxDuration | `maxDuration = 60` | `app/test/sandbox-limits.test.ts` |
 | Note: plan §312 wording | The deploy wallet is no longer labelled the upgrade authority; on devnet the authority is `HuNjr1WzeNbDGhTXfSx9F4HqydSykhMNHKuPp83zxpJ` (`solana program show`, 2026-11-28) | — |
-| M-3 | Not done: needs a server-side, cached history reader. The rows turn grey, never green or red | — |
+| M-3 | Fixed. Audit reads settlement events by round and reconstructs solver balances from invoice histories. Remaining limitation: same-slot invoice ordering may still need cluster history. | `app/test/audit.test.ts` |
+| Audit own RPC | Audit can use a user-chosen endpoint directly from the browser. The sandbox RPC is the default. | `app/test/audit-rpc.test.ts` |
+| Invoice confirmation | The confirmation survives the cluster refresh and clears on acceptance, a new upload, or departure from the cluster. | `app/e2e/run.mjs` regression check (requires a validator) |
 | IDL metadata authority | Not checked | — |

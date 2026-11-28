@@ -38,8 +38,8 @@ const CLOCK_TIMESTAMP_OFFSET = 32;
 export type BrowserRpc = Rpc<SolanaRpcApi>;
 
 /** The browser never sees the RPC URL; it reads through the server's read-only proxy. */
-export function browserRpc(): BrowserRpc {
-  return createSolanaRpc(`${location.origin}/api/rpc`);
+export function browserRpc(origin = location.origin): BrowserRpc {
+  return createSolanaRpc(`${origin}/api/rpc`);
 }
 
 export interface ChainView {

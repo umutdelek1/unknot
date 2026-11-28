@@ -7,6 +7,20 @@ import { test } from "node:test";
 import { getAddressDecoder, type Address } from "@solana/kit";
 import {
   buildSolverInput,
+  deriveVaultAddress,
+  getBudgetDepositedEventEncoder,
+  getClaimedEventEncoder,
+  getClusterEncoder,
+  getInvoiceEncoder,
+  getInvoiceReducedEventEncoder,
+  getInvoiceSize,
+  getMemberEncoder,
+  getMemberRoundEncoder,
+  getMemberRoundSize,
+  getMemberSize,
+  getRoundEncoder,
+  getRoundSettledEventEncoder,
+  UNKNOT_PROGRAM_ADDRESS,
   InvoiceStatus,
   MemberStatus,
   RoundState,
@@ -375,11 +389,104 @@ test("M-2: tokens sent straight to the vault leave the vault row green and are s
 });
 
 test("M-2: a transaction whose logs were truncated makes the history unreadable (unknown), never a verdict", async () => {
-  const { readClusterHistory } = await import("../lib/audit/read.ts");
+  const { readAccountHistory } = await import("../lib/audit/read.ts");
   const logs = ["Program EKint63YteFp17EZtBtJSTK7kjcAEGKvyE9haJVQri6k invoke [1]", "Log truncated"];
   const rpc = {
     getSignaturesForAddress: () => ({ send: async () => [{ signature: "sig-truncated", err: null }] }),
     getTransaction: () => ({ send: async () => ({ slot: 5n, blockTime: 1n, meta: { err: null, logMessages: logs } }) }),
   } as unknown as AuditRpc;
-  await assert.rejects(readClusterHistory(rpc, CLUSTER), /truncated/);
+  await assert.rejects(readAccountHistory(rpc, CLUSTER), /truncated/);
+});
+
+test("M-3: a settled round still passes with long unrelated cluster history", async () => {
+  const built = play(INVOICES, [{ [A]: 0n, [B]: 0n, [C]: 0n }, { [A]: 100n * EUR }]);
+  const data = forRound(built, 0);
+  const round = data.round!;
+  const cluster = data.cluster!;
+  const invoices = data.invoices!;
+  const [untouchedInRoundOne] = invoices.filter((invoice) =>
+    !data.history!.some(({ events }) => events.some((event) =>
+      event.name === "RoundSettled" && event.data.round === round.address &&
+      event.data.invoices.some((leg) => leg.invoice === invoice.address))));
+  assert.ok(untouchedInRoundOne);
+  untouchedInRoundOne.data.outstanding -= EUR;
+  const reduction = { invoice: untouchedInRoundOne.address, amount: EUR, newOutstanding: untouchedInRoundOne.data.outstanding };
+  const history = [...data.history!, tx([{ name: "InvoiceReduced", data: reduction }])];
+
+  const vault = await deriveVaultAddress(round.address, cluster.data.mint, cluster.data.tokenProgram);
+  const account = (bytes: Uint8Array | Readonly<Uint8Array>) => ({
+    data: [Buffer.from(bytes).toString("base64"), "base64"],
+    executable: false,
+    lamports: 1n,
+    owner: UNKNOT_PROGRAM_ADDRESS,
+    space: BigInt(bytes.length),
+    rentEpoch: 0n,
+  });
+  const accounts = new Map([
+    [round.address, account(new Uint8Array(getRoundEncoder().encode(round.data)))],
+    [cluster.address, account(new Uint8Array(getClusterEncoder().encode(cluster.data)))],
+    [vault, account(new Uint8Array(165))],
+  ]);
+  const keyed = (pubkey: Address, bytes: ArrayLike<number>) => ({ pubkey, account: account(Uint8Array.from(bytes)) });
+  const programAccounts = new Map([
+    [getMemberSize(), data.members!.map(({ address, data }) => keyed(address, getMemberEncoder().encode(data)))],
+    [getMemberRoundSize(), data.memberRounds!.map(({ address, data }) => keyed(address, getMemberRoundEncoder().encode(data)))],
+    [getInvoiceSize(), invoices.map(({ address, data }) => keyed(address, getInvoiceEncoder().encode(data)))],
+  ]);
+  const transactions = new Map(history.map((entry) => [entry.signature, entry]));
+  const unrelated = Array.from({ length: 1_000 }, (_, i) => ({ signature: `unrelated-${i}`, err: null }));
+  const firstReadAddresses: Address[] = [];
+  const rpc = {
+    getAccountInfo: (address: Address) => ({
+      send: async () => ({ context: { slot: 100n }, value: accounts.get(address) ?? null }),
+    }),
+    getProgramAccounts: (_program: Address, options: { filters: [{ dataSize: bigint }] }) => ({
+      send: async () => programAccounts.get(Number(options.filters[0].dataSize)) ?? [],
+    }),
+    getSignaturesForAddress: (address: Address, options: { before?: string }) => ({
+      send: async () => {
+        if (!options.before) firstReadAddresses.push(address);
+        if (address === CLUSTER) return unrelated;
+        if (address === round.address && !options.before) return unrelated;
+        return history.filter(({ events }) => events.some((event) => {
+          if (event.name === "InvoiceReduced") return event.data.invoice === address;
+          if (event.data.round === address) return true;
+          return event.name === "RoundSettled" && event.data.invoices.some((leg) => leg.invoice === address);
+        })).reverse().map(({ signature }) => ({ signature, err: null }));
+      },
+    }),
+    getTransaction: (signature: string) => ({
+      send: async () => {
+        const entry = transactions.get(signature);
+        if (!entry) {
+          return {
+            slot: 100n, blockTime: null,
+            transaction: { message: { accountKeys: [round.address] } },
+            meta: { err: null, logMessages: ["Log truncated"] },
+          };
+        }
+        const lines = entry.events.map(({ name, data }) => {
+          const encoded = name === "RoundSettled" ? getRoundSettledEventEncoder().encode(data)
+            : name === "Claimed" ? getClaimedEventEncoder().encode(data)
+            : name === "BudgetDeposited" ? getBudgetDepositedEventEncoder().encode(data)
+            : getInvoiceReducedEventEncoder().encode(data);
+          return `Program data: ${Buffer.from(encoded).toString("base64")}`;
+        });
+        return {
+          slot: entry.slot, blockTime: entry.blockTime,
+          transaction: { message: { accountKeys: [UNKNOT_PROGRAM_ADDRESS] } },
+          meta: { err: null, logMessages: [`Program ${UNKNOT_PROGRAM_ADDRESS} invoke [1]`, ...lines] },
+        };
+      },
+    }),
+  } as unknown as AuditRpc;
+
+  const result = await readAudit(rpc, round.address);
+  assert.ok(!firstReadAddresses.includes(CLUSTER), "cluster-wide history is unnecessary");
+  assert.deepEqual(result.errors, []);
+  const report = auditRound(result);
+  const settle = history.find(({ events }) =>
+    events.some((event) => event.name === "RoundSettled" && event.data.round === round.address));
+  assert.equal(report.settleSignature, settle?.signature);
+  assert.equal(report.allPassed, true, JSON.stringify(report.rows.map(({ id, status, reason }) => ({ id, status, reason }))));
 });

@@ -501,6 +501,7 @@ try {
 
   // SPEC "Fatura yükleme" (demo scene 3): the visitor uploads the tenth Peppol UBL file, the debtor accepts it.
   const suggestion = page.locator('[data-testid="upload-suggestion"]');
+  const confirmation = page.getByRole("status").filter({ hasText: "is on-chain. The debtor accepts it" });
   const offered = await suggestion.waitFor({ timeout: 15_000 }).then(() => true, () => false);
   check(offered && (await suggestion.getAttribute("data-file")) === "inv-09-D-to-L.xml", "the tenth demo file is offered for upload");
   if (offered) {
@@ -510,11 +511,13 @@ try {
     const deskSlip = page.locator('[data-testid="desk"] li').filter({ has: page.getByRole("button", { name: "Accept invoice" }) });
     await deskSlip.first().waitFor({ timeout: 90_000 });
     check(true, "create_invoice from the uploaded UBL file, signed by the seller's key: the invoice waits on the debtor's desk");
+    check(await confirmation.isVisible(), "invoice confirmation stays visible after the cluster refresh");
     const slipText = await deskSlip.first().innerText();
     check(slipText.includes("€3,000") && slipText.includes(fixtures.companies.find((c) => c.id === "D").name), "the debtor's desk reads the amount and the seller's name from chain");
     await deskSlip.first().getByRole("button", { name: "Accept invoice" }).click();
   }
   await waitOutstanding("199000000000");
+  check(!(await confirmation.isVisible()), "invoice confirmation clears when the debtor accepts it");
   outstanding = await page.locator('[data-testid="outstanding"]').getAttribute("data-units");
   check(outstanding === "199000000000", `after the upload and acceptance: outstanding is €199,000 from chain (got ${outstanding})`);
   check((await page.locator('[data-testid="upload-suggestion"]').count()) === 0, "no demo invoice left to upload");

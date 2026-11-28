@@ -75,8 +75,10 @@ export interface AuditData {
   memberRounds: Keyed<MemberRound>[] | null;
   /** Invoices of the cluster, live state. */
   invoices: Keyed<Invoice>[] | null;
-  /** Successful transactions that touched the cluster account, in chronological order (complete history). */
+  /** Transactions with audit events for the target round, in chronological order. */
   history: ChainTx[] | null;
+  /** Reconstructed invoice balances for a scoped history read. */
+  solverOutstanding?: ReturnType<typeof outstandingAtRound>;
   vault: { address: Address; amount: bigint | null } | null;
   /** What could not be read, for the page's notice. */
   errors: string[];
@@ -198,7 +200,7 @@ export function auditRound(data: AuditData): AuditReport {
 
   const funding = state === RoundState.Funding;
   const notClosed = "The round is still funding; it has not been settled or aborted.";
-  const noHistory = "The cluster's transaction history could not be read.";
+  const noHistory = "The round's transaction history could not be read.";
   const noMrs = "The round's MemberRound accounts could not be read.";
   const settleTx: EvidenceLink | undefined = settled ? { kind: "tx", value: settled.tx.signature } : undefined;
 
@@ -212,7 +214,7 @@ export function auditRound(data: AuditData): AuditReport {
         ? noHistory
         : settledEvents && settledEvents.length > 1
           ? "More than one RoundSettled event names this round."
-          : "No RoundSettled event for this round was found in the cluster's history.";
+          : "No RoundSettled event was found in this round's history.";
 
   const rows: CheckRow[] = [];
 
@@ -492,7 +494,7 @@ function solverRow(
   if (!data.invoices) return unknown(id, "The cluster's invoices could not be read.");
   const settleLink: EvidenceLink = { kind: "tx", value: settled.tx.signature };
 
-  const rebuilt = outstandingAtRound(data.invoices, located, settled.index);
+  const rebuilt = data.solverOutstanding ?? outstandingAtRound(data.invoices, located, settled.index);
   if ("reason" in rebuilt) return unknown(id, rebuilt.reason);
   // Cross-check: what was rebuilt must equal the event's "previous outstanding" for every touched invoice.
   for (const leg of settledEvent.invoices) {

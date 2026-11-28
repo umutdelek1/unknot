@@ -1,5 +1,7 @@
 # Unknot
 
+[![CI](https://github.com/umutdelek1/unknot/actions/workflows/ci.yml/badge.svg)](https://github.com/umutdelek1/unknot/actions/workflows/ci.yml)
+
 Unknot settles debtor-accepted supply-chain invoices against each other with the least cash, and a Solana (Anchor)
 program enforces every leg, budget and payout of the result; anyone can audit a round from chain data.
 
@@ -43,6 +45,7 @@ Backup if devnet or the RPC is down: the same flow on a local validator with `pn
 - **Submission tag and solana-verify hash:** set when the program is frozen for submission; it is not redeployed after.
 - **Upgrade authority:** a separate key held by the team, not the server's deploy key ([`docs/deploy.md`](docs/deploy.md)).
 - Devnet runs: tEURC ([`docs/devnet-run.md`](docs/devnet-run.md)) and real devnet EURC ([`docs/devnet-eurc-run.md`](docs/devnet-eurc-run.md)).
+- Live sandbox evidence: [devnet end-to-end run](docs/e2e/kapi-2.md), 188 checks passed with 0 failures.
 
 ## Reproduce in three commands
 
@@ -125,6 +128,7 @@ The program guards the money and the debt records. What it does not cover, state
   2004 law is a candidate shield, pending a lawyer's opinion). The prototype makes no claim of legal effect.
 - **Upgrade authority** is held by the team during the hackathon (a separate key from the server's); in production it
   would be a multisig or the program would be frozen.
+- IDL metadata authority may still be the deployer key; the program upgrade authority is a separate key.
 - The solver chooses, among valid settlements, which creditor receives cash; the chain checks validity, not optimality.
   The solver is deterministic and the audit page re-runs it.
 - Invoice numbers are normalised in the client, so the same invoice written differently could be registered again; the
@@ -134,7 +138,9 @@ The program guards the money and the debt records. What it does not cover, state
 
 The repository begins with one upload commit, `4ad0a1b` (27 Nov 2026, 09:41 UTC): the spec, the design, the
 TypeScript solver (`packages/solver`) and the Python reference models. Carried over from the team's earlier Monad
-prototype: the idea of the cycle-canceling algorithm. New in this hackathon: the Anchor program, the TypeScript solver
+prototype, [Takas](https://github.com/umutdelek1/takas) (Solidity, last commit
+[`0b49330`](https://github.com/umutdelek1/takas/commit/0b49330), 24 Oct 2026): the idea of finding debt cycles.
+No code was carried over. New in this hackathon: the Anchor program, the TypeScript solver
 with the vault node, the Peppol BIS 3 UBL parser, the Codama client, the web app, the relayer and the audit page.
 Concept sources: Fleischman–Dini (Sardex data, [Fleischman, Dini, Littera 2020](https://www.mdpi.com/1911-8074/13/12/295))
 and the MTCS work of Cycles ([whitepaper](https://arxiv.org/abs/2507.22309)).

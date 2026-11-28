@@ -74,3 +74,12 @@ test("README: none of the words the project does not use", () => {
   assert.ok(readme.includes("Peppol BIS 3 UBL compatible"));
   assert.doesNotMatch(readme, /checks every cycle/i, "the program checks legs, budgets and payouts, not cycles");
 });
+
+test("README links the CI workflow, prior work, and sandbox evidence", () => {
+  assert.ok(readme.includes("/actions/workflows/ci.yml/badge.svg"));
+  assert.ok(readme.includes("https://github.com/umutdelek1/takas/commit/0b49330"));
+  for (const path of ["docs/devnet-run.md", "docs/devnet-eurc-run.md", "docs/e2e/kapi-2.md"]) {
+    assert.ok(readme.includes(`(${path})`), path);
+  }
+  assert.match(readme, /IDL metadata authority.*program upgrade authority/i);
+});

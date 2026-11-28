@@ -4,6 +4,7 @@
 // graph, closed ropes faded, and the debt table), the ledger of every invoice, upload and the debtor's desk. Every
 // figure is computed from chain accounts. The animated closing plays on the round screen.
 
+import type { Address } from "@solana/kit";
 import { InvoiceStatus, SANDBOX_ROLES } from "@unknot/client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -43,11 +44,17 @@ export function ClusterScreen() {
   const [setup, setSetup] = useState<Setup>({ state: "idle", steps: [] });
   const [error, setError] = useState<UiError | null>(null);
   const [opening, setOpening] = useState(false);
+  const [invoiceCreated, setInvoiceCreated] = useState<{ cluster: Address; invoice: Address; invoiceNo: string } | null>(null);
   // What "Try again" repeats after a timeout or a dropped connection.
   const lastAction = useRef<"create" | "open">("create");
   // Synchronous guard: a second click on "Open round" before the re-render sends no second request.
   const openingRef = useRef(false);
   const view = sb.view;
+  const createdInvoiceOnChain = view?.invoices.find(({ address }) => address === invoiceCreated?.invoice);
+  const confirmedInvoice = invoiceCreated?.cluster === sb.cluster &&
+    (!createdInvoiceOnChain || createdInvoiceOnChain.data.status === InvoiceStatus.Created)
+    ? invoiceCreated?.invoiceNo
+    : null;
   const creating = setup.state === "running";
   // The demo files (public/demo-ubl): the invoice left for the visitor to upload comes from them.
   const [demo, setDemo] = useState<DemoData | null>(null);
@@ -62,6 +69,7 @@ export function ClusterScreen() {
   async function createNew() {
     if (!sb.tx) return;
     lastAction.current = "create";
+    setInvoiceCreated(null);
     setError(null);
     try {
       const data = demo ?? (await loadDemoData());
@@ -203,13 +211,28 @@ export function ClusterScreen() {
         </p>
       )}
 
+      {confirmedInvoice && (
+        <p role="status" className="text-small text-green-ink" data-testid="invoice-created">
+          Invoice <span className="font-mono">{confirmedInvoice}</span> is on-chain. The debtor accepts it in the desk below.
+        </p>
+      )}
       {(!view || partial) && <LoadingLedger rows={5} />}
-      {view && !partial && <ClusterBody suggestion={suggestion} />}
+      {view && !partial && sb.cluster && (
+        <ClusterBody
+          suggestion={confirmedInvoice ? null : suggestion}
+          onUpload={() => setInvoiceCreated(null)}
+          onCreated={(invoice, invoiceNo) => setInvoiceCreated({ cluster: view.clusterAddress, invoice, invoiceNo })}
+        />
+      )}
     </Page>
   );
 }
 
-function ClusterBody({ suggestion }: { suggestion: DemoInvoice | null }) {
+function ClusterBody({ suggestion, onUpload, onCreated }: {
+  suggestion: DemoInvoice | null;
+  onUpload: () => void;
+  onCreated: (invoice: Address, invoiceNo: string) => void;
+}) {
   const sb = useSandbox();
   const view = sb.view!;
   const preferred = sb.signers ? SANDBOX_ROLES.map((r) => sb.signers![r].ops.address as string) : [];
@@ -269,7 +292,7 @@ function ClusterBody({ suggestion }: { suggestion: DemoInvoice | null }) {
           <DebtTable names={members.map((m) => memberName(m.data))} cells={cells} />
         </section>
         <div className="col-span-5">
-          <InvoiceUpload suggested={suggestion} />
+          <InvoiceUpload suggested={suggestion} onUpload={onUpload} onCreated={onCreated} />
         </div>
       </div>
 

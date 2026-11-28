@@ -190,6 +190,8 @@ Each fix has a test that failed before it and passes after it (red, then green).
 | 8 Peppol validator | `scripts/validate-invoice-responses.sh` also validates Invoices (UBL XSD, CEN EN 16931, PEPPOL BIS Billing 3); all 10 demo files pass with no error or warning; a broken copy fails BR-CO-16 | `packages/ubl/README.md` |
 | 9b "checks every cycle" | README says "every leg, budget and payout" | `app/test/readme.test.ts` |
 | 9c 199,000 → 128,100 | The round screen shows "Cluster debt: invoiced → still outstanding" from the Invoice accounts | `app/test/derive.test.ts` (clusterDebt); e2e "round screen: cluster debt €199,000 invoiced → €128100 outstanding" |
-| 7 Prior work tag | Not done: tagging `4ad0a1b` and the Monad repository link are the team's call | README "Prior work" describes the upload commit |
-| 9a Audit through a user-chosen RPC | Not done | — |
+| 7 Prior work | README links the Takas prototype and identifies what carried over. The upload commit is documented and remains untagged. | README "Prior work" |
+| 9a Audit own RPC | Optional form field uses the chosen endpoint directly. The endpoint is kept in browser memory, and the report shows its host. | `app/test/audit-rpc.test.ts` |
+| M-3 Audit transaction history | Fixed. Round and changing invoice histories are read by account. Remaining limitation: same-slot invoice ordering may still need cluster history. | `app/test/audit.test.ts` |
+| Invoice confirmation | Survives the cluster refresh after the invoice is created and clears on acceptance, a new upload, or when leaving the cluster. | `app/e2e/run.mjs` regression check (requires a validator) |
 | Video link, submission tag, solana-verify hash | Not done: they belong to the Sunday freeze | README "Program" says so |
