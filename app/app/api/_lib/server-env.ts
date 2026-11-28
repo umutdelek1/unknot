@@ -1,7 +1,8 @@
 // Server keys and RPC (plan section 6b). Server only; never import from a client component.
 //
-// Four separate devnet keys, each a JSON array of 64 bytes (solana-keygen format)
-// in its own environment variable. They never live in the repo.
+// Four separate devnet keys, each a JSON array of 64 bytes (solana-keygen format). A key comes from its own
+// environment variable when that is set, else it is derived from UNKNOT_DEPLOYER_KEYPAIR (derived-keys.ts),
+// so a deployment needs only SOLANA_RPC_URL and UNKNOT_DEPLOYER_KEYPAIR. They never live in the repo.
 
 import {
   address,
@@ -12,8 +13,8 @@ import {
   type Rpc,
   type SolanaRpcApi,
 } from "@solana/kit";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { DEPLOYER_ENV, derivedKeypairBytes } from "./derived-keys.ts";
+import devnetAddresses from "../../../../scripts/devnet.json" with { type: "json" };
 import { RelayRejection } from "./relay-policy.ts";
 
 export const ENV = {
@@ -51,29 +52,32 @@ export function parseKeypairJson(raw: string, name: string): Uint8Array {
 }
 
 const ROLES: readonly ServerRole[] = ["operator", "solver", "relayer", "faucet"];
-const signerCache = new Map<ServerRole, Promise<KeyPairSigner>>();
+// Keyed by role and by the variables it is read from, so a changed environment is never answered from a stale entry.
+const signerCache = new Map<string, Promise<KeyPairSigner>>();
 
 function cachedSigner(role: ServerRole): Promise<KeyPairSigner> {
-  let p = signerCache.get(role);
+  const name = ENV[role];
+  const cacheKey = `${role}\0${process.env[name] ?? ""}\0${process.env[DEPLOYER_ENV] ?? ""}`;
+  let p = signerCache.get(cacheKey);
   if (!p) {
-    const name = ENV[role];
-    const raw = process.env[name];
-    p = raw
-      ? Promise.resolve()
-          .then(() => parseKeypairJson(raw, name))
-          .then((bytes) => createKeyPairSignerFromBytes(bytes))
-      : Promise.reject(notConfigured(`${name} is not set`));
-    signerCache.set(role, p);
-    p.catch(() => signerCache.delete(role));
+    p = Promise.resolve()
+      .then(() => {
+        const raw = process.env[name];
+        const bytes = raw ? parseKeypairJson(raw, name) : derivedKeypairBytes(role);
+        if (!bytes) throw notConfigured(`${name} is not set (and there is no UNKNOT_DEPLOYER_KEYPAIR to derive it from)`);
+        return createKeyPairSignerFromBytes(bytes);
+      });
+    signerCache.set(cacheKey, p);
+    p.catch(() => signerCache.delete(cacheKey));
   }
   return p;
 }
 
-/** One server key. The configured keys must all differ; a shared key would merge roles. */
+/** One server key. The keys must all differ; a shared key would merge roles. */
 export async function serverSigner(role: ServerRole): Promise<KeyPairSigner> {
   const signer = await cachedSigner(role);
   for (const other of ROLES) {
-    if (other === role || !process.env[ENV[other]]) continue;
+    if (other === role) continue;
     const o = await cachedSigner(other).catch(() => null);
     if (o && o.address === signer.address) {
       throw notConfigured(`${ENV[role]} and ${ENV[other]} hold the same key`);
@@ -122,17 +126,10 @@ export async function serverRpc(): Promise<Rpc<SolanaRpcApi>> {
   return rpcCache.rpc;
 }
 
-/** Public addresses written by scripts/setup-mint.ts (no secrets). Used when the variable is not set. */
+/** The test mint recorded in scripts/devnet.json (public addresses, no secrets); bundled at build time. */
 function devnetJsonMint(): string | undefined {
-  for (const rel of ["../scripts/devnet.json", "scripts/devnet.json"]) {
-    try {
-      const m = (JSON.parse(readFileSync(resolve(process.cwd(), rel), "utf8")) as { mint?: unknown }).mint;
-      if (typeof m === "string" && m) return m;
-    } catch {
-      // not there: try the next location
-    }
-  }
-  return undefined;
+  const m = (devnetAddresses as { mint?: unknown }).mint;
+  return typeof m === "string" && m ? m : undefined;
 }
 
 export function teurcMint(): Address {

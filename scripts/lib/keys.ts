@@ -59,14 +59,18 @@ export function keypairFromSeed(seed: Uint8Array): Keypair {
   return { bytes: Uint8Array.from([...seed, ...pub]), address: b58encode(pub), privateKey };
 }
 
-/** The deploy wallet: UNKNOT_DEPLOYER_KEYPAIR (JSON array) or ~/.config/solana/id.json. */
-export function loadDeployer(): Keypair {
-  const raw = process.env.UNKNOT_DEPLOYER_KEYPAIR ?? readFileSync(join(homedir(), ".config/solana/id.json"), "utf8");
+/** Parses a deploy wallet from its JSON array (64 bytes, solana-keygen format) and checks seed and public key agree. */
+export function deployerFromJson(raw: string): Keypair {
   const arr = JSON.parse(raw) as number[];
   if (!Array.isArray(arr) || arr.length !== 64) throw new Error("deployer keypair must be a JSON array of 64 bytes");
   const kp = keypairFromSeed(Uint8Array.from(arr.slice(0, 32)));
   if (Buffer.compare(Buffer.from(kp.bytes.slice(32)), Buffer.from(arr.slice(32))) !== 0) throw new Error("deployer keypair is inconsistent");
   return kp;
+}
+
+/** The deploy wallet: UNKNOT_DEPLOYER_KEYPAIR (JSON array) or ~/.config/solana/id.json. */
+export function loadDeployer(): Keypair {
+  return deployerFromJson(process.env.UNKNOT_DEPLOYER_KEYPAIR ?? readFileSync(join(homedir(), ".config/solana/id.json"), "utf8"));
 }
 
 /** seed = sha256(deployer 32-byte seed ‖ "unknot:" ‖ role) */

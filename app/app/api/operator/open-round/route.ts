@@ -23,6 +23,7 @@ import { serverRpc, serverSigner } from "../../_lib/server-env.ts";
 import { singleFlight } from "../../_lib/single-flight.ts";
 
 export const runtime = "nodejs";
+export const maxDuration = 60; // seconds; sends and confirms transactions (fits the Vercel Hobby limit)
 export const dynamic = "force-dynamic";
 
 /** Plan section 6d. */

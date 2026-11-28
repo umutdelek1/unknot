@@ -15,6 +15,7 @@ import { relayTransaction } from "../_lib/relay.ts";
 import { serverRpc, serverSigner } from "../_lib/server-env.ts";
 
 export const runtime = "nodejs";
+export const maxDuration = 60; // seconds; sends and confirms transactions (fits the Vercel Hobby limit)
 export const dynamic = "force-dynamic";
 
 /** Per IP per minute. A full sandbox setup is about 15 relayed transactions. */

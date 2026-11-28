@@ -74,8 +74,14 @@ test("a token made with another secret is refused", async () => {
 
 test("without a secret (or a short one) the server is not configured", async () => {
   const cluster = await newAddress();
-  delete process.env[CLUSTER_TOKEN_ENV];
-  assert.equal(rejection(() => signClusterToken(cluster)).code, "NOT_CONFIGURED");
-  process.env[CLUSTER_TOKEN_ENV] = "short";
-  assert.equal(rejection(() => signClusterToken(cluster)).code, "NOT_CONFIGURED");
+  const deployer = process.env.UNKNOT_DEPLOYER_KEYPAIR; // without it the secret cannot be derived either
+  delete process.env.UNKNOT_DEPLOYER_KEYPAIR;
+  try {
+    delete process.env[CLUSTER_TOKEN_ENV];
+    assert.equal(rejection(() => signClusterToken(cluster)).code, "NOT_CONFIGURED");
+    process.env[CLUSTER_TOKEN_ENV] = "short";
+    assert.equal(rejection(() => signClusterToken(cluster)).code, "NOT_CONFIGURED");
+  } finally {
+    if (deployer !== undefined) process.env.UNKNOT_DEPLOYER_KEYPAIR = deployer;
+  }
 });

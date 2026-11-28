@@ -22,6 +22,7 @@ import { serverRpc, serverSigner, teurcMint } from "../../_lib/server-env.ts";
 import { signClusterToken } from "../../_lib/cluster-token.ts";
 
 export const runtime = "nodejs";
+export const maxDuration = 60; // seconds; sends and confirms transactions (fits the Vercel Hobby limit)
 export const dynamic = "force-dynamic";
 
 /** Plan section 6d. */

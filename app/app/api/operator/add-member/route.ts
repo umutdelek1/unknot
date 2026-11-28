@@ -24,6 +24,7 @@ import { requireClusterToken } from "../../_lib/cluster-token.ts";
 import { serverRpc, serverSigner } from "../../_lib/server-env.ts";
 
 export const runtime = "nodejs";
+export const maxDuration = 60; // seconds; sends and confirms transactions (fits the Vercel Hobby limit)
 export const dynamic = "force-dynamic";
 
 const NAME_BYTES = 32;

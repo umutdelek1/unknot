@@ -8,6 +8,7 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Address } from "@solana/kit";
+import { derivedClusterTokenSecret } from "./derived-keys.ts";
 import { RelayRejection } from "./relay-policy.ts";
 
 export const CLUSTER_TOKEN_ENV = "UNKNOT_CLUSTER_TOKEN_SECRET";
@@ -18,11 +19,12 @@ const CONTEXT = "unknot:cluster-token:v1:";
 const MIN_SECRET_LENGTH = 32;
 
 function secretFromEnv(): string {
-  const raw = process.env[CLUSTER_TOKEN_ENV];
+  // The explicit variable wins; otherwise the secret is derived from UNKNOT_DEPLOYER_KEYPAIR.
+  const raw = process.env[CLUSTER_TOKEN_ENV] || derivedClusterTokenSecret();
   if (!raw || raw.length < MIN_SECRET_LENGTH) {
     throw new RelayRejection(
       "NOT_CONFIGURED",
-      `server is not configured: ${CLUSTER_TOKEN_ENV} must be set to at least ${MIN_SECRET_LENGTH} characters`,
+      `server is not configured: ${CLUSTER_TOKEN_ENV} must be set to at least ${MIN_SECRET_LENGTH} characters, or UNKNOT_DEPLOYER_KEYPAIR must be set`,
       503,
     );
   }

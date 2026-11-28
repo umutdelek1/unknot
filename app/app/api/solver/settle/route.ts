@@ -17,6 +17,7 @@ import { buildSettleTransaction, limitFromMeasurement, SIMULATION_CU_LIMIT } fro
 import { singleFlight } from "../../_lib/single-flight.ts";
 
 export const runtime = "nodejs";
+export const maxDuration = 60; // seconds; sends and confirms transactions (fits the Vercel Hobby limit)
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request): Promise<Response> {
