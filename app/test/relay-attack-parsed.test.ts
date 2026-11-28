@@ -185,8 +185,8 @@ test("attack: other failures are not recorded, and the static rules still apply"
   // attack: true does not let the relayer appear outside `payer`.
   const abuse = await wireOf(relayer.address, [(await claimIx(relayer.address, relayer.address)).ix]);
   await rejects(relayTransaction(abuse, { rpc: fakeRpc(wrongPayout), relayer, policy }, { attack: true }), "FEE_PAYER_NOT_ALLOWED_HERE");
-  // Without the names (an old caller), nothing is recordable.
-  const bare = { unknotProgram: UNKNOT_PROGRAM_ADDRESS, unknotAccountNames: unknotInstructionAccountNames };
+  // Without the error names (an old caller), nothing is recordable.
+  const bare = { unknotProgram: UNKNOT_PROGRAM_ADDRESS, unknotAccountNames: unknotInstructionAccountNames, unknotInstructionName };
   await rejects(relayTransaction(wire, { rpc: fakeRpc(wrongPayout), relayer, policy: bare }, { attack: true }), "ATTACK_NOT_RECORDABLE");
 });
 

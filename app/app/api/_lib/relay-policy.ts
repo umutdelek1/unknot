@@ -31,6 +31,9 @@
 //   open_round or settle_round, and must fail at that instruction
 //   (`checkAttackShape`): its effects are not checked, and the error may not
 //   recur on chain.
+// - init_cluster, open_round and settle_round are never relayed, in any mode,
+//   and are refused before simulation (plan 6a-7): the server builds and sends
+//   them from its own routes, signed by its own keys.
 
 import {
   getBase58Encoder,
@@ -49,6 +52,14 @@ export const ATA_PROGRAM = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL" as Add
 export const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" as Address;
 export const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" as Address;
 const TOKEN_PROGRAMS = new Set<Address>([TOKEN_PROGRAM, TOKEN_2022_PROGRAM]);
+
+/**
+ * Instructions the server builds, signs and sends itself (plan 6a-7). The
+ * relay refuses them in every mode, before simulation. In attack mode they
+ * would also be the easiest to flip: with a short window (min_window_s = 1),
+ * their time-dependent errors can turn into an on-chain success.
+ */
+export const SERVER_INSTRUCTIONS: ReadonlySet<string> = new Set(["InitCluster", "OpenRound", "SettleRound"]);
 
 /** 0.01 SOL. */
 export const MAX_RELAYER_LAMPORTS_PER_TX = 10_000_000n;
@@ -81,6 +92,7 @@ export type RelayErrorCode =
   | "MISSING_SIGNATURE"
   | "PROGRAM_NOT_ALLOWED"
   | "UNKNOWN_INSTRUCTION"
+  | "SERVER_INSTRUCTION"
   | "FEE_PAYER_IN_TOKEN_INSTRUCTION"
   | "FEE_PAYER_NOT_ALLOWED_HERE"
   | "COMPUTE_BUDGET_NOT_ALLOWED"
@@ -114,8 +126,11 @@ export interface RelayPolicy {
    * discriminator is unknown. Backed by the Codama client (IDL-driven).
    */
   unknotAccountNames: (data: Uint8Array) => readonly string[] | null;
-  /** Instruction name ("CreateInvoice", …) or null; needed for the attack rule only. */
-  unknotInstructionName?: (data: Uint8Array) => string | null;
+  /**
+   * Instruction name ("CreateInvoice", …) or null. Needed to refuse the server's
+   * own instructions (SERVER_INSTRUCTIONS) and for the attack rule.
+   */
+  unknotInstructionName: (data: Uint8Array) => string | null;
   /** Name of an unknot custom error code or null; needed for the attack rule only. */
   unknotErrorName?: (code: number) => string | null;
   maxLamports?: bigint;
@@ -302,6 +317,16 @@ export function checkTransactionStatic(decoded: DecodedTransaction, policy: Rela
     if (program === policy.unknotProgram && !policy.unknotAccountNames(data)) {
       throw new RelayRejection("UNKNOWN_INSTRUCTION", `${where}: unknown unknot instruction`);
     }
+    const name = policy.unknotInstructionName(data);
+    if (name === null) {
+      throw new RelayRejection("UNKNOWN_INSTRUCTION", `${where}: unknown unknot instruction`);
+    }
+    if (SERVER_INSTRUCTIONS.has(name)) {
+      throw new RelayRejection(
+        "SERVER_INSTRUCTION",
+        `${where}: ${name} is sent by the server from its own route (plan 6a-7) and is never relayed`,
+      );
+    }
   });
 
   const effectiveLimit =
@@ -391,12 +416,6 @@ export function checkSimulation(
   return { relayerSpend: spent };
 }
 
-/**
- * Instructions the server builds itself (plan 6a-7). Attack mode never
- * relays them: with a short window (min_window_s = 1), their time-dependent
- * errors are the easiest to flip into an on-chain success.
- */
-const ATTACK_MODE_REFUSED = new Set(["InitCluster", "OpenRound", "SettleRound"]);
 
 /**
  * Attack mode (rule 6a-5), checked before simulation. A recorded failure is
@@ -422,12 +441,12 @@ export function checkAttackShape(decoded: DecodedTransaction, policy: RelayPolic
   const index = candidates[0]!;
   const ix = decoded.message.instructions[index]!;
   const name = keys[ix.programAddressIndex] === policy.unknotProgram
-    ? (policy.unknotInstructionName?.(bytesOf(ix.data)) ?? null)
+    ? policy.unknotInstructionName(bytesOf(ix.data))
     : null;
   if (name === null) {
     throw new RelayRejection("ATTACK_NOT_RECORDABLE", `instruction ${index}: attack mode needs a known unknot instruction`);
   }
-  if (ATTACK_MODE_REFUSED.has(name)) {
+  if (SERVER_INSTRUCTIONS.has(name)) {
     throw new RelayRejection(
       "ATTACK_NOT_RECORDABLE",
       `instruction ${index}: ${name} is a server template (plan 6a-7) and is never relayed in attack mode`,
@@ -491,7 +510,7 @@ export function attackFailure(decoded: DecodedTransaction, err: unknown, policy:
   if (!ix || decoded.message.staticAccounts[ix.programAddressIndex] !== policy.unknotProgram) return null;
   const name = policy.unknotErrorName?.(code) ?? null;
   if (name) return { instruction, code, name };
-  if (code === 0 && policy.unknotInstructionName?.(bytesOf(ix.data)) === "CreateInvoice") {
+  if (code === 0 && policy.unknotInstructionName(bytesOf(ix.data)) === "CreateInvoice") {
     return { instruction, code, name: "DuplicateInvoice" };
   }
   return null;

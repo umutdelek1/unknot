@@ -202,7 +202,8 @@ test("M-1 PoC: an abort that fails before the deadline cannot carry eight init_c
   const ledger = flipLedger(0, DEADLINE_NOT_REACHED);
   const outcome = await attempt(wire, ledger, relayer);
   assertWithinCap(ledger);
-  assertRefused(outcome, "ATTACK_NOT_RECORDABLE", ledger);
+  // init_cluster is a server instruction, refused in every mode before the attack rule.
+  assertRefused(outcome, "SERVER_INSTRUCTION", ledger);
   assert.equal(ledger.simulated, 0, "refused before simulation");
 });
 
@@ -225,7 +226,7 @@ test("attack mode refuses a transaction with more than one non-ComputeBudget ins
   }
 });
 
-test("attack mode refuses init_cluster, open_round and settle_round, even alone", async () => {
+test("attack mode refuses init_cluster, open_round and settle_round, even alone (server instructions)", async () => {
   const relayer = await generateKeyPairSigner();
   const operator = await generateKeyPairSigner();
   const mint = await key();
@@ -250,7 +251,7 @@ test("attack mode refuses init_cluster, open_round and settle_round, even alone"
   ] as const) {
     const ledger = flipLedger(failing, WRONG_PHASE);
     const outcome = await attempt(await wireOf(relayer.address, [...ixs], [operator]), ledger, relayer);
-    assertRefused(outcome, "ATTACK_NOT_RECORDABLE", ledger);
+    assertRefused(outcome, "SERVER_INSTRUCTION", ledger);
     assert.equal(ledger.simulated, 0, name);
   }
 });

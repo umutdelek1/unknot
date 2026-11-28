@@ -34,6 +34,7 @@ import {
   getCreateInvoiceInstruction,
   getDepositBudgetInstruction,
   unknotInstructionAccountNames,
+  unknotInstructionName,
   UNKNOT_PROGRAM_ADDRESS,
 } from "@unknot/client";
 import { relayTransaction, type RelayRpc } from "../app/api/_lib/relay.ts";
@@ -163,7 +164,7 @@ const honestSim = (newAccount: () => Address) => (wire: string) => ({
 const deps = (rpc: RelayRpc) => ({
   rpc,
   relayer,
-  policy: { unknotProgram: UNKNOT_PROGRAM_ADDRESS, unknotAccountNames: unknotInstructionAccountNames },
+  policy: { unknotProgram: UNKNOT_PROGRAM_ADDRESS, unknotAccountNames: unknotInstructionAccountNames, unknotInstructionName },
 });
 
 async function expectRejection(promise: Promise<unknown>, code: RelayErrorCode, rpc?: FakeRpc): Promise<void> {
