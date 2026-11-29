@@ -9,7 +9,7 @@ import { useLanguage, useT } from "@/components/LanguageProvider";
 
 import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { Button, Stamp, TxLink } from "@/components/ui";
+import { Button, Reveal, Sheet, Stamp, TxLink } from "@/components/ui";
 import { cx } from "@/lib/cx";
 import { formatCountdown, formatUnits } from "@/lib/format";
 import { ATTACKS, attackAvailable, RUN, roundFigures, type AttackId, type AttackInfo, type AttackOutcome } from "@/lib/sandbox/attacks";
@@ -107,16 +107,17 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
   }
 
   return (
-    <section aria-labelledby="fraud-h" data-testid="fraud-desk" className="rounded-card border border-rule bg-paper-raised p-4 lg:sticky lg:top-6">
+    <Sheet aria-labelledby="fraud-h" data-testid="fraud-desk" stack={1} pad="sm" className="xl:sticky xl:top-6">
       <div className="flex items-baseline justify-between gap-3">
         <h3 id="fraud-h" className="text-h3 font-semibold">{t("Fraud desk")}</h3>
-        <p className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted" data-testid="attempt-count" data-count={refused}>
+        <p className="text-label text-ink-muted" data-testid="attempt-count" data-count={refused}>
           {refused} {t(refused === 1 ? "attempt" : "attempts")}
         </p>
       </div>
       <p className="mt-1 text-small text-ink-muted">{t("Try to break the round. The program will refuse.")}</p>
 
-      <p className="mt-3 text-small" data-testid="fraud-status" data-ready={ready}>
+      {/* Reserved: the longest sentence ("Round figures differ …") takes three lines, so the rows never move when it changes. */}
+      <p className="mt-3 min-h-[3.75rem] text-small" data-testid="fraud-status" data-ready={ready}>
         {phase === "funding" && (
           <span className="text-amber-ink">
             {t("Opens when funding closes, in")}{" "} <span className="font-mono tabular-nums" data-testid="fraud-countdown">{opensIn === null ? "—" : formatCountdown(opensIn)}</span>.
@@ -127,8 +128,8 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
         {phase === "closed-funding" && open && sb.token && lastFigures && (
           <span className="text-ink-muted" data-testid="fraud-figures" data-same={lastFigures.same}>
             {lastFigures.same ? t("Round figures unchanged") : <span className="text-amber-ink">{t("Round figures differ from before. Read the ledger")}</span>}{t(": budgets")}{" "}
-            <span className="font-mono tabular-nums">{formatUnits(lastFigures.budgets)}</span>{t(", closed")}{" "}
-            <span className="font-mono tabular-nums">{formatUnits(lastFigures.closed)}</span>.
+            <span className="amount">{formatUnits(lastFigures.budgets)}</span>{t(", closed")}{" "}
+            <span className="amount">{formatUnits(lastFigures.closed)}</span>.
           </span>
         )}
         {phase === "closed-funding" && !open && <span className="text-ink-muted">{t("The settle window has passed.")}</span>}
@@ -148,11 +149,11 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
               data-runs={runs[info.id] ?? 0}
               className={cx("border-t border-rule px-1 py-2.5", !reduce && flash === info.id && "bg-red-wash")}
             >
-              <div className="flex items-center justify-between gap-3">
+              <div className="grid grid-cols-[minmax(7.5rem,1fr)_auto] items-center gap-x-3">
                 <p className="text-small font-medium">{t(info.title)}</p>
                 <Button
                   variant="danger"
-                  className="h-9! shrink-0 px-3!"
+                  size="sm" className="h-auto! min-h-8 max-w-[10.5rem] py-1 leading-4 whitespace-normal!"
                   data-testid={`attack-${info.id}-button`}
                   onClick={() => void attempt(info)}
                   loading={running === info.id ? "confirming" : null}
@@ -162,8 +163,9 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
                 </Button>
               </div>
               {running === info.id && <div className="mt-2"><PendingNote active /></div>}
-              {r?.error && <div className="mt-3"><Notice error={r.error} onRetry={() => void attempt(info)} /></div>}
-              {r?.outcome && <Rejection info={info} outcome={r.outcome} figures={r.figures} />}
+              {/* The result opens by growing its row (180 ms), once per attempt, not in one frame. */}
+              {r?.error && <Reveal key={`e${runs[info.id] ?? 0}`}><div className="pt-3"><Notice error={r.error} onRetry={() => void attempt(info)} /></div></Reveal>}
+              {r?.outcome && <Reveal key={`o${runs[info.id] ?? 0}`}><Rejection info={info} outcome={r.outcome} figures={r.figures} /></Reveal>}
             </li>
           );
         })}
@@ -173,7 +175,7 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
         <input type="checkbox" className="mt-1 accent-ink" checked={record} onChange={(e) => setRecord(e.target.checked)} disabled={running !== null} data-testid="fraud-record" />
         <span>{t("Record refused transactions on-chain.")}</span>
       </label>
-    </section>
+    </Sheet>
   );
 }
 
@@ -181,7 +183,7 @@ function Rejection({ info, outcome, figures }: { info: AttackInfo; outcome: Atta
   const { language, t } = useLanguage();
   const knownInvoice = outcome.note?.match(/^(.+) again, same seller\.$/)?.[1];
   return (
-    <div className="mt-2 flex flex-col gap-1" role="status">
+    <div className="flex flex-col gap-1 pt-2" role="status">
       <div className="flex items-center gap-3">
         <Stamp kind="rejected" size="sm" />
         <span className="font-mono text-mono-small text-stamp-red" data-testid="attack-error">{outcome.error}</span>

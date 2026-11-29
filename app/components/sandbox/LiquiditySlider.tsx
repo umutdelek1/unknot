@@ -10,10 +10,10 @@ import { simulateLiquidity, SLIDER_MAX_PERCENT } from "@unknot/client";
 import { useId, useMemo, useState } from "react";
 import { formatUnits } from "@/lib/format";
 import type { LiquidityBase } from "@/lib/sandbox/liquidity";
-import { CountingAmount } from "./CountingAmount";
+import { Figure, Sheet } from "@/components/ui";
 
 const TICKS = Array.from({ length: SLIDER_MAX_PERCENT / 5 + 1 }, (_, i) => i * 5);
-const HANDLE_PX = 14;
+const HANDLE_PX = 16;
 
 export function LiquiditySlider({ base }: { base: LiquidityBase }) {
   const t = useT();
@@ -31,18 +31,18 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
   const budgetTotal = point ? Object.values(point.budgets).reduce((s, b) => s + b, 0n) : null;
 
   return (
-    <section aria-labelledby={`${id}-h`} className="flex flex-col gap-5" data-testid="liquidity">
-      <div className="flex items-start justify-between gap-6">
+    <Sheet aria-labelledby={`${id}-h`} pad="md" className="flex flex-col gap-5" data-testid="liquidity">
+      <div className="flex flex-col items-start gap-4 md:flex-row md:justify-between md:gap-6">
         <div>
           <h2 id={`${id}-h`} className="font-serif text-h2">{t("What more cash would close")}</h2>
           <p className="mt-1 text-small text-ink-muted">
-            {t("Every member brings")}{" "} <span className="font-mono tabular-nums" data-testid="slider-percent">{percent}%</span>{" "}{t("of what it owes.")}{" "}
+            {t("Every member brings")}{" "} <span className="amount" data-testid="slider-percent">{percent}%</span>{" "}{t("of what it owes.")}{" "}
             {base.basis === "round-start"
               ? t("Calculated on the debt as it stood when this round began.")
               : t("Calculated on the debt outstanding now; this round's own figures could not be read.")}
           </p>
         </div>
-        <p className="shrink-0 border border-dashed border-ink-muted px-3 py-1 text-label font-semibold uppercase tracking-[0.08em] text-ink-muted" data-testid="simulation-badge">
+        <p className="shrink-0 border border-dashed border-ink-muted px-3 py-1 text-colhead uppercase text-ink-muted" data-testid="simulation-badge">
           {t("Simulation — nothing is written on-chain")}
         </p>
       </div>
@@ -59,6 +59,8 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
           onChange={(e) => setPercent(Number(e.target.value))}
           aria-label={t("Cash budget as a share of each member's debt, in percent")}
           aria-valuetext={t("{0} percent", percent)}
+          // The track is filled with ink up to the thumb: a hard-stop fill, not a decorative gradient.
+          style={{ "--p": `calc(${HANDLE_PX / 2}px + (100% - ${HANDLE_PX}px) * ${percent / SLIDER_MAX_PERCENT})` } as React.CSSProperties}
           data-testid="slider"
         />
         <div className="relative h-8" aria-hidden="true">
@@ -75,26 +77,26 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-8">
+      <dl className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-8">
         <div>
-          <dt className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Debt closed")}</dt>
-          <dd className="font-serif text-[3.375rem] leading-[3.75rem] font-semibold figures opsz-display">
-            <CountingAmount units={point?.closed ?? null} ms={250} testId="slider-closed" />
+          <dt className="text-label text-ink-muted">{t("Debt closed")}</dt>
+          <dd>
+            <Figure units={point?.closed ?? null} size="sm" count ms={250} testId="slider-closed" />
           </dd>
-          <dd className="text-small text-ink-muted">
-            {t("of")} <span className="font-mono tabular-nums">{formatUnits(total)}</span> {t("outstanding")}
+          <dd className="min-h-5 text-small tabular-nums text-ink-muted">
+            {t("of")} <span className="amount">{formatUnits(total)}</span> {t("outstanding")}
           </dd>
         </div>
         <div>
-          <dt className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Cash used")}</dt>
-          <dd className="font-serif text-[3.375rem] leading-[3.75rem] font-semibold figures opsz-display">
-            <CountingAmount units={point?.cashUsed ?? null} ms={250} testId="slider-cash" />
+          <dt className="text-label text-ink-muted">{t("Cash used")}</dt>
+          <dd>
+            <Figure units={point?.cashUsed ?? null} size="sm" count ms={250} testId="slider-cash" />
           </dd>
-          <dd className="text-small text-ink-muted">
-            {t("of")} <span className="font-mono tabular-nums">{formatUnits(budgetTotal)}</span>{" "}{t("brought in")}
+          <dd className="min-h-5 text-small tabular-nums text-ink-muted">
+            {t("of")} <span className="amount">{formatUnits(budgetTotal)}</span>{" "}{t("brought in")}
           </dd>
         </div>
       </dl>
-    </section>
+    </Sheet>
   );
 }

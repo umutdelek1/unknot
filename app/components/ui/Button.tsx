@@ -7,9 +7,8 @@ import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cx } from "@/lib/cx";
 
 // DESIGN §7.7.
-// primary:   green-ink ground, paper text, 44 px high, 2 px corners; 6 % darker on hover, 1 px down when pressed. One per page.
-// secondary: transparent, 1 px ink border.
-// danger:    transparent, 1 px stamp-red; text prefixed "ATTEMPT:" (attack panel only).
+// PLAN C.5. primary: green-ink ground with a soft ink-green shadow, 44 px high; 10 % darker on hover, pressed in (1 px down, inset) when
+// active. One per page. secondary: raised paper, 1 px ink border. danger: raised paper, stamp-red border; text prefixed "ATTEMPT:" (attack panel only).
 // loading:   "Signing…" / "Confirming…", width unchanged, no spinner; a 1 px line fills left to right beneath the text.
 
 export type ButtonVariant = "primary" | "secondary" | "danger";
@@ -17,20 +16,29 @@ export type ButtonLoading = "signing" | "confirming" | null;
 
 export interface ButtonProps extends Omit<ComponentPropsWithRef<"button">, "children"> {
   variant?: ButtonVariant;
+  /** `sm` (32 px) is for buttons inside table rows and notices. */
+  size?: "md" | "sm";
   loading?: ButtonLoading;
   children: ReactNode;
 }
 
 const VARIANT: Record<ButtonVariant, string> = {
   primary:
-    "bg-green-ink text-paper border border-green-ink hover:bg-[color-mix(in_oklab,var(--color-green-ink),var(--color-ink)_6%)]",
-  secondary: "bg-transparent text-ink border border-ink hover:bg-paper-sunk",
-  danger: "bg-transparent text-stamp-red border border-stamp-red hover:bg-red-wash",
+    "bg-green-ink text-paper border border-green-ink shadow-primary hover:bg-[color-mix(in_oklab,var(--color-green-ink),var(--color-ink)_10%)] active:shadow-inset",
+  secondary:
+    "bg-paper-raised text-ink border border-ink/80 shadow-[0_1px_0_rgb(31_38_51/0.06)] hover:bg-paper active:shadow-inset",
+  danger: "bg-paper-raised text-stamp-red border border-stamp-red/80 hover:bg-red-wash",
 };
 
-const DISABLED = "disabled:cursor-not-allowed disabled:border-rule-strong disabled:bg-paper-sunk disabled:text-ink-faint disabled:hover:bg-paper-sunk";
+const DISABLED =
+  "disabled:cursor-not-allowed disabled:border-rule-strong disabled:bg-paper-sunk disabled:text-ink-faint disabled:shadow-none disabled:hover:bg-paper-sunk";
 
-export function Button({ variant = "primary", loading = null, className, children, disabled, type = "button", ...rest }: ButtonProps) {
+const SIZE: Record<NonNullable<ButtonProps["size"]>, string> = {
+  md: "h-11 px-5 text-button",
+  sm: "h-8 px-3 text-small",
+};
+
+export function Button({ variant = "primary", size = "md", loading = null, className, children, disabled, type = "button", ...rest }: ButtonProps) {
   const t = useT();
   const reduce = useReducedMotion();
   const busy = loading !== null;
@@ -43,7 +51,8 @@ export function Button({ variant = "primary", loading = null, className, childre
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       className={cx(
-        "relative inline-flex h-11 items-center justify-center rounded-input px-5 text-button font-semibold whitespace-nowrap transition-none active:translate-y-px",
+        "relative inline-flex items-center justify-center rounded-input font-semibold whitespace-nowrap transition-[background-color,box-shadow,transform] duration-[120ms] active:translate-y-px motion-reduce:transition-none",
+        SIZE[size],
         VARIANT[variant],
         // A busy button keeps its own colours; only a genuinely disabled one greys out.
         !busy && DISABLED,

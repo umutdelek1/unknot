@@ -1,12 +1,15 @@
 export { AccountCard, type AccountCardProps } from "./AccountCard";
 export { Button, type ButtonProps } from "./Button";
+export { Figure, splitCurrency, type FigureProps, type FigureSize } from "./Figure";
 export { InvoiceSlip, type InvoiceSlipProps, type InvoiceStatus } from "./InvoiceSlip";
 export { LedgerTable, TxLink, type LedgerRow } from "./LedgerTable";
 export { Logo } from "./Logo";
 export { Masthead, ChainClock, VerifiedSeal, type MastheadProps } from "./Masthead";
 export { Monogram } from "./Monogram";
+export { Reveal } from "./Reveal";
+export { Sheet, type SheetProps, type SheetPad } from "./Sheet";
 export { RoundRail, type RoundRailProps, type RoundRailStep } from "./RoundRail";
 export { Stamp, type StampKind, type StampProps } from "./Stamp";
-export { EmptyState, LoadingLedger, RpcNotice } from "./States";
+export { DOCK_NOTICE, EmptyState, LoadingLedger, RpcNotice } from "./States";
 export { UblDropzone } from "./UblDropzone";
 export { UblIntake } from "./UblIntake";

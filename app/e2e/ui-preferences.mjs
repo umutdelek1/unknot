@@ -42,8 +42,10 @@ test("language changes across screens and persists after reload without a URL ch
   await page.getByRole("heading", { name: "Untie supply-chain debt." }).waitFor();
   assert.equal(await english.getAttribute("aria-pressed"), "true");
   await page.locator('[data-testid="welcome-knot"][data-motion="enabled"]').waitFor();
-  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="welcome-knot"] path')]
-    .every((path) => path.getAttribute("d") === path.getAttribute("data-resting-path")));
+  // The preview graph settles out of its knot in about 1.5 s: five seals, ten ropes, every amount pill placed.
+  await page.locator('[data-testid="welcome-knot"][data-settled="true"]').waitFor({ timeout: 5_000 });
+  assert.equal(await knot.locator('[data-testid="rope"]').count(), 10);
+  assert.equal(await knot.locator("[data-label]").count(), 10);
   if (shots) await page.screenshot({ path: join(shots, "welcome-en-1440x900.png"), animations: "disabled" });
 
   const originalURL = page.url();
@@ -69,18 +71,18 @@ test("language changes across screens and persists after reload without a URL ch
   assert.equal(await page.locator("html").getAttribute("lang"), "en");
 });
 
-test("reduced motion displays the final rope illustration immediately", async (t) => {
+test("reduced motion displays the settled preview graph immediately", async (t) => {
   const page = await openPage(t, "reduce");
   await page.getByRole("heading", { name: "Untie supply-chain debt." }).waitFor();
   const knot = page.getByTestId("welcome-knot");
   assert.equal(await knot.getAttribute("data-motion"), "still");
   assert.equal(await page.locator(".logo-knot").evaluate((path) => getComputedStyle(path).display), "none");
   assert.equal(await page.locator(".logo-line").evaluate((path) => getComputedStyle(path).animationName), "none");
-  assert.equal(await knot.locator("g").count(), 5);
-  const ropes = await knot.locator("path").evaluateAll((paths) =>
-    paths.map((path) => [path.getAttribute("d"), path.getAttribute("data-resting-path")]));
-  assert.equal(ropes.length, 4);
-  for (const [path, resting] of ropes) assert.equal(path, resting);
+  await page.locator('[data-testid="welcome-knot"][data-settled="true"]').waitFor();
+  assert.equal(await knot.getAttribute("data-motion"), "still");
+  assert.equal(await knot.locator('[data-testid="rope-seal"]').count(), 5);
+  assert.equal(await knot.locator('[data-testid="rope"]').count(), 10);
+  assert.equal(await knot.locator("[data-label]").count(), 10);
 });
 
 test("Start over supports Cancel and resets locally from Audit", async (t) => {

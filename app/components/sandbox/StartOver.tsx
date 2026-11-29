@@ -34,7 +34,7 @@ export function StartOver({ cluster, roundOpen, checkingRound, busy, onConfirm }
         variant="secondary"
         disabled={busy}
         aria-haspopup="dialog"
-        className="px-3"
+        className="w-full px-2"
         onClick={() => {
           setCopy(null);
           dialog.current?.showModal();
@@ -47,10 +47,10 @@ export function StartOver({ cluster, roundOpen, checkingRound, busy, onConfirm }
         ref={dialog}
         aria-labelledby="start-over-title"
         aria-describedby={roundOpen ? "start-over-description start-over-open-round" : "start-over-description"}
-        className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-lg rounded-input border border-ink bg-paper-raised p-6 text-ink"
+        className="start-over-dialog fixed inset-0 m-auto w-[min(30rem,calc(100vw-2rem))] rounded-sheet border border-rule paper-grain p-8 text-ink shadow-dialog"
       >
         <h2 id="start-over-title" className="font-serif text-h2">{t("Start a new demo?")}</h2>
-        <p id="start-over-description" className="mt-3">
+        <p id="start-over-description" className="mt-3 text-body text-ink-muted">
           {t("This browser forgets the demo keys and returns to the start. The current cluster stays on devnet and can still be audited.")}
         </p>
         {checkingRound && <p role="status" className="mt-3">{t("Reading the chain.")}</p>}

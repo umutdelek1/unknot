@@ -21,7 +21,7 @@ import type { Address } from "@solana/kit";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Button, EmptyState, LoadingLedger, RoundRail, Stamp, TxLink, type RoundRailStep } from "@/components/ui";
+import { Button, EmptyState, Figure, LoadingLedger, RoundRail, Sheet, Stamp, TxLink, type RoundRailStep } from "@/components/ui";
 import { EM_DASH, formatCountdown, formatUnits, shortKey } from "@/lib/format";
 import {
   cashUsed,
@@ -39,10 +39,10 @@ import { liquidityBase } from "@/lib/sandbox/liquidity";
 import { abortExpiredRound, claimFor, depositBudgets, fetchSettlement, membersToFund, previewDigest, previewOf, settle, snapshotFromView, solvePreview, type Settlement } from "@/lib/sandbox/round";
 import { toUiError, type UiError } from "@/lib/sandbox/tx";
 import { SANDBOX_ROLES } from "@unknot/client";
-import { CountingAmount } from "./CountingAmount";
 import { FraudDesk } from "./FraudDesk";
 import { LiquiditySlider } from "./LiquiditySlider";
 import { Notice } from "./Notice";
+import { Page } from "./Page";
 import { PendingNote } from "./PendingNote";
 import { RopeGraph, type RopeInvoice } from "./RopeGraph";
 import { SettlementNotices } from "./SettlementNotices";
@@ -141,7 +141,7 @@ export function RoundScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settledAddress, sb.rpc, settleSig, settlement?.event.round]);
 
-  if (!sb.ready) return <Page><LoadingLedger rows={4} /></Page>;
+  if (!sb.ready) return <Page><RoundSkeleton /></Page>;
   if (!sb.cluster || sb.missing) {
     return (
       <Page>
@@ -151,7 +151,7 @@ export function RoundScreen() {
       </Page>
     );
   }
-  if (!view) return <Page><LoadingLedger rows={5} /></Page>;
+  if (!view) return <Page><RoundSkeleton /></Page>;
   if (!round) {
     return (
       <Page>
@@ -301,9 +301,10 @@ export function RoundScreen() {
     // Settling before the window closes would be refused (DeadlineNotReached): the button waits, with the time left.
     if (phase === "funding" && budgetsIn)
       return (
-        <div className="flex flex-col items-end gap-1">
+        // The countdown hangs under the button without adding height, so the header never changes size.
+        <div className="relative">
           <Button disabled>{t("Settle in one transaction")}</Button>
-          <p className="text-small text-amber-ink" data-testid="settle-countdown" data-left={fundingLeft ?? ""}>
+          <p className="absolute top-full right-0 mt-1 whitespace-nowrap text-small text-amber-ink" data-testid="settle-countdown" data-left={fundingLeft ?? ""}>
             {t("Opens in")}{" "} <span className="font-mono tabular-nums">{fundingLeft === null ? EM_DASH : formatCountdown(fundingLeft)}</span>
           </p>
         </div>
@@ -318,18 +319,18 @@ export function RoundScreen() {
   return (
     <Page>
       {/* DESIGN §8.2: rail | main | Fraud desk. The wide tables go under main and desk together, so nothing wraps. */}
-      <div className="grid grid-cols-[11rem_minmax(0,1fr)_22rem] gap-x-8 gap-y-8">
-        <aside className="row-span-2">
+      <div className="grid grid-cols-1 gap-x-8 gap-y-8 lg:grid-cols-[11rem_minmax(0,1fr)] xl:grid-cols-[11rem_minmax(0,1fr)_22rem]">
+        <aside className="min-w-0 lg:row-span-2">
           <RoundRail current={railCurrent(r, sb.now, previewed, view.memberRounds, members.length)} steps={steps} />
         </aside>
 
-        <div className="col-start-2 flex min-w-0 flex-col gap-8">
-          <header className="flex items-start justify-between gap-6">
+        <div className="flex min-w-0 flex-col gap-8 lg:col-start-2">
+          <header className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-[minmax(0,1fr)_auto]">
             <div>
               <h1 className="font-serif text-h1">
                 {t("Round")}{" "} <span className="font-mono tabular-nums text-h2" data-testid="round-id" data-round={round.address}>{r.id.toString()}</span>
               </h1>
-              <p className="mt-1 text-body" data-testid="round-status">
+              <p className="mt-1 min-h-[3.75rem] text-small" data-testid="round-status">
                 {phase === "funding" && (
                   <span className="text-amber-ink">
                     {t("Funding closes in")}{" "} <span className="font-mono tabular-nums">{fundingLeft === null ? EM_DASH : formatCountdown(fundingLeft)}</span>
@@ -347,8 +348,8 @@ export function RoundScreen() {
                 </Link>
               </p>
             </div>
-            <div className="flex gap-3">
-              {canSolve && <Button variant="secondary" onClick={solve} disabled={!idle}>{t("Solve")}</Button>}
+            <div className="flex flex-wrap items-start justify-end gap-3 md:min-w-[22rem] max-md:justify-start">
+              {!settled && !aborted && <Button variant="secondary" onClick={solve} disabled={!canSolve || !idle}>{t("Solve")}</Button>}
               {expired && (
                 <Button variant="secondary" onClick={abort} loading={busy === "abort" ? "confirming" : null} disabled={busy !== null}>{t("Abort round")}</Button>
               )}
@@ -356,31 +357,36 @@ export function RoundScreen() {
             </div>
           </header>
 
+          <Sheet pad="md" className="flex flex-col gap-6">
           <section aria-label={t("Result")}>
-            {thisPreview && (
-              <p
-                className="mb-2 inline-block border border-dashed border-ink-muted px-3 py-1 text-label font-semibold uppercase tracking-[0.08em] text-ink-muted"
-                data-testid="preview-badge"
-                data-digest={previewDigestShort}
-              >
-                {t("Preview — nothing is written on-chain")}
-              </p>
-            )}
-            <p className="font-serif text-display opsz-display figures"><CountingAmount units={figure} instant={holdFigure} /></p>
-            <p className="text-body text-ink-muted" data-testid="figure-caption">
+            <div className="mb-2 min-h-8">
+              {thisPreview && (
+                <p
+                  className="inline-block border border-dashed border-ink-muted px-3 py-1 text-colhead uppercase text-ink-muted"
+                  data-testid="preview-badge"
+                  data-digest={previewDigestShort}
+                >
+                  {t("Preview — nothing is written on-chain")}
+                </p>
+              )}
+            </div>
+            <Figure units={figure} size="figure" count instant={holdFigure} as="p" testId="figure" />
+            <p className="mt-3 min-h-12 max-w-[36rem] text-body text-ink-muted max-md:min-h-24" data-testid="figure-caption">
               {closed === null
                 ? settled || aborted ? t("nothing was closed.") : t("Run Solve to see what this round would close.")
                 : cash === 0n
                   ? t("closed with no cash at all.")
-                  : <>{t("closed with")}{" "}<span className="font-mono tabular-nums">{formatUnits(cash)}</span>{" "}{t("of cash.")}</>}
+                  : <>{t("closed with")}{" "}<span className="amount">{formatUnits(cash)}</span>{" "}{t("of cash.")}</>}
               {thisPreview && <> {t("Preview from the solver in this browser; it is made again if a budget or an invoice changes before settling.")}</>}
             </p>
-            {debt.invoiced > 0n && (
-              <p className="text-small text-ink-muted" data-testid="cluster-debt" data-invoiced={debt.invoiced.toString()} data-outstanding={debt.outstanding.toString()}>
-                {t("Cluster debt:")}{" "} <span className="font-mono tabular-nums">{formatUnits(debt.invoiced)}</span>{" "}{t("invoiced →")}{" "}
-                <span className="font-mono tabular-nums">{formatUnits(debt.outstanding)}</span>{" "}{t("still outstanding.")}
-              </p>
-            )}
+            <div className="min-h-5">
+              {debt.invoiced > 0n && (
+                <p className="text-small text-ink-muted" data-testid="cluster-debt" data-invoiced={debt.invoiced.toString()} data-outstanding={debt.outstanding.toString()}>
+                  {t("Cluster debt:")}{" "} <span className="amount">{formatUnits(debt.invoiced)}</span>{" "}{t("invoiced →")}{" "}
+                  <span className="amount">{formatUnits(debt.outstanding)}</span>{" "}{t("still outstanding.")}
+                </p>
+              )}
+            </div>
           </section>
 
           <RopeGraph
@@ -393,6 +399,7 @@ export function RoundScreen() {
               sb.setClosing(false);
             }}
           />
+          </Sheet>
 
           <Notice
             error={error}
@@ -414,11 +421,11 @@ export function RoundScreen() {
 
         </div>
 
-        <aside aria-label={t("Fraud desk")} className="col-start-3 self-start">
+        <aside aria-label={t("Fraud desk")} className="min-w-0 self-start xl:col-start-3 xl:row-start-1">
           <FraudDesk key={round.address} locked={busy !== null} onWorking={setAttacking} />
         </aside>
 
-        <div className="col-span-2 col-start-2 flex min-w-0 flex-col gap-8">
+        <div className="flex min-w-0 flex-col gap-8 lg:col-start-2 xl:col-span-2">
           {thisPreview && <SettlementTable fills={thisPreview.result.fills} view={view} meta={sb.meta} />}
           {settled && thisEvent && !holdFigure && (
             <SettlementTable fills={thisEvent.invoices} confirmed animate={settledHere.current === round.address} view={view} meta={sb.meta} />
@@ -482,15 +489,15 @@ function SettlementTable({ fills, confirmed = false, animate = false, view, meta
   return (
     <section aria-labelledby="preview-h" className="flex flex-col gap-3">
       <h2 id="preview-h" className="font-serif text-h2">{t(confirmed ? "Invoices closed" : "What the solver would close")}</h2>
-      <div className="rounded-card border border-rule bg-paper-raised">
-        <table className="w-full border-collapse text-small" data-testid={confirmed ? "confirmed-settlement" : "preview"}>
+      <div className="relative overflow-x-auto overscroll-x-contain rounded-card border border-rule bg-paper-raised shadow-slip">
+        <table className="w-full min-w-[40rem] border-collapse text-small" data-testid={confirmed ? "confirmed-settlement" : "preview"}>
           <thead>
-            <tr className="border-b border-ink text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
-              <th scope="col" className="h-8 px-3">{t("Invoice")}</th>
-              <th scope="col" className="h-8 px-3">{t("Seller")}</th>
-              <th scope="col" className="h-8 px-3">{t("Debtor")}</th>
-              <th scope="col" className="h-8 px-3 text-right">{t("Outstanding")}</th>
-              <th scope="col" className="h-8 px-3 text-right">{t("Closes")}</th>
+            <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">
+              <th scope="col" className="h-9 px-3">{t("Invoice")}</th>
+              <th scope="col" className="h-9 px-3">{t("Seller")}</th>
+              <th scope="col" className="h-9 px-3">{t("Debtor")}</th>
+              <th scope="col" className="h-9 px-3 text-right">{t("Outstanding")}</th>
+              <th scope="col" className="h-9 px-3 pr-[6.5rem] text-right">{t("Closes")}</th>
             </tr>
           </thead>
           <tbody>
@@ -506,13 +513,13 @@ function SettlementTable({ fills, confirmed = false, animate = false, view, meta
                   animate={press ? { y: [0, 2, 0] } : { y: 0 }}
                   transition={press ? { duration: STAMP_PRESS_SECONDS, delay: stamp * STAMP_STAGGER_SECONDS, times: [0, 2 / 3, 1] } : { duration: 0 }}
                 >
-                  <td className="h-8 px-3 font-mono text-mono-small">{meta?.invoices[f.invoice]?.invoiceNo ?? (inv ? shortKey(hex(inv.data.invKey)) : EM_DASH)}</td>
-                  <td className="h-8 px-3">{inv ? name(inv.data.seller) : EM_DASH}</td>
-                  <td className="h-8 px-3">{inv ? name(inv.data.debtor) : EM_DASH}</td>
-                  <td className="h-8 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(confirmed ? (f.prevOutstanding ?? null) : (inv?.data.outstanding ?? null))}</td>
-                  <td className="h-8 px-3 text-right font-mono text-mono tabular-nums text-green-ink">
+                  <td className="h-9 px-3 font-mono text-mono-small">{meta?.invoices[f.invoice]?.invoiceNo ?? (inv ? shortKey(hex(inv.data.invKey)) : EM_DASH)}</td>
+                  <td className="h-9 px-3">{inv ? name(inv.data.seller) : EM_DASH}</td>
+                  <td className="h-9 px-3">{inv ? name(inv.data.debtor) : EM_DASH}</td>
+                  <td className="h-9 px-3 text-right amount text-mono">{formatUnits(confirmed ? (f.prevOutstanding ?? null) : (inv?.data.outstanding ?? null))}</td>
+                  <td className="relative h-9 px-3 pr-[6.5rem] text-right font-mono text-mono tabular-nums text-green-ink">
                     {formatUnits(f.x)}
-                    {stamp !== null && <Stamp kind="settled" size="sm" index={stamp} animated={animate} className="ml-2" />}
+                    {stamp !== null && <Stamp kind="settled" size="sm" index={stamp} animated={animate} className="absolute top-1/2 right-2 -translate-y-1/2" />}
                   </td>
                 </motion.tr>
               );
@@ -539,16 +546,16 @@ function BudgetsTable(props: {
   return (
     <section aria-labelledby="budgets-h" className="flex flex-col gap-3">
       <h2 id="budgets-h" className="font-serif text-h2">{t("Budgets")}</h2>
-      <div className="rounded-card border border-rule bg-paper-raised">
-        <table className="w-full border-collapse text-small" data-testid="budgets">
+      <div className="relative overflow-x-auto overscroll-x-contain rounded-card border border-rule bg-paper-raised shadow-slip">
+        <table className="w-full min-w-[40rem] border-collapse text-small" data-testid="budgets">
           <thead>
-            <tr className="border-b border-ink text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
-              <th scope="col" className="h-8 px-3">{t("Member")}</th>
-              <th scope="col" className="h-8 px-3 text-right">{t("Budget")}</th>
-              <th scope="col" className="h-8 px-3 text-right">{t("Net")}</th>
-              <th scope="col" className="h-8 px-3 text-right">{t("Takes out")}</th>
-              <th scope="col" className="h-8 px-3">{t("Tx")}</th>
-              <th scope="col" className="h-8 px-3"><span className="sr-only">{t("Claim")}</span></th>
+            <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">
+              <th scope="col" className="h-9 px-3">{t("Member")}</th>
+              <th scope="col" className="h-9 px-3 text-right">{t("Budget")}</th>
+              <th scope="col" className="h-9 px-3 text-right">{t("Net")}</th>
+              <th scope="col" className="h-9 px-3 text-right">{t("Takes out")}</th>
+              <th scope="col" className="h-9 px-3">{t("Tx")}</th>
+              <th scope="col" className="h-9 px-3"><span className="sr-only">{t("Claim")}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -558,14 +565,14 @@ function BudgetsTable(props: {
               const net = mr && closedOut && round.state === RoundState.Settled ? mr.data.net : null;
               return (
                 <tr key={m.address} className="border-b border-rule last:border-b-0" data-member={m.address} data-claimed={mr?.data.claimed ?? ""}>
-                  <th scope="row" className="h-8 px-3 text-left font-normal">{memberName(m.data)}</th>
-                  <td className="h-8 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(mr?.data.budget ?? null)}</td>
-                  <td className="h-8 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(net)}</td>
-                  <td className="h-8 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(amount)}</td>
-                  <td className="h-8 px-3"><TxLink sig={mr ? (props.claimTx(mr) ?? props.depositTx(mr)) : null} /></td>
-                  <td className="h-8 px-3 text-right">
+                  <th scope="row" className="h-9 px-3 text-left font-normal">{memberName(m.data)}</th>
+                  <td className="h-9 px-3 text-right amount text-mono">{formatUnits(mr?.data.budget ?? null)}</td>
+                  <td className="h-9 px-3 text-right amount text-mono">{formatUnits(net)}</td>
+                  <td className="h-9 px-3 text-right amount text-mono">{formatUnits(amount)}</td>
+                  <td className="h-9 px-3"><TxLink sig={mr ? (props.claimTx(mr) ?? props.depositTx(mr)) : null} /></td>
+                  <td className="h-9 px-3 text-right">
                     {mr && amount !== null && !mr.data.claimed && (
-                      <Button variant="secondary" className="h-8! px-3!" onClick={() => props.onClaim(m)} disabled={props.busy !== null}>
+                      <Button variant="secondary" size="sm" onClick={() => props.onClaim(m)} disabled={props.busy !== null}>
                         {t("Claim")}{" "} {formatUnits(amount)}
                       </Button>
                     )}
@@ -581,8 +588,13 @@ function BudgetsTable(props: {
   );
 }
 
-function Page({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto flex max-w-page flex-col gap-12 px-6 py-12">{children}</main>;
+/** B.15: while the round is read, the page holds a sheet of the result section's size. */
+function RoundSkeleton() {
+  return (
+    <Sheet pad="md" className="min-h-[520px]">
+      <LoadingLedger rows={5} />
+    </Sheet>
+  );
 }
 
 /** A short stable hash of a string, only to show on the preview badge when the preview was made again. */

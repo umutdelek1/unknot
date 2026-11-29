@@ -81,13 +81,13 @@ export function SettlementNotices({
           {t("Built in this browser from the settled round on chain; nothing is uploaded. The zip holds one Invoice Response per closed invoice (status PD), Peppol BIS 3 UBL compatible. The PDF lists the invoices, what each closed, the counterparty, the settlement transaction and what remains.")}
         </p>
       </div>
-      <div className="rounded-card border border-rule bg-paper-raised">
-        <table className="w-full border-collapse text-small" data-testid="notices">
+      <div className="relative overflow-x-auto overscroll-x-contain rounded-card border border-rule bg-paper-raised shadow-slip">
+        <table className="w-full min-w-[36rem] border-collapse text-small" data-testid="notices">
           <thead>
-            <tr className="border-b border-ink text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
-              <th scope="col" className="h-8 px-3">{t("Member")}</th>
-              <th scope="col" className="h-8 px-3 text-right">{t("Invoices closed")}</th>
-              <th scope="col" className="h-8 px-3"><span className="sr-only">{t("Downloads")}</span></th>
+            <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">
+              <th scope="col" className="h-9 px-3">{t("Member")}</th>
+              <th scope="col" className="h-9 px-3 text-right">{t("Invoices closed")}</th>
+              <th scope="col" className="h-9 px-3"><span className="sr-only">{t("Downloads")}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -116,7 +116,7 @@ export function SettlementNotices({
                     <div className="flex justify-end gap-3">
                       <Button
                         variant="secondary"
-                        className="h-8! px-3!"
+                        size="sm"
                         data-testid="download-responses"
                         disabled={!canZip || busy !== null}
                         onClick={() =>
@@ -133,7 +133,7 @@ export function SettlementNotices({
                       </Button>
                       <Button
                         variant="secondary"
-                        className="h-8! px-3!"
+                        size="sm"
                         data-testid="download-notice"
                         disabled={!notice || busy !== null}
                         onClick={() =>

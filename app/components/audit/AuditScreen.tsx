@@ -11,7 +11,7 @@ import { isAddress, type Address } from "@solana/kit";
 import { motion, useReducedMotion } from "motion/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Button, LoadingLedger, Stamp } from "@/components/ui";
+import { Button, LoadingLedger, Sheet, Stamp } from "@/components/ui";
 import { INK_WEAR_FILTER } from "@/components/ui/InkDefs";
 import { useSandbox } from "@/components/sandbox/SandboxProvider";
 import { auditRound, type AuditReport, type CheckRow, type Evidence } from "@/lib/audit/checks";
@@ -125,9 +125,10 @@ export function AuditScreen() {
   const shownRound = load.state === "idle" ? null : load.round;
 
   return (
-    <main className="mx-auto max-w-audit px-6 pt-10 pb-24">
+    <main id="main" tabIndex={-1} className="mx-auto max-w-audit px-6 pt-8 pb-24 max-md:px-4">
+      <Sheet stack={2} pad="lg">
       <h1 className="font-serif text-h1">{t("Audit this round")}</h1>
-      <p className="mt-2 font-mono text-mono-small text-ink-muted" data-testid="audit-round" data-round={shownRound ?? ""}>
+      <p className="mt-2 min-h-9 break-all font-mono text-mono-small text-ink-muted md:min-h-[1.125rem]" data-testid="audit-round" data-round={shownRound ?? ""}>
         {shownRound ? (
           <a href={explorerAddressUrl(shownRound)} target="_blank" rel="noopener noreferrer" className="underline decoration-rule-strong underline-offset-2 hover:decoration-ink">
             {shownRound} <span aria-hidden="true">↗</span>
@@ -143,9 +144,9 @@ export function AuditScreen() {
       <form onSubmit={submit} className="mt-8 border-t border-ink pt-6" aria-label={t("Choose a round")}>
         <div className="grid gap-6 sm:grid-cols-[1fr_auto_1fr]">
           <label className="flex flex-col gap-2">
-            <span className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Round address")}</span>
+            <span className="text-label text-ink-muted">{t("Round address")}</span>
             <input
-              className="h-11 rounded-input border border-ink bg-paper px-3 font-mono text-mono-small"
+              className="h-11 rounded-input border border-rule-strong bg-paper-sunk px-3 shadow-inset placeholder:text-ink-faint focus:border-ink focus:bg-paper-raised font-mono text-mono-small"
               value={roundText}
               onChange={(e) => setRoundText(e.target.value)}
               spellCheck={false}
@@ -156,9 +157,9 @@ export function AuditScreen() {
           <span className="self-end pb-3 text-small text-ink-muted">{t("or")}</span>
           <div className="grid grid-cols-[1fr_6rem] gap-3">
             <label className="flex flex-col gap-2">
-              <span className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Cluster")}</span>
+              <span className="text-label text-ink-muted">{t("Cluster")}</span>
               <input
-                className="h-11 rounded-input border border-ink bg-paper px-3 font-mono text-mono-small"
+                className="h-11 rounded-input border border-rule-strong bg-paper-sunk px-3 shadow-inset placeholder:text-ink-faint focus:border-ink focus:bg-paper-raised font-mono text-mono-small"
                 value={clusterText}
                 onChange={(e) => {
                   setClusterText(e.target.value);
@@ -170,11 +171,13 @@ export function AuditScreen() {
               />
             </label>
             <label className="flex flex-col gap-2">
-              <span className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Round no.")}</span>
+              <span className="text-label text-ink-muted">{t("Round no.")}</span>
               <input
                 inputMode="numeric"
-                className="h-11 rounded-input border border-ink bg-paper px-3 text-right font-mono text-mono tabular-nums"
+                className="h-11 rounded-input border border-rule-strong bg-paper-sunk px-3 shadow-inset placeholder:text-ink-faint focus:border-ink focus:bg-paper-raised text-right font-mono text-mono tabular-nums"
                 value={nText}
+                spellCheck={false}
+                autoComplete="off"
                 onChange={(e) => {
                   setNText(e.target.value);
                   if (e.target.value) setRoundText("");
@@ -185,10 +188,10 @@ export function AuditScreen() {
           </div>
         </div>
         <label className="mt-6 flex max-w-md flex-col gap-2">
-          <span className="text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">{t("Use my own RPC (optional)")}</span>
+          <span className="text-label text-ink-muted">{t("Use my own RPC (optional)")}</span>
           <input
             type="password"
-            className="h-11 rounded-input border border-ink bg-paper px-3 font-mono text-mono-small"
+            className="h-11 rounded-input border border-rule-strong bg-paper-sunk px-3 shadow-inset placeholder:text-ink-faint focus:border-ink focus:bg-paper-raised font-mono text-mono-small"
             value={rpcInput}
             onChange={(e) => setRpcInput(e.target.value)}
             spellCheck={false}
@@ -218,9 +221,10 @@ export function AuditScreen() {
         </div>
       )}
 
-      {load.state === "done" && (
-        <p className="mt-8 break-all font-mono text-mono-small text-ink-muted">{t("RPC source:")}{" "}{load.source === "Sandbox RPC" ? t("Sandbox RPC") : load.source}</p>
-      )}
+      {/* The status line is always there, so the results below do not move when it fills in. */}
+      <p className="mt-8 min-h-5 break-all font-mono text-mono-small text-ink-muted">
+        {load.state === "done" && <>{t("RPC source:")}{" "}{load.source === "Sandbox RPC" ? t("Sandbox RPC") : load.source}</>}
+      </p>
 
       {load.state === "done" && load.errors.length > 0 && (
         <div role="status" className="mt-8 bg-paper-sunk px-4 py-3" data-testid="audit-notice">
@@ -238,10 +242,11 @@ export function AuditScreen() {
         </div>
       )}
 
-      <section className="mt-10" aria-label={t("Audit report")}>
+      <section className={cx("mt-10", load.state === "loading" && "min-h-[24rem]")} aria-label={t("Audit report")}>
         {load.state === "loading" && <LoadingLedger rows={9} />}
         {load.state === "done" && <Report report={load.report} />}
       </section>
+      </Sheet>
     </main>
   );
 }
@@ -296,7 +301,7 @@ function Result({ row }: { row: CheckRow }) {
     case "equivalent":
       return (
         <span className="flex shrink-0 flex-col items-end gap-2">
-          <span className="text-label font-semibold uppercase tracking-[0.08em] text-green-ink">{t("Equivalent optimum")}</span>
+          <span className="text-label text-green-ink">{t("Equivalent optimum")}</span>
           <Stamp kind="verified" size="sm" animated={false} />
         </span>
       );
@@ -315,10 +320,12 @@ function EvidenceLine({ e }: { e: Evidence }) {
   const t = useT();
   const href = e.link ? (e.link.kind === "tx" ? explorerTxUrl(e.link.value) : explorerAddressUrl(e.link.value)) : null;
   return (
-    <li className="flex flex-wrap items-baseline gap-x-3 font-mono text-mono-small text-ink-muted">
-      {e.ok === false && <span className="text-label font-semibold uppercase tracking-[0.08em] text-stamp-red">{t("Failed")}</span>}
-      <span className={e.ok === false ? "text-ink" : undefined}>{e.text}</span>
-      {href && e.link && (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 font-mono text-mono-small text-ink-muted">
+      <span className="min-w-0 break-words">
+        {e.ok === false && <span className="mr-3 font-sans text-label text-stamp-red">{t("Failed")}</span>}
+        <span className={e.ok === false ? "text-ink" : undefined}>{e.text}</span>
+      </span>
+      {href && e.link ? (
         <a
           href={href}
           target="_blank"
@@ -328,6 +335,8 @@ function EvidenceLine({ e }: { e: Evidence }) {
         >
           {shortKey(e.link.value)} <span aria-hidden="true">↗</span>
         </a>
+      ) : (
+        <span aria-hidden="true" />
       )}
     </li>
   );
@@ -345,7 +354,7 @@ function AuditedSeal({ roundId, settledAt }: { roundId: bigint; settledAt: numbe
         role="img"
         aria-label={t("Audited: round {0}, {1}", roundId, date)}
         data-testid="audited-seal"
-        className="inline-block text-green-ink select-none"
+        className="stamp inline-block text-green-ink select-none"
         style={{ filter: INK_WEAR_FILTER, rotate: -6 }}
         initial={reduce ? false : { scale: 1.4, opacity: 0 }}
         animate={reduce ? { scale: 1, opacity: 0.85 } : { scale: [1.4, 0.96, 1], opacity: [0, 0.9, 0.85] }}

@@ -11,13 +11,14 @@ import { DEFAULT_BUDGET_PERCENT, SANDBOX_ROLES, defaultBudgets } from "@unknot/c
 import type { Address } from "@solana/kit";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
-import { Button, EmptyState, LoadingLedger } from "@/components/ui";
+import { Button, EmptyState, LoadingLedger, Sheet } from "@/components/ui";
 import { EM_DASH, formatUnits } from "@/lib/format";
 import { budgetCap, parseEuroInput, toEuroInput } from "@/lib/sandbox/budget-input";
 import { eligibleInvoices, memberName, memberTotals, sortMembers } from "@/lib/sandbox/derive";
 import { fundBudgets, openRound } from "@/lib/sandbox/round";
 import { toUiError, type UiError } from "@/lib/sandbox/tx";
 import { Notice } from "./Notice";
+import { Page } from "./Page";
 import { PendingNote } from "./PendingNote";
 import { useSandbox } from "./SandboxProvider";
 
@@ -127,27 +128,27 @@ export function NextRoundScreen() {
         <p className="text-small text-amber-ink">{t("No accepted invoice is eligible yet; the round opens once one is.")}</p>
       )}
 
-      <section aria-labelledby="next-budgets-h" className="flex flex-col gap-3">
+      <Sheet aria-labelledby="next-budgets-h" pad="md" className="flex flex-col gap-3">
         <h2 id="next-budgets-h" className="font-serif text-h2">{t("Budgets for round")}{" "}{nextId.toString()}</h2>
-        <div className="rounded-card border border-rule bg-paper-raised">
-          <table className="w-full border-collapse text-small" data-testid="next-budgets">
+        <div className="relative overflow-x-auto overscroll-x-contain rounded-card border border-rule bg-paper-raised shadow-slip">
+          <table className="w-full min-w-[40rem] border-collapse text-small" data-testid="next-budgets">
             <thead>
-              <tr className="border-b border-ink text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
-                <th scope="col" className="h-8 px-3">{t("Member")}</th>
-                <th scope="col" className="h-8 px-3 text-right">{t("Still owes")}</th>
-                <th scope="col" className="h-8 px-3 text-right">{t("Budget (EUR)")}</th>
-                <th scope="col" className="h-8 px-3 text-right">{t("Largest budget")}</th>
+              <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">
+                <th scope="col" className="h-9 px-3">{t("Member")}</th>
+                <th scope="col" className="h-9 px-3 text-right">{t("Still owes")}</th>
+                <th scope="col" className="h-9 px-3 text-right">{t("Budget (EUR)")}</th>
+                <th scope="col" className="h-9 px-3 text-right">{t("Largest budget")}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map(({ m, owes, cap, text, problem }) => (
                 <tr key={m.address} className="border-b border-rule last:border-b-0" data-member={m.address}>
                   <th scope="row" className="h-10 px-3 text-left font-normal">{memberName(m.data)}</th>
-                  <td className="h-10 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(owes)}</td>
+                  <td className="h-10 px-3 text-right amount text-mono">{formatUnits(owes)}</td>
                   <td className="h-10 px-3 text-right">
                     <input
                       inputMode="decimal"
-                      className="h-8 w-32 rounded-input border border-ink bg-paper px-2 text-right font-mono text-mono tabular-nums"
+                      className="h-8 w-32 rounded-input border border-rule-strong bg-paper-sunk px-2 shadow-inset focus:border-ink focus:bg-paper-raised text-right font-mono text-mono tabular-nums"
                       value={text}
                       onChange={(e) => setTyped((t) => ({ ...t, [m.address]: e.target.value }))}
                       aria-label={t("Budget of {0} in euros", memberName(m.data))}
@@ -157,7 +158,7 @@ export function NextRoundScreen() {
                     />
                     {problem && <span className="mt-1 block text-small text-ink-muted" role="status">{problem}</span>}
                   </td>
-                  <td className="h-10 px-3 text-right font-mono text-mono tabular-nums text-ink-muted">{formatUnits(cap)}</td>
+                  <td className="h-10 px-3 text-right amount text-mono text-ink-muted">{formatUnits(cap)}</td>
                 </tr>
               ))}
             </tbody>
@@ -165,7 +166,7 @@ export function NextRoundScreen() {
               <tr className="border-t border-ink">
                 <th scope="row" className="h-10 px-3 text-left font-semibold">{t("Total")}</th>
                 <td />
-                <td className="h-10 px-3 text-right font-mono text-mono font-semibold tabular-nums" data-testid="next-total" data-units={valid ? total.toString() : ""}>
+                <td className="h-10 px-3 text-right amount text-mono font-semibold" data-testid="next-total" data-units={valid ? total.toString() : ""}>
                   {valid ? formatUnits(total) : EM_DASH}
                 </td>
                 <td />
@@ -173,11 +174,7 @@ export function NextRoundScreen() {
             </tfoot>
           </table>
         </div>
-      </section>
+      </Sheet>
     </Page>
   );
-}
-
-function Page({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto flex max-w-page flex-col gap-12 px-6 py-12">{children}</main>;
 }

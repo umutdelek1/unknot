@@ -8,7 +8,7 @@ import { EM_DASH, formatDate, formatUnits, shortKey } from "@/lib/format";
 import { Stamp } from "./Stamp";
 
 // DESIGN §7.5 and §5. The ledger: 32 px rows ruled with 1 px `rule`, header over a 1 px ink line,
-// figures right-aligned in mono, and the stamp-red margin line at 40 % on the left edge.
+// figures right-aligned in mono, and the red double margin line at the left (the `ledger-ruled` utility).
 
 export interface LedgerRow {
   id: string;
@@ -28,36 +28,34 @@ export interface LedgerRow {
   txSig?: string | null;
 }
 
-const NUM = "text-right font-mono text-mono tabular-nums";
-const CELL = "h-8 px-3 align-middle";
+const NUM = "text-right amount text-mono";
+const CELL = "h-9 px-3 align-middle";
 
 export function LedgerTable({ rows, caption }: { rows: LedgerRow[]; caption?: string }) {
   const { t, language } = useLanguage();
   return (
-    <div className="relative overflow-x-auto rounded-card border border-rule bg-paper-raised">
-      {/* margin line */}
-      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-6 w-px bg-stamp-red/40" />
-      <table className="w-full border-collapse text-small">
+    <div className="ledger-ruled relative overflow-x-auto overscroll-x-contain rounded-card border border-rule bg-paper-raised shadow-slip">
+      <table className="w-full min-w-[56rem] border-collapse text-small">
         <caption className="sr-only">{caption ?? t("Ledger")}</caption>
         <thead>
-          <tr className="border-b border-ink text-left text-label font-semibold uppercase tracking-[0.08em] text-ink-muted">
-            <th scope="col" className={cx(CELL, "pl-9")}>{t("Date")}</th>
-            <th scope="col" className={CELL}>{t("Invoice")}</th>
+          <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">
+            <th scope="col" className={cx(CELL, "w-[8.5rem] pl-9")}>{t("Date")}</th>
+            <th scope="col" className={cx(CELL, "w-[9.5rem]")}>{t("Invoice")}</th>
             <th scope="col" className={CELL}>{t("Seller")}</th>
             <th scope="col" className={CELL}>{t("Debtor")}</th>
-            <th scope="col" className={cx(CELL, "text-right")}>{t("Debit")}</th>
-            <th scope="col" className={cx(CELL, "text-right")}>{t("Credit")}</th>
-            <th scope="col" className={cx(CELL, "text-right")}>{t("Outstanding")}</th>
-            <th scope="col" className={CELL}>{t("Tx")}</th>
+            <th scope="col" className={cx(CELL, "w-[7.5rem] text-right")}>{t("Debit")}</th>
+            <th scope="col" className={cx(CELL, "w-[7.5rem] text-right")}>{t("Credit")}</th>
+            <th scope="col" className={cx(CELL, "w-[7.5rem] text-right")}>{t("Outstanding")}</th>
+            <th scope="col" className={cx(CELL, "w-[8rem]")}>{t("Tx")}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id} className={cx("border-b border-rule last:border-b-0", row.settled && "bg-green-wash")}>
+            <tr key={row.id} className={cx("border-b border-rule-blue last:border-b-0", row.settled && "bg-green-wash")}>
               <td className={cx(CELL, "pl-9 whitespace-nowrap text-ink-muted")}>{formatDate(row.date, language)}</td>
               <td className={cx(CELL, "whitespace-nowrap font-mono text-mono-small")}>{row.invoice}</td>
-              <td className={cx(CELL, "max-w-48 truncate")}>{row.seller}</td>
-              <td className={cx(CELL, "max-w-48 truncate")}>{row.debtor}</td>
+              <td className={cx(CELL, "max-w-[14rem] truncate")}>{row.seller}</td>
+              <td className={cx(CELL, "max-w-[14rem] truncate")}>{row.debtor}</td>
               <td className={cx(CELL, NUM, row.debit === null && "text-ink-faint")}>{formatUnits(row.debit)}</td>
               <td className={cx(CELL, NUM, row.credit === null && "text-ink-faint")}>{formatUnits(row.credit)}</td>
               <td className={cx(CELL, "whitespace-nowrap")}>
@@ -67,7 +65,7 @@ export function LedgerTable({ rows, caption }: { rows: LedgerRow[]; caption?: st
                   )}
                   <span
                     className={cx(
-                      "font-mono text-mono tabular-nums",
+                      "amount text-mono",
                       row.outstanding === null ? "text-ink-faint" : row.settled ? "text-green-ink" : "text-ink",
                     )}
                   >

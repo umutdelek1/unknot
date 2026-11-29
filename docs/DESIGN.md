@@ -1,4 +1,11 @@
-# Unknot — Tasarım Kılavuzu ("The Ledger")
+Redesigned 29 Nov 2026, owner decision
+
+# Unknot — Tasarım Kılavuzu ("The Ledger", "The Counting-House Desk" yenilemesiyle)
+
+> **29 Kasım 2026 yenilemesi.** Sahip kararıyla gölge ve doku yasağı kaldırıldı: sayfa artık bir masa (`desk`), bölümler
+> masaya konmuş kâğıt yapraklar (`Sheet`), kartlar yaprak üstündeki fişler (`slip`). Gerekçe `docs/design/DIRECTION.md`,
+> kesin değerler `docs/design/PLAN.md`, bulgular `docs/design/AUDIT.md`. Önce/sonra görüntüleri: `docs/design/baseline/`,
+> `docs/design/final/` (CLS ve taşma ölçümleri `report.json` içinde). Bu belge ile o üç belge çelişirse onlar geçerlidir.
 
 Bu belge arayüzün tek kaynağıdır. Claude Code arayüz işlerinde (P13–P16, P22 ekran görüntüleri) bunu harfiyen uygular; burada yazmayan bir karar gerekiyorsa en sade seçeneği seçer ve "Kaçınılacaklar" listesine aykırı düşmez.
 
@@ -12,7 +19,7 @@ Jüri ekranı ilk gördüğünde şunu düşünmeli: "Bunu bir insan, bir fikirl
 
 ## 2. İlkeler
 
-1. **Kâğıt ve mürekkep.** Her yüzey kâğıt, her vurgu mürekkep. Gölge, ışık, cam yok; derinlik yalnızca çizgi ve boşlukla.
+1. **Masa, kâğıt ve mürekkep.** Sayfa keten bir masa; bölümler üzerinde duran kâğıt yapraklar, kartlar yaprak üstünde fişler. Üç yükseklik ve üç gölge (`shadow-sheet`, `shadow-slip`, `shadow-lift`), ışık yukarıdan (x = 0), gölge mürekkep tonunda. Mürekkebe (metin, ip, kaşe) asla gölge yok; cam, blur, glow yok.
 2. **Rakam kahramandır.** Ekranın en büyük şeyi bir tutardır, ikon ya da görsel değil.
 3. **Her ekranda tek eylem.** Bir ana düğme, gerisi ikincil.
 4. **Hareket yalnızca anlam taşıdığında.** Kaşe basılır, ip çözülür, rakam sayar; başka animasyon yok.
@@ -22,16 +29,20 @@ Jüri ekranı ilk gördüğünde şunu düşünmeli: "Bunu bir insan, bir fikirl
 
 | Ad | Değer | Kullanım |
 | --- | --- | --- |
-| `paper` | `#F4F0E6` | Sayfa zemini |
-| `paper-raised` | `#FBF8F1` | Fiş, kart ve tablo zemini (kâğıt üstüne kâğıt) |
-| `paper-sunk` | `#EAE4D6` | Seçili satır, giriş alanı zemini |
-| `rule` | `#D8D0BE` | İnce çizgiler, defter satırları |
-| `rule-strong` | `#B9AE96` | Tablo başlığı alt çizgisi, kenarlıklar |
-| `ink` | `#1C1B19` | Ana metin, rakamlar |
-| `ink-muted` | `#5E5A50` | İkincil metin, etiketler |
-| `ink-faint` | `#8C8676` | Yardımcı metin, "—" boş değerler |
-| `green-ink` | `#14532D` | Tek vurgu: ana düğme, kapanan tutarlar, SETTLED kaşesi, doğrulama mührü |
-| `green-wash` | `#E3EDE3` | Kapanan satır zemini (çok hafif) |
+| `desk` | `#DCD6C8` | Sayfa zemini (keten masa) |
+| `desk-deep` | `#CFC8B7` | Masthead altı, yaprak kenarları |
+| `paper` | `#F8F5EE` | Yapraklar (bölümler) |
+| `paper-raised` | `#FDFBF6` | Fiş, kart ve tablo zemini (kâğıt üstüne kâğıt) |
+| `paper-sunk` | `#EFEAE0` | Seçili satır, giriş alanı zemini |
+| `rule` | `#DDD5C4` | İnce çizgiler; kapanış sırasında mürekkebin altındaki solgun ip |
+| `rule-strong` | `#B9AE96` | Tablo başlığı alt çizgisi, kenarlıklar, kapanmış faturanın kesikli izi |
+| `rule-blue` | `#C9D3DC` | Defter satır çizgileri |
+| `margin-red` | `#C4554A` | Defter kenar çizgisi (%45 opaklık) |
+| `ink` | `#1F2633` | Ana metin, rakamlar, ipler (mavi-siyah defter mürekkebi) |
+| `ink-muted` | `#545963` | İkincil metin, etiketler |
+| `ink-faint` | `#7A7C79` | Yalnızca "—", devre dışı denetim ve yer tutucu |
+| `green-ink` | `#14532D` | Tek vurgu: ana düğme, kapanan tutarlar, SETTLED kaşesi, doğrulama mührü, ipteki mürekkep |
+| `green-wash` | `#E2ECE2` | Kapanan satır zemini (çok hafif) |
 | `stamp-red` | `#B42318` | Yalnızca reddedilen işlem: REJECTED kaşesi, hata adı |
 | `red-wash` | `#F6E3DF` | Reddedilen satır zemini |
 | `amber-ink` | `#8A5A00` | Bekleyen durum: uygunluk geri sayımı, "pending" |
@@ -39,10 +50,10 @@ Jüri ekranı ilk gördüğünde şunu düşünmeli: "Bunu bir insan, bir fikirl
 Kurallar:
 - Sayfada aynı anda en fazla bir yeşil düğme.
 - Kırmızı hiçbir zaman süs değildir; yalnızca zincirin bir işlemi reddettiğini gösterir.
-- Kontrast: `ink` ve `green-ink` kâğıt üzerinde AA'yı rahat geçer. `ink-faint` yalnızca 14 px üstü yardımcı metinde kullanılır.
-- Tek tema (açık). Koyu tema yapılmaz; zaman bir temayı kusursuz yapmaya harcanır.
+- Kontrast (WCAG 2.1): ink/kâğıt 13.9:1, ink-muted/kâğıt 6.5:1, ink-muted/masa 4.9:1, kâğıt/green-ink 8.4:1, stamp-red/kâğıt 6.0:1. `ink-faint` (3.9:1) okurun ihtiyaç duyduğu bilgide kullanılmaz.
+- Tek tema (açık). Koyu tema yapılmaz; zaman tek temayı eksiksiz yapmaya harcanır.
 
-**Kâğıt dokusu:** `paper` üzerine %3 opaklıkta SVG gürültü dokusu (feTurbulence, baseFrequency 0.9). Fark edilmeyecek kadar hafif; yalnızca "dijital beyaz" hissini kırar.
+**Doku:** masada yatay lifli keten (feTurbulence, %7) ve %3 gürültü; yapraklarda %4 kâğıt dokusu (`paper-grain`). Kaşe ve ip mürekkebi `mix-blend-mode: multiply` ile kâğıdın içine işler. Hepsi satır içi SVG/CSS; görsel dosya yok.
 
 ## 4. Tipografi
 
@@ -50,7 +61,8 @@ Kurallar:
 | --- | --- | --- |
 | Başlık, büyük rakam | **Fraunces** (variable) | `opsz` 96–144, ağırlık 500–600, `SOFT` 0; rakamlarda `font-variant-numeric: lining-nums tabular-nums` |
 | Metin, düğme, etiket | **IBM Plex Sans** | 400 / 500 / 600 |
-| Tutar, adres, imza, hata adı | **IBM Plex Mono** | 400 / 500; `tabular-nums` |
+| Tutar (metin içi ve tablo) | **IBM Plex Sans** | `amount` yardımcı sınıfı: `lining-nums tabular-nums`. Plex Mono binlik virgüle tam hücre verir ("€199 ,000"); Sans'ta rakamlar hizalı, virgül sıkı kalır |
+| Adres, imza, saat, geri sayım, hata adı | **IBM Plex Mono** | 400 / 500; `tabular-nums` |
 
 Hepsi `next/font/google` ile yüklenir. Inter ve sistem fontu kullanılmaz.
 
@@ -58,14 +70,18 @@ Hepsi `next/font/google` ile yüklenir. Inter ve sistem fontu kullanılmaz.
 
 | Token | Boyut / satır | Yazı tipi | Örnek |
 | --- | --- | --- | --- |
-| `display` | 72 / 76 | Fraunces 600 | Tur sonucu: `€37,900` |
-| `h1` | 40 / 44 | Fraunces 500 | Sayfa başlığı |
-| `h2` | 28 / 34 | Fraunces 500 | Bölüm başlığı |
-| `h3` | 20 / 28 | Plex Sans 600 | Kart başlığı |
+| `figure-hero` | 112 / 104 | Fraunces 600, opsz 144 | Küme ekranı: `€199,000` (€ işareti 0.55 em, yükseltilmiş, `ink-muted`) |
+| `figure` | 88 / 88 | Fraunces 600 | Tur sonucu: `€37,900` (`display` bunun takma adı) |
+| `figure-sm` | 54 / 60 | Fraunces 600 | Sürgü rakamları, karşılama önizlemesi |
+| `title` | 64 / 64 | Fraunces 500 | Karşılama başlığı |
+| `h1` | 44 / 48 | Fraunces 500 | Sayfa başlığı |
+| `h2` | 30 / 36 | Fraunces 500 | Bölüm başlığı |
+| `h3` | 18 / 24 | Plex Sans 600 | Kart başlığı |
 | `body` | 16 / 24 | Plex Sans 400 | Metin |
 | `small` | 14 / 20 | Plex Sans 400 | Yardımcı metin |
-| `label` | 12 / 16 | Plex Sans 600, büyük harf, `letter-spacing: 0.08em` | Sütun ve alan etiketleri |
-| `mono` | 15 / 22 | Plex Mono 400 | Tablodaki tutarlar |
+| `label` | 13 / 18 | Plex Sans 500, cümle düzeni | Alan etiketleri, gezinme |
+| `colhead` | 11 / 16 | Plex Sans 600, büyük harf, 0.06 em | Yalnızca tablo sütun başlıkları ve önizleme rozetleri |
+| `mono` | 15 / 22 | boyut; tutarlarda `amount` ile Plex Sans | Tablodaki tutarlar |
 | `mono-small` | 13 / 18 | Plex Mono 400 | Adres ve imzalar (`7xKX…9fQa` biçiminde kısaltılır) |
 
 Tutar biçimi: `€37,900` (İngilizce arayüz, binlik virgül, kuruş yalnızca sıfır değilse `€3,100.50`). Negatif net: `−€8,500` (gerçek eksi işareti U+2212).
@@ -74,8 +90,9 @@ Tutar biçimi: `€37,900` (İngilizce arayüz, binlik virgül, kuruş yalnızca
 
 - 4 px tabanı; boşluklar 4, 8, 12, 16, 24, 32, 48, 64, 96.
 - Demo çözünürlüğü 1440 × 900; tasarım 1280'de de bozulmaz. İçerik en fazla 1200 px, 12 sütun, 24 px aralık.
-- Köşe yarıçapı: 2 px (giriş, düğme), 4 px (kart, fiş). Daha büyük yok.
-- Kenarlık: 1 px `rule`; vurgu gerekiyorsa 1 px `rule-strong`. Gölge yok.
+- Köşe yarıçapı: 3 px (giriş, düğme), 4 px (kart, fiş), 6 px (yaprak). Daha büyük yok.
+- Kenarlık: 1 px `rule`; vurgu gerekiyorsa 1 px `rule-strong`. Gölgeler yalnızca §2'deki üç yükseklikte.
+- **Yerleşim kararlılığı:** eşzamansız içeriğin yeri önceden ayrılır (`min-h`, sabit en-boy oranlı grafik kutusu, sabit genişlikli düğme ve saat yuvaları); hedef her ekranda CLS < 0.02.
 - **Defter çizgileri:** büyük tablo ve fiş zeminlerinde 32 px aralıklı 1 px `rule` yatay çizgiler; sol kenarda 1 px `stamp-red` %40 opaklıkta dikey "kenar boşluğu çizgisi" (eski muhasebe defteri gibi). Yalnızca Ledger tablosunda.
 
 ## 6. Logo
@@ -87,7 +104,7 @@ Tutar biçimi: `€37,900` (İngilizce arayüz, binlik virgül, kuruş yalnızca
 ## 7. Bileşenler
 
 ### 7.1 Masthead (üst şerit)
-Gazete başlığı gibi: solda logo; ortada `label` stilinde `CLUSTER · BRUSSELS SUPPLY CHAIN · DEVNET`; sağda zincir saati (`mono-small`, saniye saniye) ve "Verified on Solana" mührü. Altında 1 px `ink` tam genişlik çizgi, onun 2 px altında 1 px `rule` ikinci çizgi (çift çizgi gazete hissi verir).
+Gazete başlığı gibi, sabit yükseklik (1024 px ve üstü 72 px, altında 104 px): solda logo; ortada cümle düzeninde `Demo cluster · 467C…txYA · devnet`; sağda sabit genişlikli yuvalarda zincir saati (küme yokken boş), EN | TR, Start over ve "Verified on Solana" mührü. Altında 1 px `ink` çizgi, 2 px altında 1 px `ink` %25 (çift çizgi). Klavye için en başta bir "Skip to content" bağlantısı, odaklanınca görünür.
 
 ### 7.2 Hesap kartı (şirket)
 - `paper-raised`, 1 px `rule`, 4 px köşe, 20 px iç boşluk.
@@ -133,15 +150,17 @@ Sayfanın solunda dikey bir adım listesi, defter kenarına yazılmış notlar g
 
 ### 7.8 İp grafiği (Rope graph)
 Videonun en akılda kalan sahnesi.
-- React Flow, özel düğüm ve özel kenar. Arka plan yok (kâğıt görünür), ızgara noktaları yok, mini harita yok, kontroller gizli.
-- Düğüm: hesap kartındaki monogram mührü, 56 px, altında şirket adı `small`. Düğümler bir çember üzerinde sabit yerde (sürüklenemez).
+- Düz SVG, sabit `viewBox` (React Flow yok, ölçme yok, `fitView` yok; asla boyut değiştirmez). Beş mühür sabit bir beşgen üzerinde, adları iki satıra kadar, kâğıt renkli halo ile.
+- Düğüm: monogram mührü, 56 px, altında gölge elipsi. İp ve mühürler klavyeyle odaklanır; altındaki tek satır okuma alanı seçileni sözle söyler.
+- **Karşılama önizlemesi:** küme yokken aynı grafik demo dosyalarından (5 şirket, 10 fatura) "önizleme" diye çizilir. Sekme başına bir kez ipler düğüm halinde başlar ve ~1.5 sn'de beşgene oturur (150 ms bekleme, 1100 ms çözülme, 250 ms tutar ve adlar). Azaltılmış harekette doğrudan oturmuş grafik.
 - Kenar: kübik bezier, iki düğüm arasında hafif sarkan bir ip. Kalınlık `2 + 8 × (kalan / en büyük kalan)` px, renk `ink`, uçta küçük ok yerine ipin ucunda 3 px nokta. Sarkma (slack) kalan tutarla ters orantılı: borç çoksa ip gergin, azaldıkça gevşer.
 - Fatura tutarı kenarın ortasında `mono-small` etiket, `paper` zeminli küçük kutu.
 - **Kapanış animasyonu** (RoundSettled olayından):
-  1. Her kapanan döngü sırayla: döngüdeki kenarlar üzerinde `green-ink` mürekkep çizgisi baştan sona akar (`stroke-dashoffset`, 500 ms, ease-in-out).
-  2. Kenar kalınlığı yeni kalana iner (300 ms), sarkma artar (ip gevşer).
-  3. Tamamen kapanan kenar 1 px kesikli `rule-strong` çizgiye döner ("ödendi" izi kalır, silinmez).
-  4. Döngüler arası 150 ms. Bittiğinde logodaki düğüm açılır ve büyük rakam sayarak `€0` → `€37,900` olur (600 ms).
+  1. Odak (200 ms): döngünün mühürleri koyulaşır, döngü dışındaki her şey %30'a iner.
+  2. Mürekkep (640 ms): döngünün iplerinde `green-ink` mürekkep yürüme sırasıyla akar; altındaki ip `rule` tonuna solar, mürekkep ipten 1.5 px geniştir (1080p kayıtta orta karelerde açıkça görünür).
+  3. Mürekkep bir ipi geçince etiketi yeni tutara döner ve yeşil `−€…` 8 px yükselip söner (560 ms).
+  4. İnceltme (260 ms): kalınlık yeni kalana iner, ip gevşer; tamamen kapanan fatura kesikli `rule-strong` iz olur.
+  5. Döngüler arası 80 ms (döngü başına 1180 ms). Bittiğinde logodaki düğüm açılır, büyük rakam sayar (600 ms), SETTLED kaşeleri 90 ms arayla basılır. Demo Tur 1 (iki döngü) toplam ~3.1 sn.
 - `prefers-reduced-motion` açıksa animasyon atlanır, son durum gösterilir.
 
 ### 7.9 Likidite sürgüsü
@@ -208,7 +227,8 @@ Tek sütun, en fazla 760 px, gazete makalesi gibi okunur (7.11).
 
 | Olay | Animasyon | Süre |
 | --- | --- | --- |
-| Kapanış | ip mürekkebi → kalınlık → gevşeme → kesikli iz | 500 + 300 ms / döngü |
+| Kapanış | odak → ip mürekkebi → kalınlık → gevşeme → kesikli iz | 200 + 640 + 260 + 80 ms / döngü |
+| Karşılama önizlemesi | düğümden beşgene | ~1.5 sn, sekme başına bir kez |
 | Fatura kapandı | SETTLED kaşesi | 180 ms, 90 ms arayla |
 | Saldırı reddi | REJECTED kaşesi + satır `red-wash` 600 ms sonra söner | 180 ms |
 | Büyük rakam değişti | sayarak geçiş (ease-out) | 600 ms |
@@ -228,7 +248,7 @@ UI default English; optional Turkish via EN | TR toggle (owner decision, 28 Nov 
 
 ## 11. Kaçınılacaklar (kesin yasak)
 
-Geçişli renkler · mor/mavi/neon · parlayan kenarlar ve "glow" · buzlu cam / blur · gölgeler (`box-shadow` hiç yok) · 8 px'ten büyük köşe · Inter, Poppins, sistem fontu · emoji ve ✨ · her kartın başında ikon · 3'lü özellik kartı ızgarası · ortalanmış hero ve geçişli başlık · karanlık tema · döner yükleme simgesi · React Flow varsayılan görünümü (ızgara, mini harita, kontroller) · konfeti · sabit yazılmış demo rakamları.
+Geçişli renkler (yalnızca defter kenar çizgisi ve sürgü dolgusunda keskin duraklı `linear-gradient` var) · mor/mavi/neon · parlayan kenarlar ve "glow" · buzlu cam / blur · §2'deki üç gölge dışında gölge, mürekkebe gölge · 8 px'ten büyük köşe · Inter, Poppins, sistem fontu · emoji ve ✨ · her kartın başında ikon · 3'lü özellik kartı ızgarası · ortalanmış hero ve geçişli başlık · karanlık tema · döner yükleme simgesi · React Flow varsayılan görünümü (ızgara, mini harita, kontroller) · konfeti · sabit yazılmış demo rakamları.
 
 ## 12. Uygulama notları
 
@@ -241,7 +261,9 @@ Geçişli renkler · mor/mavi/neon · parlayan kenarlar ve "glow" · buzlu cam /
 ## 13. Bitirme kontrolü (her arayüz promptunun sonunda)
 
 1. 1440 × 900'de Cluster, Round (Tur 1 ve Tur 2 sonrası), Fraud desk (bir red sonrası), Audit ekran görüntülerini al.
-2. Kaynak kodda ara: `box-shadow`, `gradient`, `blur`, `backdrop`, `rounded-xl|2xl|3xl|full` (monogram dairesi hariç), `Inter`. Bulunanları kaldır.
+2. Kaynak kodda ara: `gradient` (yalnızca keskin duraklı iki yer), `blur`, `backdrop-blur`, `rounded-xl|2xl|3xl|full` (monogram dairesi hariç), `Inter`, `transition-all`; gölgeler yalnızca `shadow-sheet|slip|lift|inset|primary|dialog` tokenlarıyla.
 3. Her ekranda tek yeşil düğme var mı, kırmızı yalnızca ret durumunda mı?
 4. Ekrandaki her rakam zincirden mi geliyor (bir rakamı geçici olarak boz, ekranda "—" görmelisin)?
 5. Ekran görüntülerini bu belgeyle kıyasla ve sapmaları listele; düzelt, tekrar al.
+6. Geliştirme sunucusunda `node app/scripts/design-screenshots.mjs --out docs/design/<adım>`: her çekimde CLS < 0.02, yatay taşma yok, en fazla bir yeşil düğme. Üretim derlemesinde `/dev/fixtures/*` 404 döner.
+7. Azaltılmış hareket, klavye yolu (atla bağlantısı → dil → gezinme → ana eylem), görünür odak, konsol hataları.

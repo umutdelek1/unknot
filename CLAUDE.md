@@ -46,3 +46,15 @@ Unknot settles debtor-accepted supply-chain invoices against each other with the
 - Plan first for anything touching more than one file in `programs/`.
 - After a change: build, run the relevant tests, paste the test output as evidence.
 - When compacting, keep: list of modified files, failing tests, open TODOs from the spec gates.
+
+## Redesign rules (frontend upgrade, branch `redesign`)
+Every redesign step inherits these. Plan and direction: `docs/design/DIRECTION.md`, `docs/design/PLAN.md`; findings: `docs/design/AUDIT.md`. Where they lift a `docs/DESIGN.md` ban (shadows, texture), they win; everything else in DESIGN.md still holds.
+- Never touch `programs/`, `docs/SPEC.md`, chain/relayer/API logic (`app/app/api/`, `app/lib/sandbox/{chain,tx,round,setup,attacks,api}.ts`, `app/lib/audit/{read,checks}.ts`), the solver, data flow, Peppol/UBL or PDF/notice generation.
+- Every figure on screen comes from chain data (or the dev-only fixtures in `app/lib/dev/fixtures`); unreadable = "—". No hard-coded demo figures in production code.
+- Keep all existing tests, `data-testid` attributes, aria labels, EN/TR i18n (add natural accounting-tone Turkish for every new string in `app/lib/i18n.ts`), Start over, `prefers-reduced-motion` support.
+- One primary action per screen. Red only for on-chain rejections.
+- Banned words (EN and TR): first, private, anonymous, provably optimal, Peppol certified, revolutionary, seamless, magic; ilk, gizli, anonim, kanıtlanabilir en iyi, Peppol sertifikalı, devrim, kusursuz, sihir. (Plus the repo list above.)
+- No new runtime dependency unless clearly worth it (say why in the commit). Fonts via `next/font`.
+- Layout stability: reserve space for async content, tabular numbers, fixed widths for changing labels and buttons, no layout shift.
+- Every step ends with `pnpm -r test`, `pnpm -r typecheck` and `pnpm --filter @unknot/app build` passing, fixture screenshots refreshed (`pnpm --filter @unknot/app dev`, then `node app/scripts/design-screenshots.mjs --base http://localhost:3000 --out docs/design/<step>`), then commit and push to `redesign`.
+- Fixture screens: `/dev/fixtures/<id>` (dev server only; production answers 404). They run the real screens against a simulated demo ledger; add `?lang=tr` for Turkish.

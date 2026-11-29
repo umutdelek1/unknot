@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { RoundState } from "@unknot/client";
-import { Masthead, RpcNotice } from "@/components/ui";
+import { Masthead, RpcNotice, DOCK_NOTICE } from "@/components/ui";
 import { explorerAddressUrl } from "@/lib/explorer";
 import { cx } from "@/lib/cx";
 import { formatSol } from "@/lib/format";
@@ -44,6 +44,13 @@ export function AppChrome({ children }: { children: ReactNode }) {
 
   return (
     <>
+      {/* Skip link: off screen until focused, then pinned over the masthead (fixed, so it moves nothing). */}
+      <a
+        href="#main"
+        className="fixed top-2 left-2 z-50 -translate-y-24 rounded-input border border-ink bg-paper-raised px-4 py-2 text-label text-ink shadow-lift focus-visible:translate-y-0"
+      >
+        {t("Skip to content")}
+      </a>
       <Masthead
         clusterName={sb.cluster ? t("Demo cluster") : null}
         clusterAddress={sb.cluster}
@@ -63,8 +70,8 @@ export function AppChrome({ children }: { children: ReactNode }) {
           />
         )}
       />
-      <nav aria-label={t("Screens")} className="mx-auto max-w-page px-6 pt-4">
-        <ul className="flex gap-6">
+      <nav aria-label={t("Screens")} className="mx-auto h-12 max-w-page px-4 md:px-6">
+        <ul className="flex h-full items-end gap-8">
           {SCREENS.map(({ href, label }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (
@@ -74,8 +81,9 @@ export function AppChrome({ children }: { children: ReactNode }) {
                   data-testid={`nav-${label.toLowerCase()}`}
                   aria-current={active ? "page" : undefined}
                   className={cx(
-                    "text-label font-semibold uppercase tracking-[0.08em]",
-                    active ? "border-b-2 border-ink pb-1 text-ink" : "pb-1 text-ink-muted hover:text-ink",
+                    "inline-block pb-1 text-label",
+                    // C.3: an inset underline takes no layout space, so the active label never moves.
+                    active ? "text-ink shadow-[inset_0_-2px_0_var(--color-ink)]" : "text-ink-muted hover:text-ink",
                   )}
                 >
                   {t(label)}
@@ -85,25 +93,28 @@ export function AppChrome({ children }: { children: ReactNode }) {
           })}
         </ul>
       </nav>
-      {sb.slow && <RpcNotice retryInSeconds={3} />}
-      {sb.configError && (
-        <div role="status" data-testid="config-notice" className="bg-paper-sunk">
-          <p className="mx-auto max-w-page px-6 py-2 text-small text-ink">
-            {language === "en"
-              ? t("The server is not ready yet ({0}). Reading again every few seconds; nothing is lost.", sb.configError)
-              : t("The server is not ready yet. Reading again every few seconds; nothing is lost.")}
-          </p>
-        </div>
-      )}
-      {sb.config?.relayerLow && (
-        <div role="status" data-testid="relayer-low" className="bg-paper-sunk">
-          <p className="mx-auto max-w-page px-6 py-2 text-small text-ink">
-            {sb.config.relayerLamports === null
-              ? t("The demo relayer is low on devnet SOL, so no new transaction can be sent. The screens stay readable and nothing is lost; sending resumes once it is refilled.")
-              : t("The demo relayer is low on devnet SOL ({0} left), so no new transaction can be sent. The screens stay readable and nothing is lost; sending resumes once it is refilled.", formatSol(sb.config.relayerLamports))}
-          </p>
-        </div>
-      )}
+      {/* C.4: status notices live in a fixed dock at the bottom, never in the page flow, so they cannot move the page. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex flex-col items-center gap-2 px-4">
+        {sb.slow && <RpcNotice retryInSeconds={3} />}
+        {sb.configError && (
+          <div role="status" data-testid="config-notice" className={DOCK_NOTICE}>
+            <p>
+              {language === "en"
+                ? t("The server is not ready yet ({0}). Reading again every few seconds; nothing is lost.", sb.configError)
+                : t("The server is not ready yet. Reading again every few seconds; nothing is lost.")}
+            </p>
+          </div>
+        )}
+        {sb.config?.relayerLow && (
+          <div role="status" data-testid="relayer-low" className={DOCK_NOTICE}>
+            <p>
+              {sb.config.relayerLamports === null
+                ? t("The demo relayer is low on devnet SOL, so no new transaction can be sent. The screens stay readable and nothing is lost; sending resumes once it is refilled.")
+                : t("The demo relayer is low on devnet SOL ({0} left), so no new transaction can be sent. The screens stay readable and nothing is lost; sending resumes once it is refilled.", formatSol(sb.config.relayerLamports))}
+            </p>
+          </div>
+        )}
+      </div>
       {(!returning || pathname === "/") && <Fragment key={sb.demoRevision}>{children}</Fragment>}
     </>
   );

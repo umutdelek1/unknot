@@ -146,7 +146,7 @@ export function FileText({ seller, onChain }: { seller: string | null; onChain: 
   if (!seller) return null;
   const differs = onChain !== null && seller.trim().toLowerCase() !== onChain.trim().toLowerCase();
   return (
-    <p className="text-small text-ink-faint" data-testid="file-text">
+    <p className="text-small text-ink-muted" data-testid="file-text">
       {t("Name in the file, not verified:")}{" "} <span className="font-mono">{seller}</span>
       {differs && <span className="ml-2 font-medium text-amber-ink">{t("differs from the name on-chain")}</span>}
     </p>

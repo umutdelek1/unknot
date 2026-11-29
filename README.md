@@ -11,6 +11,21 @@ program enforces every leg, budget and payout of the result; anyone can audit a 
   the 10 demo files pass the EN 16931 and Peppol BIS Billing 3 validation rules ([`packages/ubl/README.md`](packages/ubl/README.md)).
 - Spec: [`docs/SPEC.md`](docs/SPEC.md) (Turkish). Design: [`docs/DESIGN.md`](docs/DESIGN.md). Plan: [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
+![Unknot cluster screen: €199,000 outstanding across 10 demo invoices, drawn as a rope graph between five companies](docs/screenshots/hero-1440x900.png)
+
+## Unknot in 30 seconds
+
+- **Problem.** Companies in a supply chain owe each other at the same time. Each invoice waits for its own cash,
+  although much of that debt runs in loops and could cancel out.
+- **What it does.** Debtors accept their invoices; Unknot finds the set-off that closes the most debt with the least
+  cash, and a Solana program settles it and pays out what each member is owed.
+- **Why Solana.** The program checks every leg, budget and payout before any token moves, a round settles atomically
+  in one transaction, and anyone can re-check a round from public chain data, with no wallet.
+- **The demo (simulation, test token):** €199,000 of invoices → €70,900 closed with €15,400 of cash
+  (Round 1: €33,000 with no cash). Source: [`reference-models/demo_expected.json`](reference-models/demo_expected.json).
+
+![Round 1 settling: green ink runs around each loop of debt and the ropes thin](docs/screenshots/settle-round-1.gif)
+
 ## Try it
 
 Open the sandbox. Every key lives in your browser and only signs; a server-side relayer pays all fees and rent.

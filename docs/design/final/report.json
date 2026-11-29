@@ -1,0 +1,4608 @@
+[
+  {
+    "id": "audit",
+    "shot": "audit-1280x800.png",
+    "state": "ready",
+    "ms": 2914,
+    "shifts": [
+      {
+        "t": 541,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 661,
+        "value": 0.0001,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:06:05",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0003,
+    "overflowX": -15,
+    "height": 3303,
+    "greenButtons": 1
+  },
+  {
+    "id": "audit",
+    "shot": "audit-1440x900-tr.png",
+    "state": "ready",
+    "ms": 2962,
+    "shifts": [
+      {
+        "t": 539,
+        "value": 0.0053,
+        "sources": [
+          {
+            "el": "form.mt-8.border-t.border-ink.pt-6",
+            "text": "Tur adresiveyaKümeTur no.Kendi RPC adresimi kullan (isteğe b",
+            "from": {
+              "y": 399,
+              "h": 285,
+              "w": 614
+            },
+            "to": {
+              "y": 375,
+              "h": 285,
+              "w": 614
+            }
+          },
+          {
+            "el": "div.contents.lg:col-start-3.lg:row-start-1.lg:flex",
+            "text": "—EN|TRBaştan başlaİmzalanıyor…Yeni bir demo başlatılsın mı?B",
+            "from": {
+              "y": 14,
+              "h": 44,
+              "w": 458
+            },
+            "to": {
+              "y": 14,
+              "h": 44,
+              "w": 477
+            }
+          },
+          {
+            "el": "button.relative.inline-flex.items-center.justify-center",
+            "text": "Bu turu denetleİmzalanıyor…",
+            "from": {
+              "y": 636,
+              "h": 60,
+              "w": 170
+            },
+            "to": {
+              "y": 612,
+              "h": 60,
+              "w": 166
+            }
+          },
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo kümesi · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            }
+          },
+          {
+            "el": "li",
+            "text": "Denetim",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 33
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 51
+            }
+          }
+        ]
+      },
+      {
+        "t": 650,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:06:05",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0053,
+    "overflowX": -15,
+    "height": 3403,
+    "greenButtons": 1
+  },
+  {
+    "id": "audit",
+    "shot": "audit-1440x900.png",
+    "state": "ready",
+    "ms": 2942,
+    "shifts": [
+      {
+        "t": 521,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 633,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:06:05",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0002,
+    "overflowX": -15,
+    "height": 3445,
+    "greenButtons": 1
+  },
+  {
+    "id": "audit",
+    "shot": "audit-390x844.png",
+    "state": "ready",
+    "ms": 2823,
+    "shifts": [
+      {
+        "t": 496,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            },
+            "to": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            }
+          }
+        ]
+      },
+      {
+        "t": 603,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "span.col-start-2.row-start-1.justify-self-end.lg:w-[8ch]",
+            "text": "10:06:05",
+            "from": {
+              "y": 17,
+              "h": 18,
+              "w": 8
+            },
+            "to": {
+              "y": 17,
+              "h": 18,
+              "w": 62
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0011,
+    "overflowX": -15,
+    "height": 9127,
+    "greenButtons": 1
+  },
+  {
+    "id": "cluster",
+    "shot": "cluster-1280x800.png",
+    "state": "ready",
+    "ms": 2434,
+    "shifts": [
+      {
+        "t": 520,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 745,
+        "value": 0.0001,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "09:59:55",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0003,
+    "overflowX": -15,
+    "height": 2271,
+    "greenButtons": 1
+  },
+  {
+    "id": "cluster",
+    "shot": "cluster-1440x900-tr.png",
+    "state": "ready",
+    "ms": 2364,
+    "shifts": [
+      {
+        "t": 471,
+        "value": 0.0008,
+        "sources": [
+          {
+            "el": "div.contents.lg:col-start-3.lg:row-start-1.lg:flex",
+            "text": "—EN|TRBaştan başlaİmzalanıyor…Yeni bir demo başlatılsın mı?B",
+            "from": {
+              "y": 14,
+              "h": 44,
+              "w": 458
+            },
+            "to": {
+              "y": 14,
+              "h": 44,
+              "w": 477
+            }
+          },
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo kümesi · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            }
+          },
+          {
+            "el": "li",
+            "text": "Denetim",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 33
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 51
+            }
+          },
+          {
+            "el": "li",
+            "text": "Tur",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 38
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 20
+            }
+          }
+        ]
+      },
+      {
+        "t": 654,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "09:59:55",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0008,
+    "overflowX": -15,
+    "height": 2281,
+    "greenButtons": 1
+  },
+  {
+    "id": "cluster",
+    "shot": "cluster-1440x900.png",
+    "state": "ready",
+    "ms": 2397,
+    "shifts": [
+      {
+        "t": 457,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 623,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "09:59:55",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0002,
+    "overflowX": -15,
+    "height": 2281,
+    "greenButtons": 1
+  },
+  {
+    "id": "cluster",
+    "shot": "cluster-390x844.png",
+    "state": "ready",
+    "ms": 2257,
+    "shifts": [
+      {
+        "t": 477,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            },
+            "to": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            }
+          }
+        ]
+      },
+      {
+        "t": 642,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "span.col-start-2.row-start-1.justify-self-end.lg:w-[8ch]",
+            "text": "09:59:55",
+            "from": {
+              "y": 17,
+              "h": 18,
+              "w": 8
+            },
+            "to": {
+              "y": 17,
+              "h": 18,
+              "w": 62
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0011,
+    "overflowX": -15,
+    "height": 3690,
+    "greenButtons": 1
+  },
+  {
+    "id": "cluster-upload",
+    "shot": "cluster-upload-1280x800.png",
+    "state": "ready",
+    "ms": 2387,
+    "shifts": [
+      {
+        "t": 519,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 686,
+        "value": 0.0001,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "09:56:40",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0003,
+    "overflowX": -15,
+    "height": 2361,
+    "greenButtons": 0
+  },
+  {
+    "id": "cluster-upload",
+    "shot": "cluster-upload-1440x900-tr.png",
+    "state": "ready",
+    "ms": 2455,
+    "shifts": [
+      {
+        "t": 529,
+        "value": 0.0008,
+        "sources": [
+          {
+            "el": "div.contents.lg:col-start-3.lg:row-start-1.lg:flex",
+            "text": "—EN|TRBaştan başlaİmzalanıyor…Yeni bir demo başlatılsın mı?B",
+            "from": {
+              "y": 14,
+              "h": 44,
+              "w": 458
+            },
+            "to": {
+              "y": 14,
+              "h": 44,
+              "w": 477
+            }
+          },
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo kümesi · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            }
+          },
+          {
+            "el": "li",
+            "text": "Denetim",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 33
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 51
+            }
+          },
+          {
+            "el": "li",
+            "text": "Tur",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 38
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 20
+            }
+          }
+        ]
+      },
+      {
+        "t": 732,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "09:56:40",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0008,
+    "overflowX": -15,
+    "height": 2350,
+    "greenButtons": 0
+  },
+  {
+    "id": "cluster-upload",
+    "shot": "cluster-upload-1440x900.png",
+    "state": "ready",
+    "ms": 2457,
+    "shifts": [
+      {
+        "t": 519,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 695,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "09:56:40",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0002,
+    "overflowX": -15,
+    "height": 2370,
+    "greenButtons": 0
+  },
+  {
+    "id": "cluster-upload",
+    "shot": "cluster-upload-390x844.png",
+    "state": "ready",
+    "ms": 2293,
+    "shifts": [
+      {
+        "t": 498,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            },
+            "to": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            }
+          }
+        ]
+      },
+      {
+        "t": 659,
+        "value": 0.0087,
+        "sources": [
+          {
+            "el": "div.min-w-0.lg:col-span-7",
+            "text": "KMKantelberg Machinebouw NVRSRavelstein StaalBVOKOudemolenKu",
+            "from": {
+              "y": 595,
+              "h": 249,
+              "w": 301
+            },
+            "to": {
+              "y": 615,
+              "h": 229,
+              "w": 301
+            }
+          },
+          {
+            "el": "div.mt-auto.flex.flex-wrap.items-center",
+            "text": "Open roundSigning…Create new clusterSigning…",
+            "from": {
+              "y": 431,
+              "h": 132,
+              "w": 301
+            },
+            "to": {
+              "y": 451,
+              "h": 132,
+              "w": 301
+            }
+          },
+          {
+            "el": "button.relative.inline-flex.items-center.justify-center",
+            "text": "Create new clusterSigning…",
+            "from": {
+              "y": 519,
+              "h": 45,
+              "w": 173
+            },
+            "to": {
+              "y": 539,
+              "h": 45,
+              "w": 173
+            }
+          }
+        ]
+      },
+      {
+        "t": 681,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "span.col-start-2.row-start-1.justify-self-end.lg:w-[8ch]",
+            "text": "09:56:40",
+            "from": {
+              "y": 17,
+              "h": 18,
+              "w": 8
+            },
+            "to": {
+              "y": 17,
+              "h": 18,
+              "w": 63
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0098,
+    "overflowX": -15,
+    "height": 3830,
+    "greenButtons": 0
+  },
+  {
+    "id": "devnet-slow",
+    "shot": "devnet-slow-1280x800.png",
+    "state": "ready",
+    "ms": 20488,
+    "shifts": [
+      {
+        "t": 484,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 652,
+        "value": 0.0001,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "09:59:55",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      },
+      {
+        "t": 17235,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "div.dock-notice.pointer-events-auto.max-w-[40rem].rounded-card",
+            "text": "Devnet is slow to answer. Retrying…",
+            "from": {
+              "y": 734,
+              "h": 66,
+              "w": 339
+            },
+            "to": {
+              "y": 734,
+              "h": 66,
+              "w": 311
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0005,
+    "overflowX": -15,
+    "height": 2271,
+    "greenButtons": 1
+  },
+  {
+    "id": "devnet-slow",
+    "shot": "devnet-slow-1440x900-tr.png",
+    "state": "ready",
+    "ms": 20573,
+    "shifts": [
+      {
+        "t": 512,
+        "value": 0.0008,
+        "sources": [
+          {
+            "el": "div.contents.lg:col-start-3.lg:row-start-1.lg:flex",
+            "text": "—EN|TRBaştan başlaİmzalanıyor…Yeni bir demo başlatılsın mı?B",
+            "from": {
+              "y": 14,
+              "h": 44,
+              "w": 458
+            },
+            "to": {
+              "y": 14,
+              "h": 44,
+              "w": 477
+            }
+          },
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo kümesi · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            }
+          },
+          {
+            "el": "li",
+            "text": "Denetim",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 33
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 51
+            }
+          },
+          {
+            "el": "li",
+            "text": "Tur",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 38
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 20
+            }
+          }
+        ]
+      },
+      {
+        "t": 699,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "09:59:55",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      },
+      {
+        "t": 17276,
+        "value": 0.0004,
+        "sources": [
+          {
+            "el": "div.dock-notice.pointer-events-auto.max-w-[40rem].rounded-card",
+            "text": "Devnet yavaş yanıt veriyor. Yeniden deneniyor…",
+            "from": {
+              "y": 834,
+              "h": 66,
+              "w": 436
+            },
+            "to": {
+              "y": 834,
+              "h": 66,
+              "w": 382
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0012,
+    "overflowX": -15,
+    "height": 2281,
+    "greenButtons": 1
+  },
+  {
+    "id": "devnet-slow",
+    "shot": "devnet-slow-1440x900.png",
+    "state": "ready",
+    "ms": 20529,
+    "shifts": [
+      {
+        "t": 486,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 655,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "09:59:55",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      },
+      {
+        "t": 17241,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "div.dock-notice.pointer-events-auto.max-w-[40rem].rounded-card",
+            "text": "Devnet is slow to answer. Retrying…",
+            "from": {
+              "y": 834,
+              "h": 66,
+              "w": 339
+            },
+            "to": {
+              "y": 834,
+              "h": 66,
+              "w": 311
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0004,
+    "overflowX": -15,
+    "height": 2281,
+    "greenButtons": 1
+  },
+  {
+    "id": "devnet-slow",
+    "shot": "devnet-slow-390x844.png",
+    "state": "ready",
+    "ms": 20383,
+    "shifts": [
+      {
+        "t": 455,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            },
+            "to": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            }
+          }
+        ]
+      },
+      {
+        "t": 628,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "span.col-start-2.row-start-1.justify-self-end.lg:w-[8ch]",
+            "text": "09:59:55",
+            "from": {
+              "y": 17,
+              "h": 18,
+              "w": 8
+            },
+            "to": {
+              "y": 17,
+              "h": 18,
+              "w": 62
+            }
+          }
+        ]
+      },
+      {
+        "t": 17204,
+        "value": 0.0011,
+        "sources": [
+          {
+            "el": "div.dock-notice.pointer-events-auto.max-w-[40rem].rounded-card",
+            "text": "Devnet is slow to answer. Retrying…",
+            "from": {
+              "y": 778,
+              "h": 66,
+              "w": 339
+            },
+            "to": {
+              "y": 778,
+              "h": 66,
+              "w": 311
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0022,
+    "overflowX": -15,
+    "height": 3690,
+    "greenButtons": 1
+  },
+  {
+    "id": "error",
+    "shot": "error-1280x800.png",
+    "state": "ready",
+    "ms": 3202,
+    "shifts": [],
+    "cls": 0,
+    "overflowX": -15,
+    "height": 1551,
+    "greenButtons": 1
+  },
+  {
+    "id": "error",
+    "shot": "error-1440x900-tr.png",
+    "state": "ready",
+    "ms": 3167,
+    "shifts": [
+      {
+        "t": 462,
+        "value": 0.0005,
+        "sources": [
+          {
+            "el": "div.contents.lg:col-start-3.lg:row-start-1.lg:flex",
+            "text": "EN|TRSolana'da doğrulandı",
+            "from": {
+              "y": 14,
+              "h": 44,
+              "w": 458
+            },
+            "to": {
+              "y": 14,
+              "h": 44,
+              "w": 477
+            }
+          },
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Açık küme yok · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            }
+          },
+          {
+            "el": "li",
+            "text": "Denetim",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 33
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 51
+            }
+          },
+          {
+            "el": "li",
+            "text": "Tur",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 38
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 20
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0005,
+    "overflowX": -15,
+    "height": 1553,
+    "greenButtons": 1
+  },
+  {
+    "id": "error",
+    "shot": "error-1440x900.png",
+    "state": "ready",
+    "ms": 3258,
+    "shifts": [],
+    "cls": 0,
+    "overflowX": -15,
+    "height": 1553,
+    "greenButtons": 1
+  },
+  {
+    "id": "error",
+    "shot": "error-390x844.png",
+    "state": "ready",
+    "ms": 3157,
+    "shifts": [],
+    "cls": 0,
+    "overflowX": -15,
+    "height": 2266,
+    "greenButtons": 1
+  },
+  {
+    "id": "fraud-desk",
+    "shot": "fraud-desk-1280x800.png",
+    "state": "ready",
+    "ms": 3481,
+    "shifts": [
+      {
+        "t": 501,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 692,
+        "value": 0.0024,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Sneak in an ineligible invoiceATTEMPT:Sneak inSigning…",
+            "from": {
+              "y": 423,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 451,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Register the same invoice number twiceATTEMPT:RegisterSignin",
+            "from": {
+              "y": 484,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 512,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Record refused transactions on-chain.",
+            "from": {
+              "y": 545,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 573,
+              "h": 33,
+              "w": 310
+            }
+          },
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:05:30",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      },
+      {
+        "t": 1779,
+        "value": 0.0012,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Sneak in an ineligible invoiceATTEMPT:Sneak inSigning…",
+            "from": {
+              "y": 451,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 423,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Register the same invoice number twiceATTEMPT:RegisterSignin",
+            "from": {
+              "y": 512,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 484,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Record refused transactions on-chain.",
+            "from": {
+              "y": 573,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 545,
+              "h": 33,
+              "w": 310
+            }
+          },
+          {
+            "el": "p[data-testid=attempt-count].text-label.text-ink-muted",
+            "text": "1 attempt",
+            "from": {
+              "y": 182,
+              "h": 18,
+              "w": 65
+            },
+            "to": {
+              "y": 182,
+              "h": 18,
+              "w": 59
+            }
+          }
+        ]
+      },
+      {
+        "t": 1822,
+        "value": 0.0012,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Sneak in an ineligible invoiceATTEMPT:Sneak inSigning…",
+            "from": {
+              "y": 423,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 450,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Register the same invoice number twiceATTEMPT:RegisterSignin",
+            "from": {
+              "y": 484,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 511,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Record refused transactions on-chain.",
+            "from": {
+              "y": 545,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 572,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      },
+      {
+        "t": 1840,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Sneak in an ineligible invoiceATTEMPT:Sneak inSigning…",
+            "from": {
+              "y": 450,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 473,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Register the same invoice number twiceATTEMPT:RegisterSignin",
+            "from": {
+              "y": 511,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 534,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Record refused transactions on-chain.",
+            "from": {
+              "y": 572,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 595,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      },
+      {
+        "t": 1867,
+        "value": 0.0005,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Sneak in an ineligible invoiceATTEMPT:Sneak inSigning…",
+            "from": {
+              "y": 473,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 486,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Register the same invoice number twiceATTEMPT:RegisterSignin",
+            "from": {
+              "y": 534,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 547,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Record refused transactions on-chain.",
+            "from": {
+              "y": 595,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 608,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      },
+      {
+        "t": 1874,
+        "value": 0.0003,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Sneak in an ineligible invoiceATTEMPT:Sneak inSigning…",
+            "from": {
+              "y": 486,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 493,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Register the same invoice number twiceATTEMPT:RegisterSignin",
+            "from": {
+              "y": 547,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 554,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Record refused transactions on-chain.",
+            "from": {
+              "y": 608,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 615,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      },
+      {
+        "t": 1889,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Sneak in an ineligible invoiceATTEMPT:Sneak inSigning…",
+            "from": {
+              "y": 493,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 498,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Register the same invoice number twiceATTEMPT:RegisterSignin",
+            "from": {
+              "y": 554,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 559,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Record refused transactions on-chain.",
+            "from": {
+              "y": 615,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 620,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0069,
+    "overflowX": -15,
+    "height": 1800,
+    "greenButtons": 0
+  },
+  {
+    "id": "fraud-desk",
+    "shot": "fraud-desk-1440x900-tr.png",
+    "state": "ready",
+    "ms": 3506,
+    "shifts": [
+      {
+        "t": 521,
+        "value": 0.0008,
+        "sources": [
+          {
+            "el": "div.contents.lg:col-start-3.lg:row-start-1.lg:flex",
+            "text": "—EN|TRBaştan başlaİmzalanıyor…Yeni bir demo başlatılsın mı?B",
+            "from": {
+              "y": 14,
+              "h": 44,
+              "w": 458
+            },
+            "to": {
+              "y": 14,
+              "h": 44,
+              "w": 477
+            }
+          },
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo kümesi · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            }
+          },
+          {
+            "el": "li",
+            "text": "Denetim",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 33
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 51
+            }
+          },
+          {
+            "el": "li",
+            "text": "Tur",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 38
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 20
+            }
+          }
+        ]
+      },
+      {
+        "t": 709,
+        "value": 0.0019,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Uygun olmayan faturayı kullanmayı deneDENEME:Faturayı kullan",
+            "from": {
+              "y": 451,
+              "h": 81,
+              "w": 310
+            },
+            "to": {
+              "y": 479,
+              "h": 81,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Aynı fatura numarasını iki kez kaydetDENEME:Kaydetİmzalanıyo",
+            "from": {
+              "y": 532,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 560,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Reddedilen işlemleri zincire kaydet.",
+            "from": {
+              "y": 593,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 621,
+              "h": 33,
+              "w": 310
+            }
+          },
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:05:30",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      },
+      {
+        "t": 1796,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Uygun olmayan faturayı kullanmayı deneDENEME:Faturayı kullan",
+            "from": {
+              "y": 479,
+              "h": 81,
+              "w": 310
+            },
+            "to": {
+              "y": 451,
+              "h": 81,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Aynı fatura numarasını iki kez kaydetDENEME:Kaydetİmzalanıyo",
+            "from": {
+              "y": 560,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 532,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Reddedilen işlemleri zincire kaydet.",
+            "from": {
+              "y": 621,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 593,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      },
+      {
+        "t": 1834,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Uygun olmayan faturayı kullanmayı deneDENEME:Faturayı kullan",
+            "from": {
+              "y": 451,
+              "h": 81,
+              "w": 310
+            },
+            "to": {
+              "y": 478,
+              "h": 81,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Aynı fatura numarasını iki kez kaydetDENEME:Kaydetİmzalanıyo",
+            "from": {
+              "y": 532,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 559,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Reddedilen işlemleri zincire kaydet.",
+            "from": {
+              "y": 593,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 620,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      },
+      {
+        "t": 1844,
+        "value": 0.0007,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Uygun olmayan faturayı kullanmayı deneDENEME:Faturayı kullan",
+            "from": {
+              "y": 478,
+              "h": 81,
+              "w": 310
+            },
+            "to": {
+              "y": 501,
+              "h": 81,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Aynı fatura numarasını iki kez kaydetDENEME:Kaydetİmzalanıyo",
+            "from": {
+              "y": 559,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 582,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Reddedilen işlemleri zincire kaydet.",
+            "from": {
+              "y": 620,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 643,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      },
+      {
+        "t": 1858,
+        "value": 0.0004,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Uygun olmayan faturayı kullanmayı deneDENEME:Faturayı kullan",
+            "from": {
+              "y": 501,
+              "h": 81,
+              "w": 310
+            },
+            "to": {
+              "y": 514,
+              "h": 81,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Aynı fatura numarasını iki kez kaydetDENEME:Kaydetİmzalanıyo",
+            "from": {
+              "y": 582,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 595,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Reddedilen işlemleri zincire kaydet.",
+            "from": {
+              "y": 643,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 656,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      },
+      {
+        "t": 1878,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Uygun olmayan faturayı kullanmayı deneDENEME:Faturayı kullan",
+            "from": {
+              "y": 514,
+              "h": 81,
+              "w": 310
+            },
+            "to": {
+              "y": 521,
+              "h": 81,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Aynı fatura numarasını iki kez kaydetDENEME:Kaydetİmzalanıyo",
+            "from": {
+              "y": 595,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 602,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Reddedilen işlemleri zincire kaydet.",
+            "from": {
+              "y": 656,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 663,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      },
+      {
+        "t": 1891,
+        "value": 0.0001,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Uygun olmayan faturayı kullanmayı deneDENEME:Faturayı kullan",
+            "from": {
+              "y": 521,
+              "h": 81,
+              "w": 310
+            },
+            "to": {
+              "y": 526,
+              "h": 81,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Aynı fatura numarasını iki kez kaydetDENEME:Kaydetİmzalanıyo",
+            "from": {
+              "y": 602,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 607,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Reddedilen işlemleri zincire kaydet.",
+            "from": {
+              "y": 663,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 668,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0059,
+    "overflowX": -15,
+    "height": 1800,
+    "greenButtons": 0
+  },
+  {
+    "id": "fraud-desk",
+    "shot": "fraud-desk-1440x900.png",
+    "state": "ready",
+    "ms": 3485,
+    "shifts": [
+      {
+        "t": 486,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 677,
+        "value": 0.0017,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Sneak in an ineligible invoiceATTEMPT:Sneak inSigning…",
+            "from": {
+              "y": 423,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 451,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Register the same invoice number twiceATTEMPT:RegisterSignin",
+            "from": {
+              "y": 484,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 512,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Record refused transactions on-chain.",
+            "from": {
+              "y": 545,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 573,
+              "h": 33,
+              "w": 310
+            }
+          },
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:05:30",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      },
+      {
+        "t": 1763,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Sneak in an ineligible invoiceATTEMPT:Sneak inSigning…",
+            "from": {
+              "y": 451,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 423,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Register the same invoice number twiceATTEMPT:RegisterSignin",
+            "from": {
+              "y": 512,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 484,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Record refused transactions on-chain.",
+            "from": {
+              "y": 573,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 545,
+              "h": 33,
+              "w": 310
+            }
+          },
+          {
+            "el": "p[data-testid=attempt-count].text-label.text-ink-muted",
+            "text": "1 attempt",
+            "from": {
+              "y": 182,
+              "h": 18,
+              "w": 65
+            },
+            "to": {
+              "y": 182,
+              "h": 18,
+              "w": 59
+            }
+          }
+        ]
+      },
+      {
+        "t": 1793,
+        "value": 0.0008,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Sneak in an ineligible invoiceATTEMPT:Sneak inSigning…",
+            "from": {
+              "y": 423,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 450,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Register the same invoice number twiceATTEMPT:RegisterSignin",
+            "from": {
+              "y": 484,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 511,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Record refused transactions on-chain.",
+            "from": {
+              "y": 545,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 572,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      },
+      {
+        "t": 1810,
+        "value": 0.0007,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Sneak in an ineligible invoiceATTEMPT:Sneak inSigning…",
+            "from": {
+              "y": 450,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 473,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Register the same invoice number twiceATTEMPT:RegisterSignin",
+            "from": {
+              "y": 511,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 534,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Record refused transactions on-chain.",
+            "from": {
+              "y": 572,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 595,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      },
+      {
+        "t": 1845,
+        "value": 0.0006,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Sneak in an ineligible invoiceATTEMPT:Sneak inSigning…",
+            "from": {
+              "y": 473,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 493,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Register the same invoice number twiceATTEMPT:RegisterSignin",
+            "from": {
+              "y": 534,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 554,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Record refused transactions on-chain.",
+            "from": {
+              "y": 595,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 615,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      },
+      {
+        "t": 1860,
+        "value": 0.0001,
+        "sources": [
+          {
+            "el": "li[data-testid=attack-ineligible].border-t.border-rule.px-1.py-2.5",
+            "text": "Sneak in an ineligible invoiceATTEMPT:Sneak inSigning…",
+            "from": {
+              "y": 493,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 498,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "li[data-testid=attack-duplicate].border-t.border-rule.px-1.py-2.5",
+            "text": "Register the same invoice number twiceATTEMPT:RegisterSignin",
+            "from": {
+              "y": 554,
+              "h": 61,
+              "w": 310
+            },
+            "to": {
+              "y": 559,
+              "h": 61,
+              "w": 310
+            }
+          },
+          {
+            "el": "label.flex.items-start.gap-2.border-t",
+            "text": "Record refused transactions on-chain.",
+            "from": {
+              "y": 615,
+              "h": 33,
+              "w": 310
+            },
+            "to": {
+              "y": 620,
+              "h": 33,
+              "w": 310
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.005,
+    "overflowX": -15,
+    "height": 1800,
+    "greenButtons": 0
+  },
+  {
+    "id": "fraud-desk",
+    "shot": "fraud-desk-390x844.png",
+    "state": "ready",
+    "ms": 3386,
+    "shifts": [
+      {
+        "t": 500,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            },
+            "to": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            }
+          }
+        ]
+      },
+      {
+        "t": 655,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "span.col-start-2.row-start-1.justify-self-end.lg:w-[8ch]",
+            "text": "10:05:30",
+            "from": {
+              "y": 17,
+              "h": 18,
+              "w": 8
+            },
+            "to": {
+              "y": 17,
+              "h": 18,
+              "w": 63
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0011,
+    "overflowX": -15,
+    "height": 2670,
+    "greenButtons": 0
+  },
+  {
+    "id": "loading",
+    "shot": "loading-1280x800.png",
+    "state": "ready",
+    "ms": 3126,
+    "shifts": [
+      {
+        "t": 458,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0002,
+    "overflowX": -15,
+    "height": 1072,
+    "greenButtons": 0
+  },
+  {
+    "id": "loading",
+    "shot": "loading-1440x900-tr.png",
+    "state": "ready",
+    "ms": 3173,
+    "shifts": [
+      {
+        "t": 489,
+        "value": 0.0008,
+        "sources": [
+          {
+            "el": "div.contents.lg:col-start-3.lg:row-start-1.lg:flex",
+            "text": "—EN|TRBaştan başlaİmzalanıyor…Yeni bir demo başlatılsın mı?B",
+            "from": {
+              "y": 14,
+              "h": 44,
+              "w": 458
+            },
+            "to": {
+              "y": 14,
+              "h": 44,
+              "w": 477
+            }
+          },
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo kümesi · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            }
+          },
+          {
+            "el": "li",
+            "text": "Denetim",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 33
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 51
+            }
+          },
+          {
+            "el": "li",
+            "text": "Tur",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 38
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 20
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0008,
+    "overflowX": -15,
+    "height": 1082,
+    "greenButtons": 0
+  },
+  {
+    "id": "loading",
+    "shot": "loading-1440x900.png",
+    "state": "ready",
+    "ms": 3144,
+    "shifts": [
+      {
+        "t": 455,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0002,
+    "overflowX": -15,
+    "height": 1082,
+    "greenButtons": 0
+  },
+  {
+    "id": "loading",
+    "shot": "loading-390x844.png",
+    "state": "ready",
+    "ms": 3056,
+    "shifts": [
+      {
+        "t": 461,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            },
+            "to": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0009,
+    "overflowX": -15,
+    "height": 2151,
+    "greenButtons": 0
+  },
+  {
+    "id": "round-1-closing",
+    "shot": "round-1-closing-1280x800.png",
+    "state": "ready",
+    "ms": 7113,
+    "shifts": [
+      {
+        "t": 503,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 691,
+        "value": 0.0001,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:00:30",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      },
+      {
+        "t": 720,
+        "value": 0.0003,
+        "sources": [
+          {
+            "el": "li.shrink-0.border-b-2.pb-2.lg:border-b-0",
+            "text": "IV.Settle(current)",
+            "from": {
+              "y": 376,
+              "h": 48,
+              "w": 176
+            },
+            "to": {
+              "y": 396,
+              "h": 48,
+              "w": 176
+            }
+          },
+          {
+            "el": "li.shrink-0.border-b-2.pb-2.lg:border-b-0",
+            "text": "V.Claim(upcoming)",
+            "from": {
+              "y": 424,
+              "h": 48,
+              "w": 176
+            },
+            "to": {
+              "y": 444,
+              "h": 48,
+              "w": 176
+            }
+          }
+        ]
+      },
+      {
+        "t": 1841,
+        "value": 0.0008,
+        "sources": [
+          {
+            "el": "li.shrink-0.border-b-2.pb-2.lg:border-b-0",
+            "text": "V.Claim(current)",
+            "from": {
+              "y": 444,
+              "h": 48,
+              "w": 176
+            },
+            "to": {
+              "y": 482,
+              "h": 48,
+              "w": 176
+            }
+          },
+          {
+            "el": "button.relative.inline-flex.items-center.justify-center",
+            "text": "Claim for all membersSigning…",
+            "from": {
+              "y": 152,
+              "h": 60,
+              "w": 228
+            },
+            "to": {
+              "y": 152,
+              "h": 60,
+              "w": 211
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0014,
+    "overflowX": -15,
+    "height": 2634,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-1-closing",
+    "shot": "round-1-closing-1440x900-tr.png",
+    "state": "ready",
+    "ms": 7047,
+    "shifts": [
+      {
+        "t": 439,
+        "value": 0.0008,
+        "sources": [
+          {
+            "el": "div.contents.lg:col-start-3.lg:row-start-1.lg:flex",
+            "text": "—EN|TRBaştan başlaİmzalanıyor…Yeni bir demo başlatılsın mı?B",
+            "from": {
+              "y": 14,
+              "h": 44,
+              "w": 458
+            },
+            "to": {
+              "y": 14,
+              "h": 44,
+              "w": 477
+            }
+          },
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo kümesi · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            }
+          },
+          {
+            "el": "li",
+            "text": "Denetim",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 33
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 51
+            }
+          },
+          {
+            "el": "li",
+            "text": "Tur",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 38
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 20
+            }
+          }
+        ]
+      },
+      {
+        "t": 590,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:00:30",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      },
+      {
+        "t": 652,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "li.shrink-0.border-b-2.pb-2.lg:border-b-0",
+            "text": "IV.Mahsup et(sürüyor)",
+            "from": {
+              "y": 376,
+              "h": 48,
+              "w": 176
+            },
+            "to": {
+              "y": 396,
+              "h": 48,
+              "w": 176
+            }
+          },
+          {
+            "el": "li.shrink-0.border-b-2.pb-2.lg:border-b-0",
+            "text": "V.Çek(bekliyor)",
+            "from": {
+              "y": 424,
+              "h": 48,
+              "w": 176
+            },
+            "to": {
+              "y": 444,
+              "h": 48,
+              "w": 176
+            }
+          }
+        ]
+      },
+      {
+        "t": 1773,
+        "value": 0.0006,
+        "sources": [
+          {
+            "el": "li.shrink-0.border-b-2.pb-2.lg:border-b-0",
+            "text": "V.Çek(sürüyor)",
+            "from": {
+              "y": 444,
+              "h": 48,
+              "w": 176
+            },
+            "to": {
+              "y": 482,
+              "h": 48,
+              "w": 176
+            }
+          },
+          {
+            "el": "button.relative.inline-flex.items-center.justify-center",
+            "text": "Tüm üyeler adına çekİmzalanıyor…",
+            "from": {
+              "y": 152,
+              "h": 60,
+              "w": 218
+            },
+            "to": {
+              "y": 152,
+              "h": 60,
+              "w": 206
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0016,
+    "overflowX": -15,
+    "height": 2614,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-1-closing",
+    "shot": "round-1-closing-1440x900.png",
+    "state": "ready",
+    "ms": 7100,
+    "shifts": [
+      {
+        "t": 497,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 681,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:00:30",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      },
+      {
+        "t": 710,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "li.shrink-0.border-b-2.pb-2.lg:border-b-0",
+            "text": "IV.Settle(current)",
+            "from": {
+              "y": 376,
+              "h": 48,
+              "w": 176
+            },
+            "to": {
+              "y": 396,
+              "h": 48,
+              "w": 176
+            }
+          },
+          {
+            "el": "li.shrink-0.border-b-2.pb-2.lg:border-b-0",
+            "text": "V.Claim(upcoming)",
+            "from": {
+              "y": 424,
+              "h": 48,
+              "w": 176
+            },
+            "to": {
+              "y": 444,
+              "h": 48,
+              "w": 176
+            }
+          }
+        ]
+      },
+      {
+        "t": 1827,
+        "value": 0.0006,
+        "sources": [
+          {
+            "el": "li.shrink-0.border-b-2.pb-2.lg:border-b-0",
+            "text": "V.Claim(current)",
+            "from": {
+              "y": 444,
+              "h": 48,
+              "w": 176
+            },
+            "to": {
+              "y": 482,
+              "h": 48,
+              "w": 176
+            }
+          },
+          {
+            "el": "button.relative.inline-flex.items-center.justify-center",
+            "text": "Claim for all membersSigning…",
+            "from": {
+              "y": 152,
+              "h": 60,
+              "w": 228
+            },
+            "to": {
+              "y": 152,
+              "h": 60,
+              "w": 211
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.001,
+    "overflowX": -15,
+    "height": 2634,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-1-closing",
+    "shot": "round-1-closing-390x844.png",
+    "state": "ready",
+    "ms": 6972,
+    "shifts": [
+      {
+        "t": 534,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            },
+            "to": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            }
+          }
+        ]
+      },
+      {
+        "t": 719,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "span.col-start-2.row-start-1.justify-self-end.lg:w-[8ch]",
+            "text": "10:00:30",
+            "from": {
+              "y": 17,
+              "h": 18,
+              "w": 8
+            },
+            "to": {
+              "y": 17,
+              "h": 18,
+              "w": 63
+            }
+          }
+        ]
+      },
+      {
+        "t": 1858,
+        "value": 0.0089,
+        "sources": [
+          {
+            "el": "button.relative.inline-flex.items-center.justify-center",
+            "text": "Claim for all membersSigning…",
+            "from": {
+              "y": 422,
+              "h": 60,
+              "w": 228
+            },
+            "to": {
+              "y": 422,
+              "h": 60,
+              "w": 211
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.01,
+    "overflowX": -15,
+    "height": 3555,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-1-settled",
+    "shot": "round-1-settled-1280x800.png",
+    "state": "ready",
+    "ms": 2496,
+    "shifts": [
+      {
+        "t": 452,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 619,
+        "value": 0.0001,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:00:39",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0003,
+    "overflowX": -15,
+    "height": 2634,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-1-settled",
+    "shot": "round-1-settled-1440x900-tr.png",
+    "state": "ready",
+    "ms": 2556,
+    "shifts": [
+      {
+        "t": 488,
+        "value": 0.0008,
+        "sources": [
+          {
+            "el": "div.contents.lg:col-start-3.lg:row-start-1.lg:flex",
+            "text": "—EN|TRBaştan başlaİmzalanıyor…Yeni bir demo başlatılsın mı?B",
+            "from": {
+              "y": 14,
+              "h": 44,
+              "w": 458
+            },
+            "to": {
+              "y": 14,
+              "h": 44,
+              "w": 477
+            }
+          },
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo kümesi · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            }
+          },
+          {
+            "el": "li",
+            "text": "Denetim",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 33
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 51
+            }
+          },
+          {
+            "el": "li",
+            "text": "Tur",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 38
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 20
+            }
+          }
+        ]
+      },
+      {
+        "t": 659,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:00:39",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0008,
+    "overflowX": -15,
+    "height": 2614,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-1-settled",
+    "shot": "round-1-settled-1440x900.png",
+    "state": "ready",
+    "ms": 2500,
+    "shifts": [
+      {
+        "t": 425,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 590,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:00:39",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0002,
+    "overflowX": -15,
+    "height": 2634,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-1-settled",
+    "shot": "round-1-settled-390x844.png",
+    "state": "ready",
+    "ms": 2388,
+    "shifts": [
+      {
+        "t": 463,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            },
+            "to": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            }
+          }
+        ]
+      },
+      {
+        "t": 616,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "span.col-start-2.row-start-1.justify-self-end.lg:w-[8ch]",
+            "text": "10:00:39",
+            "from": {
+              "y": 17,
+              "h": 18,
+              "w": 8
+            },
+            "to": {
+              "y": 17,
+              "h": 18,
+              "w": 62
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0011,
+    "overflowX": -15,
+    "height": 3555,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-2-budgets",
+    "shot": "round-2-budgets-1280x800.png",
+    "state": "ready",
+    "ms": 2316,
+    "shifts": [
+      {
+        "t": 457,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 618,
+        "value": 0.0001,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:05:08",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0003,
+    "overflowX": -15,
+    "height": 1800,
+    "greenButtons": 0
+  },
+  {
+    "id": "round-2-budgets",
+    "shot": "round-2-budgets-1440x900-tr.png",
+    "state": "ready",
+    "ms": 2391,
+    "shifts": [
+      {
+        "t": 504,
+        "value": 0.0008,
+        "sources": [
+          {
+            "el": "div.contents.lg:col-start-3.lg:row-start-1.lg:flex",
+            "text": "—EN|TRBaştan başlaİmzalanıyor…Yeni bir demo başlatılsın mı?B",
+            "from": {
+              "y": 14,
+              "h": 44,
+              "w": 458
+            },
+            "to": {
+              "y": 14,
+              "h": 44,
+              "w": 477
+            }
+          },
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo kümesi · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            }
+          },
+          {
+            "el": "li",
+            "text": "Denetim",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 33
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 51
+            }
+          },
+          {
+            "el": "li",
+            "text": "Tur",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 38
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 20
+            }
+          }
+        ]
+      },
+      {
+        "t": 660,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:05:08",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0008,
+    "overflowX": -15,
+    "height": 1800,
+    "greenButtons": 0
+  },
+  {
+    "id": "round-2-budgets",
+    "shot": "round-2-budgets-1440x900.png",
+    "state": "ready",
+    "ms": 2369,
+    "shifts": [
+      {
+        "t": 487,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 650,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:05:08",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0002,
+    "overflowX": -15,
+    "height": 1800,
+    "greenButtons": 0
+  },
+  {
+    "id": "round-2-budgets",
+    "shot": "round-2-budgets-390x844.png",
+    "state": "ready",
+    "ms": 2212,
+    "shifts": [
+      {
+        "t": 446,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            },
+            "to": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            }
+          }
+        ]
+      },
+      {
+        "t": 586,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "span.col-start-2.row-start-1.justify-self-end.lg:w-[8ch]",
+            "text": "10:05:08",
+            "from": {
+              "y": 17,
+              "h": 18,
+              "w": 8
+            },
+            "to": {
+              "y": 17,
+              "h": 18,
+              "w": 63
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0011,
+    "overflowX": -15,
+    "height": 2568,
+    "greenButtons": 0
+  },
+  {
+    "id": "round-2-settled",
+    "shot": "round-2-settled-1280x800.png",
+    "state": "ready",
+    "ms": 2527,
+    "shifts": [
+      {
+        "t": 475,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 640,
+        "value": 0.0001,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:05:39",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0003,
+    "overflowX": -15,
+    "height": 2634,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-2-settled",
+    "shot": "round-2-settled-1440x900-tr.png",
+    "state": "ready",
+    "ms": 2582,
+    "shifts": [
+      {
+        "t": 522,
+        "value": 0.0008,
+        "sources": [
+          {
+            "el": "div.contents.lg:col-start-3.lg:row-start-1.lg:flex",
+            "text": "—EN|TRBaştan başlaİmzalanıyor…Yeni bir demo başlatılsın mı?B",
+            "from": {
+              "y": 14,
+              "h": 44,
+              "w": 458
+            },
+            "to": {
+              "y": 14,
+              "h": 44,
+              "w": 477
+            }
+          },
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo kümesi · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            }
+          },
+          {
+            "el": "li",
+            "text": "Denetim",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 33
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 51
+            }
+          },
+          {
+            "el": "li",
+            "text": "Tur",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 38
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 20
+            }
+          }
+        ]
+      },
+      {
+        "t": 694,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:05:39",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0008,
+    "overflowX": -15,
+    "height": 2614,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-2-settled",
+    "shot": "round-2-settled-1440x900.png",
+    "state": "ready",
+    "ms": 2558,
+    "shifts": [
+      {
+        "t": 480,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 651,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:05:39",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0002,
+    "overflowX": -15,
+    "height": 2634,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-2-settled",
+    "shot": "round-2-settled-390x844.png",
+    "state": "ready",
+    "ms": 2377,
+    "shifts": [
+      {
+        "t": 486,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            },
+            "to": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            }
+          }
+        ]
+      },
+      {
+        "t": 649,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "span.col-start-2.row-start-1.justify-self-end.lg:w-[8ch]",
+            "text": "10:05:39",
+            "from": {
+              "y": 17,
+              "h": 18,
+              "w": 8
+            },
+            "to": {
+              "y": 17,
+              "h": 18,
+              "w": 62
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0011,
+    "overflowX": -15,
+    "height": 3598,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-2-slider",
+    "shot": "round-2-slider-1280x800.png",
+    "state": "ready",
+    "ms": 2649,
+    "shifts": [
+      {
+        "t": 500,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 681,
+        "value": 0.0001,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:05:39",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      },
+      {
+        "t": 845,
+        "value": 0.0008,
+        "sources": [
+          {
+            "el": "p.mt-1.text-small.text-ink-muted",
+            "text": "Every member brings 30% of what it owes. Calculated on the d",
+            "from": {
+              "y": 384,
+              "h": 38,
+              "w": 546
+            },
+            "to": {
+              "y": 384,
+              "h": 38,
+              "w": 547
+            }
+          },
+          {
+            "el": "dd.min-h-5.text-small.tabular-nums.text-ink-muted",
+            "text": "of €49,800 brought in",
+            "from": {
+              "y": 594,
+              "h": 18,
+              "w": 423
+            },
+            "to": {
+              "y": 594,
+              "h": 18,
+              "w": 423
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0011,
+    "overflowX": -15,
+    "height": 2634,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-2-slider",
+    "shot": "round-2-slider-1440x900-tr.png",
+    "state": "ready",
+    "ms": 2653,
+    "shifts": [
+      {
+        "t": 508,
+        "value": 0.0008,
+        "sources": [
+          {
+            "el": "div.contents.lg:col-start-3.lg:row-start-1.lg:flex",
+            "text": "—EN|TRBaştan başlaİmzalanıyor…Yeni bir demo başlatılsın mı?B",
+            "from": {
+              "y": 14,
+              "h": 44,
+              "w": 458
+            },
+            "to": {
+              "y": 14,
+              "h": 44,
+              "w": 477
+            }
+          },
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo kümesi · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            }
+          },
+          {
+            "el": "li",
+            "text": "Denetim",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 33
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 51
+            }
+          },
+          {
+            "el": "li",
+            "text": "Tur",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 38
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 20
+            }
+          }
+        ]
+      },
+      {
+        "t": 680,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:05:39",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      },
+      {
+        "t": 854,
+        "value": 0.0006,
+        "sources": [
+          {
+            "el": "p.mt-1.text-small.text-ink-muted",
+            "text": "Her üyenin yatırdığı pay 30% kalan borcu üzerinden. Tur açıl",
+            "from": {
+              "y": 484,
+              "h": 38,
+              "w": 553
+            },
+            "to": {
+              "y": 484,
+              "h": 38,
+              "w": 553
+            }
+          },
+          {
+            "el": "dd.min-h-5.text-small.tabular-nums.text-ink-muted",
+            "text": "/ €49,800 yatırıldı",
+            "from": {
+              "y": 694,
+              "h": 18,
+              "w": 423
+            },
+            "to": {
+              "y": 694,
+              "h": 18,
+              "w": 423
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0014,
+    "overflowX": -15,
+    "height": 2614,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-2-slider",
+    "shot": "round-2-slider-1440x900.png",
+    "state": "ready",
+    "ms": 2643,
+    "shifts": [
+      {
+        "t": 481,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 649,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "10:05:39",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      },
+      {
+        "t": 823,
+        "value": 0.0006,
+        "sources": [
+          {
+            "el": "p.mt-1.text-small.text-ink-muted",
+            "text": "Every member brings 30% of what it owes. Calculated on the d",
+            "from": {
+              "y": 484,
+              "h": 38,
+              "w": 546
+            },
+            "to": {
+              "y": 484,
+              "h": 38,
+              "w": 547
+            }
+          },
+          {
+            "el": "dd.min-h-5.text-small.tabular-nums.text-ink-muted",
+            "text": "of €49,800 brought in",
+            "from": {
+              "y": 694,
+              "h": 18,
+              "w": 423
+            },
+            "to": {
+              "y": 694,
+              "h": 18,
+              "w": 423
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0008,
+    "overflowX": -15,
+    "height": 2634,
+    "greenButtons": 1
+  },
+  {
+    "id": "round-2-slider",
+    "shot": "round-2-slider-390x844.png",
+    "state": "ready",
+    "ms": 2455,
+    "shifts": [
+      {
+        "t": 481,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            },
+            "to": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            }
+          }
+        ]
+      },
+      {
+        "t": 644,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "span.col-start-2.row-start-1.justify-self-end.lg:w-[8ch]",
+            "text": "10:05:39",
+            "from": {
+              "y": 17,
+              "h": 18,
+              "w": 8
+            },
+            "to": {
+              "y": 17,
+              "h": 18,
+              "w": 62
+            }
+          }
+        ]
+      },
+      {
+        "t": 830,
+        "value": 0.0015,
+        "sources": [
+          {
+            "el": "p.mt-1.text-small.text-ink-muted",
+            "text": "Every member brings 30% of what it owes. Calculated on the d",
+            "from": {
+              "y": 277,
+              "h": 18,
+              "w": 301
+            },
+            "to": {
+              "y": 277,
+              "h": 18,
+              "w": 301
+            }
+          },
+          {
+            "el": "dd.min-h-5.text-small.tabular-nums.text-ink-muted",
+            "text": "of €49,800 brought in",
+            "from": {
+              "y": 663,
+              "h": 18,
+              "w": 301
+            },
+            "to": {
+              "y": 663,
+              "h": 18,
+              "w": 301
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0026,
+    "overflowX": -15,
+    "height": 3598,
+    "greenButtons": 1
+  },
+  {
+    "id": "start-over",
+    "shot": "start-over-1280x800.png",
+    "state": "ready",
+    "ms": 2437,
+    "shifts": [
+      {
+        "t": 525,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 690,
+        "value": 0.0001,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "09:59:55",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0003,
+    "overflowX": -15,
+    "height": 2271,
+    "greenButtons": 1
+  },
+  {
+    "id": "start-over",
+    "shot": "start-over-1440x900-tr.png",
+    "state": "ready",
+    "ms": 2485,
+    "shifts": [
+      {
+        "t": 507,
+        "value": 0.0008,
+        "sources": [
+          {
+            "el": "div.contents.lg:col-start-3.lg:row-start-1.lg:flex",
+            "text": "—EN|TRBaştan başlaİmzalanıyor…Yeni bir demo başlatılsın mı?B",
+            "from": {
+              "y": 14,
+              "h": 44,
+              "w": 458
+            },
+            "to": {
+              "y": 14,
+              "h": 44,
+              "w": 477
+            }
+          },
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo kümesi · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            }
+          },
+          {
+            "el": "li",
+            "text": "Denetim",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 33
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 51
+            }
+          },
+          {
+            "el": "li",
+            "text": "Tur",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 38
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 20
+            }
+          }
+        ]
+      },
+      {
+        "t": 691,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "09:59:55",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0008,
+    "overflowX": -15,
+    "height": 2281,
+    "greenButtons": 1
+  },
+  {
+    "id": "start-over",
+    "shot": "start-over-1440x900.png",
+    "state": "ready",
+    "ms": 2496,
+    "shifts": [
+      {
+        "t": 544,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 546
+            }
+          }
+        ]
+      },
+      {
+        "t": 730,
+        "value": 0,
+        "sources": [
+          {
+            "el": "time.block.whitespace-nowrap.font-mono.text-mono-small",
+            "text": "09:59:55",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 77
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0002,
+    "overflowX": -15,
+    "height": 2281,
+    "greenButtons": 1
+  },
+  {
+    "id": "start-over",
+    "shot": "start-over-390x844.png",
+    "state": "ready",
+    "ms": 2273,
+    "shifts": [
+      {
+        "t": 479,
+        "value": 0.0009,
+        "sources": [
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Demo cluster · 467C…txYA · devnet",
+            "from": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            },
+            "to": {
+              "y": 69,
+              "h": 17,
+              "w": 211
+            }
+          }
+        ]
+      },
+      {
+        "t": 643,
+        "value": 0.0002,
+        "sources": [
+          {
+            "el": "span.col-start-2.row-start-1.justify-self-end.lg:w-[8ch]",
+            "text": "09:59:55",
+            "from": {
+              "y": 17,
+              "h": 18,
+              "w": 8
+            },
+            "to": {
+              "y": 17,
+              "h": 18,
+              "w": 62
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0011,
+    "overflowX": -15,
+    "height": 3690,
+    "greenButtons": 1
+  },
+  {
+    "id": "welcome",
+    "shot": "welcome-1280x800.png",
+    "state": "ready",
+    "ms": 2235,
+    "shifts": [],
+    "cls": 0,
+    "overflowX": -15,
+    "height": 903,
+    "greenButtons": 1
+  },
+  {
+    "id": "welcome",
+    "shot": "welcome-1440x900-tr.png",
+    "state": "ready",
+    "ms": 2280,
+    "shifts": [
+      {
+        "t": 505,
+        "value": 0.0005,
+        "sources": [
+          {
+            "el": "div.contents.lg:col-start-3.lg:row-start-1.lg:flex",
+            "text": "EN|TRSolana'da doğrulandı",
+            "from": {
+              "y": 14,
+              "h": 44,
+              "w": 458
+            },
+            "to": {
+              "y": 14,
+              "h": 44,
+              "w": 477
+            }
+          },
+          {
+            "el": "p.col-span-2.col-start-1.row-start-2.truncate",
+            "text": "Açık küme yok · devnet",
+            "from": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            },
+            "to": {
+              "y": 27,
+              "h": 17,
+              "w": 527
+            }
+          },
+          {
+            "el": "li",
+            "text": "Denetim",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 33
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 51
+            }
+          },
+          {
+            "el": "li",
+            "text": "Tur",
+            "from": {
+              "y": 97,
+              "h": 27,
+              "w": 38
+            },
+            "to": {
+              "y": 97,
+              "h": 27,
+              "w": 20
+            }
+          }
+        ]
+      }
+    ],
+    "cls": 0.0005,
+    "overflowX": -15,
+    "height": 905,
+    "greenButtons": 1
+  },
+  {
+    "id": "welcome",
+    "shot": "welcome-1440x900.png",
+    "state": "ready",
+    "ms": 2277,
+    "shifts": [],
+    "cls": 0,
+    "overflowX": -15,
+    "height": 905,
+    "greenButtons": 1
+  },
+  {
+    "id": "welcome",
+    "shot": "welcome-390x844.png",
+    "state": "ready",
+    "ms": 2189,
+    "shifts": [],
+    "cls": 0,
+    "overflowX": -15,
+    "height": 1583,
+    "greenButtons": 1
+  }
+]
