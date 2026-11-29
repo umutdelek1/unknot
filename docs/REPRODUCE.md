@@ -48,6 +48,24 @@ set -a; . <that env file>; set +a; pnpm --filter @unknot/app build && pnpm --fil
 pnpm --filter @unknot/app chain:down
 ```
 
+## Deployed program and verifiable build
+
+Submission check (2026-11-29): the program bytes in the devnet ProgramData account of
+`EKint63YteFp17EZtBtJSTK7kjcAEGKvyE9haJVQri6k` hash to `399eefdafaee5c3a5b6852266b3cf4fb74143c2d1835ae88c6f601a3749030be`,
+the sha256 of the local `anchor build`. Method and slot: [`devnet-run.md`](devnet-run.md#submission-check-of-the-deployed-program-2026-11-29).
+
+That read of the chain was the check for the submission. The `solana-verify` verifiable build (Docker) was not run in
+the environment where the submission was prepared: `solana-verify` is not installed there and no Docker daemon is
+running. To run it on a machine with both:
+
+```bash
+solana-verify build --library-name unknot
+solana-verify get-executable-hash target/deploy/unknot.so
+solana-verify get-program-hash -u https://api.devnet.solana.com EKint63YteFp17EZtBtJSTK7kjcAEGKvyE9haJVQri6k
+```
+
+The Docker build pins its own toolchain image, so its `.so` can differ from the local `anchor build` above.
+
 ## CI
 
 Every push runs `.github/workflows/ci.yml` (typecheck, JS tests, build, `anchor build`, clippy, program tests, attack

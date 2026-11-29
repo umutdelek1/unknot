@@ -5,6 +5,24 @@ Date: 2026-11-28 (UTC). Cluster: devnet. Mint: tEURC `BszfTaSy6Ler4ootNp41mTibhX
 - Program id: `EKint63YteFp17EZtBtJSTK7kjcAEGKvyE9haJVQri6k`
 - `unknot.so` sha256: `399eefdafaee5c3a5b6852266b3cf4fb74143c2d1835ae88c6f601a3749030be` (the local build equals the bytes in the on-chain ProgramData account; checked 2026-11-28)
 
+## Submission check of the deployed program (2026-11-29)
+
+Result: **match**. On 2026-11-29 (04:48 UTC) the program bytes in the on-chain ProgramData account hash to
+`399eefdafaee5c3a5b6852266b3cf4fb74143c2d1835ae88c6f601a3749030be`, the hash above. No key was used.
+
+Method (public RPC `https://api.devnet.solana.com`, read only):
+
+1. `getAccountInfo` on the program `EKint63YteFp17EZtBtJSTK7kjcAEGKvyE9haJVQri6k`: owner
+   `BPFLoaderUpgradeab1e11111111111111111111111`, executable, ProgramData `CDZ5xSyfEy1xHVM8VYwtFePpro9snUxexKQYUip7iJZz`.
+2. `getAccountInfo` on that ProgramData account with `"encoding": "base64"` (read at slot 527472207): 323,221 bytes.
+   Its leading 45 bytes are the loader header (4-byte tag 3 = ProgramData, 8-byte last deploy slot 527158354, 1-byte
+   option + 32-byte upgrade authority `HuNjr1WzeNbDGhTXfSx9F4HqydSykhMNHKuPp83zxpJ`).
+3. sha256 of the remaining 323,176 bytes, taken as they are (the account was deployed with exactly the size of
+   `unknot.so`, so there is no extra padding to cut): `399eefda…749030be`.
+
+The ELF itself ends in zero bytes, so a tool that strips trailing zeros from both sides before hashing (as
+`solana-verify` does) prints a different number for the same bytes: `60ad6178f0797fc1cac31cee63f507c7093ed9e6cd8f6263be307c4981d8a5d6`.
+
 ## Results (read from chain by the end-to-end run)
 
 | Round | Budgets | Debt closed | Cash used | Payouts |

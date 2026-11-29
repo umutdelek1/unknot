@@ -8,7 +8,7 @@ Unknot settles debtor-accepted supply-chain invoices against each other with the
 program enforces every leg, budget and payout of the result; anyone can audit a round from chain data.
 
 - **Sandbox (devnet, no wallet needed):** https://unknot-umut-28c4.vercel.app
-- **Video:** the link is added with the submission.
+- **Video:** https://www.youtube.com/watch?v=J36frFCqOT4
 - All demo figures are a simulation on a test token (tEURC). Invoices are read from Peppol BIS 3 UBL compatible files;
   the 10 demo files pass the EN 16931 and Peppol BIS Billing 3 validation rules ([`packages/ubl/README.md`](packages/ubl/README.md)).
 - Spec: [`docs/SPEC.md`](docs/SPEC.md) (Turkish). Design: [`docs/DESIGN.md`](docs/DESIGN.md). Plan: [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
@@ -17,10 +17,15 @@ program enforces every leg, budget and payout of the result; anyone can audit a 
 
 ## Unknot in 30 seconds
 
+Three firms: A owes B €100, B owes C €100, C owes A €100. Settled one by one, €300 moves; set off together, nothing does.
+
 - **Problem.** Companies in a supply chain owe each other at the same time. Each invoice waits for its own cash,
   although much of that debt runs in loops and could cancel out.
 - **What it does.** Debtors accept their invoices; Unknot finds the set-off that closes the most debt with the least
   cash, and a Solana program settles it and pays out what each member is owed.
+- **Why now.** Since 1 January 2026 Belgium requires structured Peppol e-invoices between VAT-registered companies
+  ([European Commission, eInvoicing in Belgium](https://ec.europa.eu/digital-building-blocks/sites/display/DIGITAL/eInvoicing%2Bin%2BBelgium)),
+  so the invoice data a set-off needs is already structured.
 - **Why Solana.** The program checks every leg, budget and payout before any token moves, a round settles atomically
   in one transaction, and anyone can re-check a round from public chain data, with no wallet.
 - **The demo (simulation, test token):** €199,000 of invoices → €70,900 closed with €15,400 of cash
@@ -62,10 +67,14 @@ Backup if devnet or the RPC is down: the same flow on a local validator with `pn
 - **Local build:** `anchor build` with Anchor 1.2.2, Solana 4.1.2 and Rust 1.89.0 (`rust-toolchain.toml`) gives
   `target/deploy/unknot.so` with sha256: `399eefdafaee5c3a5b6852266b3cf4fb74143c2d1835ae88c6f601a3749030be`, the same bytes as the on-chain ProgramData
   account (checked 2026-11-28, [`docs/devnet-run.md`](docs/devnet-run.md)).
-- **Submission tag and solana-verify hash:** set when the program is frozen for submission; it is not redeployed after.
+- **Submission tag:** `submission-v1`. On 2026-11-29 the program bytes read from the devnet ProgramData account over
+  public RPC hashed to the same sha256 as the local build above ([method](docs/devnet-run.md#submission-check-of-the-deployed-program-2026-11-29)).
+  The `solana-verify` Docker build was not run in the submission environment ([`docs/REPRODUCE.md`](docs/REPRODUCE.md#deployed-program-and-verifiable-build)).
+  The program is not redeployed after the tag.
 - **Upgrade authority:** a separate key held by the team, not the server's deploy key ([`docs/deploy.md`](docs/deploy.md)).
 - Devnet runs: tEURC ([`docs/devnet-run.md`](docs/devnet-run.md)) and real devnet EURC ([`docs/devnet-eurc-run.md`](docs/devnet-eurc-run.md)).
-- Live sandbox evidence: [devnet end-to-end run](docs/e2e/kapi-2.md), 188 checks passed with 0 failures.
+- Live sandbox evidence: latest run [`docs/e2e/redesign-live.md`](docs/e2e/redesign-live.md), 208 checks passed with 0 failures;
+  earlier [devnet end-to-end run](docs/e2e/kapi-2.md), 188 checks passed with 0 failures.
 
 ## Reproduce in three commands
 
@@ -167,7 +176,7 @@ and the MTCS work of Cycles ([whitepaper](https://arxiv.org/abs/2507.22309)).
 
 ## Related work
 
-- **AJPES** (Slovenia): mandatory multilateral set-off run since 1991 ([2025 reports](https://www.ajpes.si/Doc/Bonitete/Pobot/Pobot-obvezni-Porocila_2025.pdf)).
+- **AJPES** (Slovenia): mandatory multilateral set-off run at least monthly by the state agency AJPES under the Prevention of Late Payments Act ([2025 reports](https://www.ajpes.si/Doc/Bonitete/Pobot/Pobot-obvezni-Porocila_2025.pdf)).
 - **Cycles / Cycles Pay:** multilateral clearing whose correctness rests on TEEs and zero-knowledge proofs; Cycles Pay
   runs with USDC on Arc ([Arc blog](https://community.arc.io/home/blogs/arc-cycles-multilateral-clearing-and-settlement-on-arc-2026-07-17)). Unknot is Solana-native, in euro (EURC), built around Peppol invoices, and checked by the chain alone.
 - **NetWrap** ([Aronoff 2026](https://danielaronoff.github.io/assets/cv/linked/NetWrap_Paper.pdf)).
