@@ -283,16 +283,24 @@ export function ropeBows(invoices: readonly { id: string; debtor: string; seller
   return out;
 }
 
-/** E.5: the closing, per cycle: focus on it, ink runs, ropes thin, a gap. A rope's new amount is shown as the ink passes it. */
-export const FOCUS_MS = 240;
-export const DELTA_MS = 600;
+/**
+ * E.5: the closing, per cycle: focus on it, ink runs, ropes thin, a gap. A rope's new amount is shown as the ink passes it.
+ * Tightened after review (29 Nov 2026): 1180 ms per cycle (was 1190 + a 240 ms focus). Round 1 of the demo closes in two
+ * cycles, so the whole settle (closing 2.48 s, then the figure counts and the stamps press, ~0.63 s) takes about 3.1 s.
+ * The older INK_MS, THIN_MS and GAP_MS above stay for `playbackMs`.
+ */
+export const FOCUS_MS = 200;
+export const CLOSE_INK_MS = 640;
+export const CLOSE_THIN_MS = 260;
+export const CLOSE_GAP_MS = 80;
+export const DELTA_MS = 560;
 
 /** Total time of the closing: every cycle focus + ink + thin + gap (the last gap is not waited for), then the focus is released. */
 export function closingMs(cycles: number): number {
-  return cycles === 0 ? 0 : cycles * (FOCUS_MS + INK_MS + THIN_MS + GAP_MS) - GAP_MS + FOCUS_MS;
+  return cycles === 0 ? 0 : cycles * (FOCUS_MS + CLOSE_INK_MS + CLOSE_THIN_MS + CLOSE_GAP_MS) - CLOSE_GAP_MS + FOCUS_MS;
 }
 
-/** E.3: amount label box for a printed amount: Plex Mono 12 px, 7.25 px per character plus 14 px padding, 20 px high. */
+/** E.3: amount label box for a printed amount: Plex Sans tabular 12 px, at most 7.25 px per character plus 14 px padding, 20 px high. */
 export function labelSize(text: string): { w: number; h: number } {
   return { w: Math.round((text.length * 7.25 + 14) * 10) / 10, h: 20 };
 }

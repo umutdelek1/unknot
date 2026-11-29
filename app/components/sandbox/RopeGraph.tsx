@@ -11,9 +11,10 @@ import { useT } from "@/components/LanguageProvider";
 // graph says it in words.
 //
 // When a round has settled, the closing cycles (cut from the RoundSettled event's (invoice, x) list by decomposeCycles)
-// play one after another (PLAN E.5): the cycle's seals take focus and the rest fades (240 ms), green ink runs along its
-// ropes in walk order (500 ms in all), each rope's amount flips to what is left and a green −€… rises from it, the ropes
-// thin to the new amount (300 ms), 150 ms pass, the next cycle starts. Then the focus is released. With
+// play one after another (PLAN E.5, tightened): the cycle's seals take focus and the rest fades (200 ms), green ink runs
+// along its ropes in walk order (640 ms in all), each rope's amount flips to what is left and a green −€… rises from it,
+// the ropes thin to the new amount (260 ms), 80 ms pass, the next cycle starts. Round 1 of the demo (two cycles) closes
+// in 2.48 s; with the figure count and the stamps the settle takes about 3.1 s. Then the focus is released. With
 // prefers-reduced-motion the end state is shown at once.
 
 import { useReducedMotion } from "motion/react";
@@ -21,11 +22,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ClosingCycle } from "@unknot/client";
 import { formatUnits, initials } from "@/lib/format";
 import {
+  CLOSE_GAP_MS as GAP_MS,
+  CLOSE_INK_MS as INK_MS,
+  CLOSE_THIN_MS as THIN_MS,
   DELTA_MS,
   FOCUS_MS,
-  GAP_MS,
-  INK_MS,
-  THIN_MS,
   CROP,
   VIEW,
   labelSize,
@@ -67,6 +68,23 @@ export interface RopeGraphProps {
   playKey: string | null;
   /** Called when the animation of `playKey` has finished (at once when motion is reduced). */
   onPlayed?: (key: string) => void;
+  /** `data-testid` of the figure (default "rope-graph"). */
+  testId?: string;
+  /** Replaces the figcaption sentence (the welcome preview says where its figures come from). */
+  caption?: string;
+  /** One frame of the welcome's untangling: seal positions and extra bow override the layout; amounts and names fade in with `reveal`. */
+  intro?: RopeIntro | null;
+  /** Ropes and seals take Tab focus (default). The welcome preview turns it off: 15 stops before its one action is too many. */
+  focusable?: boolean;
+}
+
+/** A frame of the welcome intro (see WelcomeGraph): where the seals are, how far the ropes bow, how much of the text shows. */
+export interface RopeIntro {
+  centres: ReadonlyMap<string, Point>;
+  /** Extra bow in px, alternating sides by rope index; 0 = the graph's own bows. */
+  bowExtra: number;
+  /** 0 → 1: opacity of the amount pills and the seal names. At 0 no pills are placed at all. */
+  reveal: number;
 }
 
 interface InkState {
@@ -98,7 +116,7 @@ const MINUS = "−";
 const FOCUS_DIM = 0.3;
 const HOVER_DIM = 0.25;
 
-export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGraphProps) {
+export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed, testId = "rope-graph", caption, intro = null, focusable = true }: RopeGraphProps) {
   const t = useT();
   const reduce = useReducedMotion();
   const [played, setPlayed] = useState<string | null>(null);
@@ -203,12 +221,19 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stableInvoices = useMemo(() => invoices, [invoiceKey]);
 
-  const centres = useMemo(() => {
+  const restingCentres = useMemo(() => {
     const layout = pentagonLayout(stableNodes.length);
     return new Map(stableNodes.map((n, i) => [n.id, layout[i]!]));
   }, [stableNodes]);
+  const centres = intro?.centres ?? restingCentres;
   const nameOf = useMemo(() => new Map(stableNodes.map((n) => [n.id, n.name])), [stableNodes]);
-  const bows = useMemo(() => ropeBows(stableInvoices), [stableInvoices]);
+  const ownBows = useMemo(() => ropeBows(stableInvoices), [stableInvoices]);
+  const extraBow = intro?.bowExtra ?? 0;
+  const bows = useMemo(
+    () => (extraBow === 0 ? ownBows : new Map(stableInvoices.map((inv, i) => [inv.id, (ownBows.get(inv.id) ?? 0) + (i % 2 ? -extraBow : extraBow)]))),
+    [ownBows, stableInvoices, extraBow],
+  );
+  const reveal = intro?.reveal ?? 1;
   const largest = useMemo(() => stableInvoices.reduce((m, i) => (i.before > m ? i.before : m), 0n), [stableInvoices]);
 
   const showLive = playing && live !== null;
@@ -217,6 +242,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
 
   // Pills for the amounts on screen right now, placed together so they keep clear of each other and of the seals.
   const labels = useMemo(() => {
+    if (reveal === 0) return new Map<string, Point>();
     const requests: LabelRequest[] = [];
     for (const inv of stableInvoices) {
       const from = centres.get(inv.debtor);
@@ -235,7 +261,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
     }
     const obstacles = stableNodes.flatMap((n) => sealBoxes(centres.get(n.id)!, n.name));
     return placeLabelsV2(requests, obstacles);
-  }, [stableInvoices, stableNodes, centres, bows, largest, showLive, live]);
+  }, [stableInvoices, stableNodes, centres, bows, largest, showLive, live, reveal === 0]);
 
   // What each company owes and is owed now (for the readout and the seals' labels).
   const totals = useMemo(() => {
@@ -287,13 +313,13 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
   const clear = () => setActive(null);
 
   return (
-    <figure className="flex flex-col gap-2" data-testid="rope-graph" data-state={state} data-cycles={cycles?.length ?? 0}>
+    <figure className="flex flex-col gap-2" data-testid={testId} data-state={state} data-cycles={cycles?.length ?? 0}>
       <div className="aspect-[640/440] w-full" role="group" aria-label={t("Debt graph: {0} companies, {1} invoices with something outstanding", nodes.length, open)}>
         <svg
           viewBox={`${CROP.x} 0 ${CROP.w} ${VIEW.h}`}
           width="100%"
           className="block h-auto w-full"
-          style={{ pointerEvents: state === "playing" ? "none" : undefined }}
+          style={{ pointerEvents: state === "playing" || (intro !== null && reveal < 1) ? "none" : undefined }}
         >
           <g data-layer="ropes">
             {stableInvoices.map((inv) => {
@@ -306,7 +332,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
               const trace = closed && !thinning;
               const rope = ropeGeometryV2(from, to, closed ? 1 : ropeSlack(remaining, largest), bows.get(inv.id) ?? 0);
               const width = closed ? 1.25 : ropeWidth(remaining, largest);
-              const move = reduce ? undefined : `stroke-width ${THIN_MS}ms var(--ease-ink), d ${THIN_MS}ms var(--ease-ink), stroke 240ms var(--ease-ink), opacity 120ms`;
+              const move = reduce || intro !== null ? undefined : `stroke-width ${THIN_MS}ms var(--ease-ink), d ${THIN_MS}ms var(--ease-ink), stroke 120ms var(--ease-ink), opacity 120ms`;
               const ink = showLive ? live!.ink.get(inv.id) : undefined;
               // While the green ink runs, the rope under it pales, so the ink reads as ink and not as a darker shade.
               const inking = ink !== undefined && !ink.fade;
@@ -318,7 +344,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
                   data-remaining={remaining.toString()}
                   data-closed={trace}
                   role="img"
-                  tabIndex={0}
+                  tabIndex={focusable ? 0 : undefined}
                   aria-label={ropeText(inv)}
                   className="outline-offset-4"
                   style={{ opacity: ropeOpacity(inv), transition: fade }}
@@ -334,7 +360,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
                     fill="none"
                     strokeLinecap="round"
                     style={{
-                      stroke: trace || inking ? "var(--color-rule-strong)" : "var(--color-ink)",
+                      stroke: inking ? "var(--color-rule)" : trace ? "var(--color-rule-strong)" : "var(--color-ink)",
                       strokeWidth: width,
                       strokeDasharray: trace ? "5 4" : undefined,
                       transition: move,
@@ -367,7 +393,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
                       style={
                         {
                           stroke: "var(--color-green-ink)",
-                          strokeWidth: width + 0.5,
+                          strokeWidth: Math.max(width + 1.5, 4),
                           "--rope-ink-ms": `${INK_MS / ink.count}ms`,
                           "--rope-ink-delay": `${(INK_MS / ink.count) * ink.index}ms`,
                           transition: move,
@@ -393,7 +419,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
                   data-testid="rope-seal"
                   data-company={n.id}
                   role="img"
-                  tabIndex={0}
+                  tabIndex={focusable ? 0 : undefined}
                   aria-label={sealText(n.id)}
                   className="outline-offset-4"
                   style={{ opacity: dim, transition: fade }}
@@ -417,7 +443,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
                   <text
                     textAnchor="middle"
                     className="fill-ink stroke-paper font-sans"
-                    style={{ fontSize: 12, fontWeight: 500, strokeWidth: 4, strokeLinejoin: "round", paintOrder: "stroke" }}
+                    style={{ fontSize: 12, fontWeight: 500, strokeWidth: 4, strokeLinejoin: "round", paintOrder: "stroke", opacity: reveal }}
                   >
                     {name.lines.map((line, i) => (
                       <tspan key={i} x={c.x} y={name.top + 11 + i * 14}>
@@ -439,7 +465,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
               const delta = showLive ? live!.deltas.get(inv.id) : undefined;
               const bold = active?.kind === "rope" && active.id === inv.id;
               return (
-                <g key={inv.id} data-label={inv.id} pointerEvents="none" style={{ opacity: ropeOpacity(inv), transition: fade }}>
+                <g key={inv.id} data-label={inv.id} pointerEvents="none" style={{ opacity: ropeOpacity(inv) * reveal, transition: intro ? undefined : fade }}>
                   {/* The pill rests on the paper: a 1 px shadow under it, then the pill. */}
                   <rect x={at.x - w / 2} y={at.y - h / 2 + 1} width={w} height={h} rx={3} className="fill-ink/10" />
                   <rect x={at.x - w / 2} y={at.y - h / 2} width={w} height={h} rx={3} className="fill-paper-raised stroke-rule-strong" strokeWidth={0.75} />
@@ -447,7 +473,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
                     x={at.x}
                     y={at.y + 4}
                     textAnchor="middle"
-                    className="fill-ink font-mono"
+                    className="fill-ink amount"
                     style={{ fontSize: 12, fontWeight: bold ? 600 : 400, fontVariantNumeric: "tabular-nums" }}
                   >
                     {text}
@@ -458,7 +484,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
                       x={at.x}
                       y={at.y - h / 2 - 4}
                       textAnchor="middle"
-                      className="rope-delta fill-green-ink font-mono"
+                      className="rope-delta fill-green-ink amount"
                       style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: "tabular-nums", ["--rope-delta-ms" as string]: `${DELTA_MS}ms` }}
                     >
                       {MINUS}
@@ -476,7 +502,7 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
         {readout || " "}
       </p>
       <figcaption className="text-small text-ink-muted">
-        {t("A rope is an invoice from its debtor to its seller; it thins as it is set off. A dashed line is an invoice set off in full.")}
+        {caption ?? t("A rope is an invoice from its debtor to its seller; it thins as it is set off. A dashed line is an invoice set off in full.")}
       </figcaption>
     </figure>
   );

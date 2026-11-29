@@ -6,6 +6,9 @@ import { test } from "node:test";
 import {
   BOW_PAIR,
   CROP,
+  CLOSE_GAP_MS,
+  CLOSE_INK_MS,
+  CLOSE_THIN_MS,
   DELTA_MS,
   FOCUS_MS,
   GAP_MS,
@@ -145,11 +148,12 @@ test("label placement is deterministic", () => {
   assert.deepEqual([...a.placed], [...b.placed]);
 });
 
-test("closing timeline: focus + ink + thin + gap per cycle, then the focus is released (round 1 of the demo is 4 cycles)", () => {
-  assert.deepEqual([FOCUS_MS, INK_MS, THIN_MS, GAP_MS, DELTA_MS], [240, 500, 300, 150, 600]);
+test("closing timeline: focus + ink + thin + gap per cycle, then the focus is released (round 1 of the demo is 2 cycles)", () => {
+  assert.deepEqual([FOCUS_MS, CLOSE_INK_MS, CLOSE_THIN_MS, CLOSE_GAP_MS, DELTA_MS], [200, 640, 260, 80, 560]);
   assert.equal(closingMs(0), 0);
-  assert.equal(closingMs(1), FOCUS_MS + INK_MS + THIN_MS + FOCUS_MS);
-  assert.equal(closingMs(4), 4 * 1190 - 150 + 240);
-  assert.equal(closingMs(4), 4850);
+  assert.equal(closingMs(1), FOCUS_MS + CLOSE_INK_MS + CLOSE_THIN_MS + FOCUS_MS);
+  assert.equal(closingMs(2), 2 * 1180 - 80 + 200);
+  // With the figure count (600 ms) and the stamps after it, the demo's settle stays within 3.0-3.5 s.
+  assert.ok(closingMs(2) + 600 >= 3000 && closingMs(2) + 650 <= 3500);
   assert.equal(playbackMs(4), 4 * 950 - 150, "the old playback time is unchanged");
 });

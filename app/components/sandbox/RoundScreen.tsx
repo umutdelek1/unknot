@@ -376,14 +376,14 @@ export function RoundScreen() {
                 ? settled || aborted ? t("nothing was closed.") : t("Run Solve to see what this round would close.")
                 : cash === 0n
                   ? t("closed with no cash at all.")
-                  : <>{t("closed with")}{" "}<span className="font-mono tabular-nums">{formatUnits(cash)}</span>{" "}{t("of cash.")}</>}
+                  : <>{t("closed with")}{" "}<span className="amount">{formatUnits(cash)}</span>{" "}{t("of cash.")}</>}
               {thisPreview && <> {t("Preview from the solver in this browser; it is made again if a budget or an invoice changes before settling.")}</>}
             </p>
             <div className="min-h-5">
               {debt.invoiced > 0n && (
                 <p className="text-small text-ink-muted" data-testid="cluster-debt" data-invoiced={debt.invoiced.toString()} data-outstanding={debt.outstanding.toString()}>
-                  {t("Cluster debt:")}{" "} <span className="font-mono tabular-nums">{formatUnits(debt.invoiced)}</span>{" "}{t("invoiced →")}{" "}
-                  <span className="font-mono tabular-nums">{formatUnits(debt.outstanding)}</span>{" "}{t("still outstanding.")}
+                  {t("Cluster debt:")}{" "} <span className="amount">{formatUnits(debt.invoiced)}</span>{" "}{t("invoiced →")}{" "}
+                  <span className="amount">{formatUnits(debt.outstanding)}</span>{" "}{t("still outstanding.")}
                 </p>
               )}
             </div>
@@ -516,7 +516,7 @@ function SettlementTable({ fills, confirmed = false, animate = false, view, meta
                   <td className="h-9 px-3 font-mono text-mono-small">{meta?.invoices[f.invoice]?.invoiceNo ?? (inv ? shortKey(hex(inv.data.invKey)) : EM_DASH)}</td>
                   <td className="h-9 px-3">{inv ? name(inv.data.seller) : EM_DASH}</td>
                   <td className="h-9 px-3">{inv ? name(inv.data.debtor) : EM_DASH}</td>
-                  <td className="h-9 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(confirmed ? (f.prevOutstanding ?? null) : (inv?.data.outstanding ?? null))}</td>
+                  <td className="h-9 px-3 text-right amount text-mono">{formatUnits(confirmed ? (f.prevOutstanding ?? null) : (inv?.data.outstanding ?? null))}</td>
                   <td className="relative h-9 px-3 pr-[6.5rem] text-right font-mono text-mono tabular-nums text-green-ink">
                     {formatUnits(f.x)}
                     {stamp !== null && <Stamp kind="settled" size="sm" index={stamp} animated={animate} className="absolute top-1/2 right-2 -translate-y-1/2" />}
@@ -566,9 +566,9 @@ function BudgetsTable(props: {
               return (
                 <tr key={m.address} className="border-b border-rule last:border-b-0" data-member={m.address} data-claimed={mr?.data.claimed ?? ""}>
                   <th scope="row" className="h-9 px-3 text-left font-normal">{memberName(m.data)}</th>
-                  <td className="h-9 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(mr?.data.budget ?? null)}</td>
-                  <td className="h-9 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(net)}</td>
-                  <td className="h-9 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(amount)}</td>
+                  <td className="h-9 px-3 text-right amount text-mono">{formatUnits(mr?.data.budget ?? null)}</td>
+                  <td className="h-9 px-3 text-right amount text-mono">{formatUnits(net)}</td>
+                  <td className="h-9 px-3 text-right amount text-mono">{formatUnits(amount)}</td>
                   <td className="h-9 px-3"><TxLink sig={mr ? (props.claimTx(mr) ?? props.depositTx(mr)) : null} /></td>
                   <td className="h-9 px-3 text-right">
                     {mr && amount !== null && !mr.data.claimed && (

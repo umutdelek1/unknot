@@ -164,6 +164,14 @@
     color: inherit;
   }
 
+  a,
+  button,
+  input,
+  label,
+  [tabindex] {
+    touch-action: manipulation;
+  }
+
   /* §12 focus ring: 2 px ink outline, 2 px offset */
   :focus-visible {
     outline: 2px solid var(--color-ink);
@@ -178,6 +186,14 @@
 
 /* §4 figures: lining, tabular numerals wherever a number is the point */
 @utility figures {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Amounts in prose and tables: Plex Sans tabular lining figures. Plex Mono gives the thousands comma a full cell
+   ("€199 ,000"); Plex Sans keeps digits aligned in columns and the comma tight. Mono stays for what a machine wrote:
+   addresses, signatures, clocks, countdowns, error names. */
+@utility amount {
+  font-family: var(--font-sans);
   font-variant-numeric: lining-nums tabular-nums;
 }
 

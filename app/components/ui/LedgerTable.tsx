@@ -28,7 +28,7 @@ export interface LedgerRow {
   txSig?: string | null;
 }
 
-const NUM = "text-right font-mono text-mono tabular-nums";
+const NUM = "text-right amount text-mono";
 const CELL = "h-9 px-3 align-middle";
 
 export function LedgerTable({ rows, caption }: { rows: LedgerRow[]; caption?: string }) {
@@ -65,7 +65,7 @@ export function LedgerTable({ rows, caption }: { rows: LedgerRow[]; caption?: st
                   )}
                   <span
                     className={cx(
-                      "font-mono text-mono tabular-nums",
+                      "amount text-mono",
                       row.outstanding === null ? "text-ink-faint" : row.settled ? "text-green-ink" : "text-ink",
                     )}
                   >

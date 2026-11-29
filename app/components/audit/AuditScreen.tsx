@@ -125,7 +125,7 @@ export function AuditScreen() {
   const shownRound = load.state === "idle" ? null : load.round;
 
   return (
-    <main className="mx-auto max-w-audit px-6 pt-8 pb-24 max-md:px-4">
+    <main id="main" tabIndex={-1} className="mx-auto max-w-audit px-6 pt-8 pb-24 max-md:px-4">
       <Sheet stack={2} pad="lg">
       <h1 className="font-serif text-h1">{t("Audit this round")}</h1>
       <p className="mt-2 min-h-9 break-all font-mono text-mono-small text-ink-muted md:min-h-[1.125rem]" data-testid="audit-round" data-round={shownRound ?? ""}>
@@ -176,6 +176,8 @@ export function AuditScreen() {
                 inputMode="numeric"
                 className="h-11 rounded-input border border-rule-strong bg-paper-sunk px-3 shadow-inset placeholder:text-ink-faint focus:border-ink focus:bg-paper-raised text-right font-mono text-mono tabular-nums"
                 value={nText}
+                spellCheck={false}
+                autoComplete="off"
                 onChange={(e) => {
                   setNText(e.target.value);
                   if (e.target.value) setRoundText("");

@@ -78,7 +78,7 @@ export function InvoiceSlip(props: InvoiceSlipProps) {
         <Field i={3} on={writeIn} className="relative mt-4">
           <p className={cx("font-serif text-h2 figures", vetoed && "text-ink-muted line-through")}>{formatUnits(amount)}</p>
           {status === "partial" && (
-            <p className="font-mono text-mono tabular-nums text-green-ink">{formatUnits(remaining ?? null)} remaining</p>
+            <p className="amount text-mono text-green-ink">{formatUnits(remaining ?? null)} remaining</p>
           )}
           {settled && (
             <div className="pointer-events-none absolute -top-3 right-0">

@@ -44,6 +44,13 @@ export function AppChrome({ children }: { children: ReactNode }) {
 
   return (
     <>
+      {/* Skip link: off screen until focused, then pinned over the masthead (fixed, so it moves nothing). */}
+      <a
+        href="#main"
+        className="fixed top-2 left-2 z-50 -translate-y-24 rounded-input border border-ink bg-paper-raised px-4 py-2 text-label text-ink shadow-lift focus-visible:translate-y-0"
+      >
+        {t("Skip to content")}
+      </a>
       <Masthead
         clusterName={sb.cluster ? t("Demo cluster") : null}
         clusterAddress={sb.cluster}
@@ -74,8 +81,9 @@ export function AppChrome({ children }: { children: ReactNode }) {
                   data-testid={`nav-${label.toLowerCase()}`}
                   aria-current={active ? "page" : undefined}
                   className={cx(
-                    "text-label",
-                    active ? "border-b-2 border-ink pb-1 text-ink" : "pb-1 text-ink-muted hover:text-ink",
+                    "inline-block pb-1 text-label",
+                    // C.3: an inset underline takes no layout space, so the active label never moves.
+                    active ? "text-ink shadow-[inset_0_-2px_0_var(--color-ink)]" : "text-ink-muted hover:text-ink",
                   )}
                 >
                   {t(label)}

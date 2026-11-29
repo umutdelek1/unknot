@@ -4,13 +4,13 @@ import { useT } from "@/components/LanguageProvider";
 
 // What the cluster screen says before any cluster exists. PLAN D.1: one sheet on the desk, left-aligned: the headline,
 // one sentence, the total of the demo invoices (read from the demo manifest and labelled as a preview), the one green
-// button and, on the right, the knot that unties. The I/II/III guide runs compact underneath. No centred hero, no row
+// button and, on the right, the rope graph of the demo files, which settles out of a knot. The I/II/III guide runs compact underneath. No centred hero, no row
 // of feature cards. The counts and the total come from the demo files; nothing here is a figure of its own.
 
 import { useEffect, useState } from "react";
 import { Button, Figure, Sheet } from "@/components/ui";
-import { WelcomeKnot } from "./WelcomeKnot";
-import { loadDemoCounts } from "@/lib/sandbox/demo";
+import { WelcomeGraph } from "./WelcomeGraph";
+import { loadDemoCounts, type DemoData } from "@/lib/sandbox/demo";
 
 export function Welcome({
   onCreate,
@@ -18,6 +18,7 @@ export function Welcome({
   disabled,
   waiting,
   preview,
+  demo,
 }: {
   onCreate: () => void;
   creating: boolean;
@@ -25,6 +26,8 @@ export function Welcome({
   waiting: boolean;
   /** Sum and count of the demo invoices as parsed from the demo files; `null` until they are read. */
   preview: { total: bigint; count: number } | null;
+  /** The parsed demo files: the preview graph is drawn from them. `null` until they are read (the graph's box is reserved). */
+  demo: DemoData | null;
 }) {
   const t = useT();
   const [counts, setCounts] = useState<{ companies: number; invoices: number } | null>(null);
@@ -64,7 +67,7 @@ export function Welcome({
           <div className="mt-6" data-testid="welcome-preview">
             <p className="text-label text-ink-muted">{t("Preview · demo invoices")}</p>
             <Figure units={preview?.total ?? null} size="sm" as="p" testId="welcome-preview-total" />
-            <p className="min-h-5 text-small text-ink-muted">
+            <p className="mt-2 min-h-5 text-small text-ink-muted">
               {preview ? t("across {0} Peppol BIS 3 UBL compatible invoices. Nothing is on-chain yet.", preview.count) : null}
             </p>
           </div>
@@ -79,7 +82,7 @@ export function Welcome({
           </div>
         </div>
         <div className="order-1 lg:order-2 lg:col-span-6">
-          <WelcomeKnot />
+          <WelcomeGraph demo={demo} />
         </div>
       </div>
 

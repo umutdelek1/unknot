@@ -128,8 +128,8 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
         {phase === "closed-funding" && open && sb.token && lastFigures && (
           <span className="text-ink-muted" data-testid="fraud-figures" data-same={lastFigures.same}>
             {lastFigures.same ? t("Round figures unchanged") : <span className="text-amber-ink">{t("Round figures differ from before. Read the ledger")}</span>}{t(": budgets")}{" "}
-            <span className="font-mono tabular-nums">{formatUnits(lastFigures.budgets)}</span>{t(", closed")}{" "}
-            <span className="font-mono tabular-nums">{formatUnits(lastFigures.closed)}</span>.
+            <span className="amount">{formatUnits(lastFigures.budgets)}</span>{t(", closed")}{" "}
+            <span className="amount">{formatUnits(lastFigures.closed)}</span>.
           </span>
         )}
         {phase === "closed-funding" && !open && <span className="text-ink-muted">{t("The settle window has passed.")}</span>}

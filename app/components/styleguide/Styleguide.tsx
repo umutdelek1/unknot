@@ -140,9 +140,9 @@ export function Styleguide() {
             ))}
           </dl>
           <p className="mt-4 text-small text-ink-muted">
-            {t("Amounts:")}{" "} <span className="font-mono text-mono">{formatUnits(37_900_000_000n)}</span>{" "}
-            <span className="font-mono text-mono">{formatUnits(3_100_500_000n)}</span>{" "}
-            <span className="font-mono text-mono">{formatUnits(-8_500_000_000n)}</span>{" "}
+            {t("Amounts:")}{" "} <span className="amount text-mono">{formatUnits(37_900_000_000n)}</span>{" "}
+            <span className="amount text-mono">{formatUnits(3_100_500_000n)}</span>{" "}
+            <span className="amount text-mono">{formatUnits(-8_500_000_000n)}</span>{" "}
             <span className="font-mono text-mono text-ink-faint">{formatUnits(null)}</span>{" "}{t("(unreadable data prints “")}{EM_DASH}{t("”, never 0).")}
           </p>
         </Section>

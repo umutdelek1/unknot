@@ -49,7 +49,8 @@ export function Masthead({ clusterName, clusterAddress, network = "devnet", chai
         </p>
         <div className="contents lg:col-start-3 lg:row-start-1 lg:flex lg:items-center lg:gap-4 lg:whitespace-nowrap">
           <span className="col-start-2 row-start-1 justify-self-end lg:w-[8ch] lg:text-right">
-            <ChainClock unixSeconds={chainTime} />
+            {/* No cluster, no chain time to show: the slot stays reserved and empty instead of printing a stray dash. */}
+            {clusterName !== null && <ChainClock unixSeconds={chainTime} />}
           </span>
           <span className="col-start-3 row-start-1 lg:w-[4.5rem]">
             <LanguageToggle />
@@ -121,7 +122,7 @@ export function VerifiedSeal({ href }: { href?: string }) {
 function LanguageToggle() {
   const { language, choose, t } = useLanguage();
   return (
-    <div role="group" aria-label={t("Language")} className="flex items-center justify-between whitespace-nowrap">
+    <div role="group" aria-label={t("Language")} className="flex items-center gap-1 whitespace-nowrap">
       {LANGUAGES.map((option, index) => (
         <span key={option} className="inline-flex items-center gap-1">
           {index > 0 && <span aria-hidden="true" className="text-small text-ink-muted">|</span>}

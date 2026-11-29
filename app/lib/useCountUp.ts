@@ -26,7 +26,8 @@ export function useCountUp(target: number | null, ms = 600, instant = false): nu
     const t0 = performance.now();
     let raf = 0;
     const step = (now: number) => {
-      const p = Math.min(1, (now - t0) / ms);
+      // A frame timestamp can precede t0 (it marks the frame start); clamp so the count never dips below its start.
+      const p = Math.min(1, Math.max(0, (now - t0) / ms));
       const eased = 1 - (1 - p) ** 3;
       const value = start + (target - start) * eased;
       from.current = value;

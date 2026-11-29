@@ -36,7 +36,7 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
         <div>
           <h2 id={`${id}-h`} className="font-serif text-h2">{t("What more cash would close")}</h2>
           <p className="mt-1 text-small text-ink-muted">
-            {t("Every member brings")}{" "} <span className="font-mono tabular-nums" data-testid="slider-percent">{percent}%</span>{" "}{t("of what it owes.")}{" "}
+            {t("Every member brings")}{" "} <span className="amount" data-testid="slider-percent">{percent}%</span>{" "}{t("of what it owes.")}{" "}
             {base.basis === "round-start"
               ? t("Calculated on the debt as it stood when this round began.")
               : t("Calculated on the debt outstanding now; this round's own figures could not be read.")}
@@ -84,7 +84,7 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
             <Figure units={point?.closed ?? null} size="sm" count ms={250} testId="slider-closed" />
           </dd>
           <dd className="min-h-5 text-small tabular-nums text-ink-muted">
-            {t("of")} <span className="font-mono tabular-nums">{formatUnits(total)}</span> {t("outstanding")}
+            {t("of")} <span className="amount">{formatUnits(total)}</span> {t("outstanding")}
           </dd>
         </div>
         <div>
@@ -93,7 +93,7 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
             <Figure units={point?.cashUsed ?? null} size="sm" count ms={250} testId="slider-cash" />
           </dd>
           <dd className="min-h-5 text-small tabular-nums text-ink-muted">
-            {t("of")} <span className="font-mono tabular-nums">{formatUnits(budgetTotal)}</span>{" "}{t("brought in")}
+            {t("of")} <span className="amount">{formatUnits(budgetTotal)}</span>{" "}{t("brought in")}
           </dd>
         </div>
       </dl>

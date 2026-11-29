@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppChrome } from "@/components/sandbox/AppChrome";
@@ -35,6 +35,8 @@ const plexMono = IBM_Plex_Mono({
   adjustFontFallback: true,
   preload: true,
 });
+
+export const viewport: Viewport = { themeColor: "#dcd6c8" };
 
 export const metadata: Metadata = {
   title: "Unknot",

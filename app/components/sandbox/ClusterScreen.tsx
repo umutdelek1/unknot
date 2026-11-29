@@ -152,7 +152,7 @@ export function ClusterScreen() {
   if (!hasCluster) {
     return (
       <Page className="pb-8!">
-        <Welcome onCreate={createNew} creating={creating} disabled={!sb.tx || creating || relayerLow} waiting={!sb.tx && !sb.configError} preview={preview} />
+        <Welcome onCreate={createNew} creating={creating} disabled={!sb.tx || creating || relayerLow} waiting={!sb.tx && !sb.configError} preview={preview} demo={demo} />
         <Notice error={error} onRetry={retry} />
         <PendingNote active={creating} what={t("Creating the cluster.")} />
         {sb.missing && <EmptyState>{t("The cluster stored in this browser does not exist on this chain. Create a new one.")}</EmptyState>}
@@ -166,7 +166,7 @@ export function ClusterScreen() {
       suggestion ? (
         t("Upload the last demo invoice below, then accept it as its debtor.")
       ) : awaiting > 0 ? (
-        <><span className="font-mono tabular-nums">{awaiting}</span> {awaiting === 1 ? t("invoice waits") : t("invoices wait")}{" "}{t("for the debtor's acceptance below.")}</>
+        <><span className="amount">{awaiting}</span> {awaiting === 1 ? t("invoice waits") : t("invoices wait")}{" "}{t("for the debtor's acceptance below.")}</>
       ) : waiting !== null ? (
         <>{t("Invoices become eligible in")}{" "}<span className="font-mono tabular-nums">{formatCountdown(waiting)}</span></>
       ) : (
@@ -189,11 +189,11 @@ export function ClusterScreen() {
           <div className="flex flex-col lg:col-span-5">
             <p className="text-label text-ink-muted">{t("Outstanding")}</p>
             <Figure as="p" testId="outstanding" size="hero" units={total?.amount ?? null} />
-            <p className="mt-6 min-h-6 text-body text-ink-muted">
+            <p className="mt-6 min-h-6 text-body text-ink-muted max-md:min-h-12">
               {total ? (
                 <>
-                  {t("outstanding across")}{" "} <span className="font-mono tabular-nums">{total.count}</span> {t(total.count === 1 ? "invoice" : "invoices")}
-                  {total.awaiting > 0 && <> · <span className="font-mono tabular-nums">{total.awaiting}</span>{" "}{t("awaiting acceptance")}</>}
+                  {t("outstanding across")}{" "} <span className="amount">{total.count}</span> {t(total.count === 1 ? "invoice" : "invoices")}
+                  {total.awaiting > 0 && <> · <span className="amount">{total.awaiting}</span>{" "}{t("awaiting acceptance")}</>}
                 </>
               ) : (
                 partial ? t("Not final until every invoice has been read from the chain.") : t("Reading the chain.")
@@ -204,7 +204,8 @@ export function ClusterScreen() {
               {eligibility}
             </p>
             {/* One status slot: the syncing line takes precedence over the "invoice is on-chain" line. */}
-            <div className="mt-1 min-h-5">
+            {/* Below 768 px the reading and syncing lines wrap to two lines: both slots reserve them there. */}
+            <div className="mt-1 min-h-5 max-md:min-h-10">
               {syncing && !creating && sb.sync ? (
                 <p role="status" aria-live="polite" className="text-small text-ink-muted" data-testid="syncing" data-read={sb.sync.read} data-expected={sb.sync.expected}>
                   {t("Syncing with")} {sb.config?.network === "localnet" ? t("localnet") : "devnet"}:{" "}

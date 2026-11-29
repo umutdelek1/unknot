@@ -12,7 +12,7 @@ export interface DebtTableProps {
   cells: bigint[][];
 }
 
-const CELL = "h-9 px-2 text-right align-middle font-mono text-mono-small tabular-nums whitespace-nowrap";
+const CELL = "h-9 px-2 text-right align-middle amount text-mono-small whitespace-nowrap";
 
 /** Static debt table (SPEC "statik grafik"): who owes whom, from outstanding on accepted invoices, with totals. */
 export function DebtTable({ names, cells }: DebtTableProps) {

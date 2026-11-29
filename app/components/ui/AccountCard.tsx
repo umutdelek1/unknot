@@ -47,7 +47,7 @@ function Row({ label, value, tone, strong }: { label: string; value: string; ton
   return (
     <div className={cx("flex h-8 items-center justify-between border-t", strong ? "border-rule-strong" : "border-rule")}>
       <dt className="text-ink-muted">{label}</dt>
-      <dd className={cx("min-w-[9ch] text-right font-mono text-mono tabular-nums", tone)}>{value}</dd>
+      <dd className={cx("min-w-[9ch] text-right amount text-mono", tone)}>{value}</dd>
     </div>
   );
 }

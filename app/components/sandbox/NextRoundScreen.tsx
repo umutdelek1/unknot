@@ -144,7 +144,7 @@ export function NextRoundScreen() {
               {rows.map(({ m, owes, cap, text, problem }) => (
                 <tr key={m.address} className="border-b border-rule last:border-b-0" data-member={m.address}>
                   <th scope="row" className="h-10 px-3 text-left font-normal">{memberName(m.data)}</th>
-                  <td className="h-10 px-3 text-right font-mono text-mono tabular-nums">{formatUnits(owes)}</td>
+                  <td className="h-10 px-3 text-right amount text-mono">{formatUnits(owes)}</td>
                   <td className="h-10 px-3 text-right">
                     <input
                       inputMode="decimal"
@@ -158,7 +158,7 @@ export function NextRoundScreen() {
                     />
                     {problem && <span className="mt-1 block text-small text-ink-muted" role="status">{problem}</span>}
                   </td>
-                  <td className="h-10 px-3 text-right font-mono text-mono tabular-nums text-ink-muted">{formatUnits(cap)}</td>
+                  <td className="h-10 px-3 text-right amount text-mono text-ink-muted">{formatUnits(cap)}</td>
                 </tr>
               ))}
             </tbody>
@@ -166,7 +166,7 @@ export function NextRoundScreen() {
               <tr className="border-t border-ink">
                 <th scope="row" className="h-10 px-3 text-left font-semibold">{t("Total")}</th>
                 <td />
-                <td className="h-10 px-3 text-right font-mono text-mono font-semibold tabular-nums" data-testid="next-total" data-units={valid ? total.toString() : ""}>
+                <td className="h-10 px-3 text-right amount text-mono font-semibold" data-testid="next-total" data-units={valid ? total.toString() : ""}>
                   {valid ? formatUnits(total) : EM_DASH}
                 </td>
                 <td />
