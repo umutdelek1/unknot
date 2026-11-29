@@ -97,9 +97,12 @@ Tutar biçimi: `€37,900` (İngilizce arayüz, binlik virgül, kuruş yalnızca
 
 ## 6. Logo
 
-- Kelime işareti: küçük harfle `unknot`, Fraunces 600 italik, `ink`.
-- Yanında 20 px'lik bir düğüm işareti: tek çizgiyle çizilmiş basit bir düğüm (overhand knot) SVG yolu, 1.5 px `ink`.
-- Sayfa ilk yüklendiğinde ve her başarılı kapanışta düğüm 600 ms içinde düz bir çizgiye açılır (iki SVG yolu arasında morph, ya da `stroke-dashoffset` ile düğüm silinir, düz çizgi çizilir).
+Ayrıntılar, konseptler ve puanlar: `docs/brand/LOGO.md`.
+
+- İşaret: tek bir ip önce "un" yazar, sonra düz bir çizgiye çekilir. Kilitli kullanımda (lockup) bu çizgi `unknot` kelimesinin taban çizgisidir.
+- Kelime işareti: küçük harfle `unknot`, Fraunces 600 italik (opsz 36, SOFT 0), `ink`.
+- Tek renk: `ink`, koyu zeminde `paper`. Logoda yeşil ya da kırmızı yok.
+- Sayfa ilk yüklendiğinde ve her başarılı kapanışta ipin kuyruğundaki ilmek 600 ms içinde çözülür: ilmekli parça `stroke-dashoffset` ile silinirken düz çizgi çizilir. Azaltılmış harekette yalnızca düz çizgi.
 
 ## 7. Bileşenler
 

@@ -39,6 +39,8 @@ const plexMono = IBM_Plex_Mono({
 export const viewport: Viewport = { themeColor: "#dcd6c8" };
 
 export const metadata: Metadata = {
+  // Absolute base for the Open Graph and Twitter image URLs (app/opengraph-image.png, app/twitter-image.png).
+  metadataBase: new URL("https://unknot-umut-28c4.vercel.app"),
   title: "Unknot",
   description: "Untie supply-chain debt. Verifiable on Solana.",
 };

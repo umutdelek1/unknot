@@ -1,5 +1,7 @@
 # Unknot
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/unknot-lockup-reversed.svg"><img src="docs/brand/unknot-lockup.svg" alt="Unknot" width="300"></picture>
+
 [![CI](https://github.com/umutdelek1/unknot/actions/workflows/ci.yml/badge.svg)](https://github.com/umutdelek1/unknot/actions/workflows/ci.yml)
 
 Unknot settles debtor-accepted supply-chain invoices against each other with the least cash, and a Solana (Anchor)
