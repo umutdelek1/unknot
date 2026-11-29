@@ -1,0 +1,28 @@
+Unknot — demo narration (English). One paragraph per segment; pause about half a second after each key number.
+
+[Hook]
+Three friends. A owes B €100. B owes C €100. C owes A €100. That is €300 of debt. Cash needed to settle it: zero. Each debt cancels the next.
+
+[The problem]
+Supply chains are full of these loops. A manufacturer, its suppliers, a logistics firm and a distributor all owe each other at once. Yet every invoice still waits for its own bank transfer.
+
+[Why now]
+Two things make this solvable now. Since January 2026, Belgium has required Peppol e-invoices between companies, so the debt data is structured. And in Slovenia, the state agency AJPES runs a mandatory multilateral set-off every month. The method works at national scale.
+
+[Live demo: cluster and upload]
+This is the live sandbox on Solana devnet. One click creates a cluster: five companies and nine invoices, registered on chain. We upload the tenth invoice as a Peppol UBL file. The debtor sees the amount read from chain, and accepts it. The cluster now holds €199,000 of debt.
+
+[Round 1: no cash]
+Round one. No member puts in any cash. The solver finds the loops, and the program settles them in one transaction. €33,000 closed. Zero cash. Here is that transaction on a Solana explorer: every leg checked by the program, all or nothing.
+
+[Round 2: with cash]
+Round two. Each member brings ten percent of what it still owes: €16,600, into a vault the program controls. One transaction closes €37,900 more, with €15,400 of cash. The cluster's debt falls from €199,000 to €128,100.
+
+[Fraud desk]
+Now, the fraud desk. Someone tries to send company L's payout to their own account. The program rejects it: WrongPayoutAccount. No balances changed. Then each member claims its exact share, and the vault ends at zero.
+
+[Why Solana, why trust it]
+Why Solana? A whole round settles atomically, in one transaction, and every account is public. So anyone can audit it, with no wallet, even through their own RPC. The page reads the accounts and events, and re-runs the solver in the browser. Nine of nine checks: verified. Behind that: a directed test for each of 18 attacks, and 208 live end-to-end checks with zero failures.
+
+[Close]
+Unknot. The solver proposes; the chain decides.
