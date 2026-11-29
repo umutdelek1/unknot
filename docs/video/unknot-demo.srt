@@ -1,0 +1,184 @@
+1
+00:00:03,350 --> 00:00:04,522
+Three friends.
+
+2
+00:00:04,522 --> 00:00:10,056
+A owes B €100. B owes C €100. C owes A €100.
+
+3
+00:00:10,056 --> 00:00:12,164
+That is €300 of debt.
+
+4
+00:00:12,164 --> 00:00:14,966
+Cash needed to settle it: zero.
+
+5
+00:00:14,966 --> 00:00:17,350
+Each debt cancels the next.
+
+6
+00:00:17,350 --> 00:00:19,915
+Supply chains are full of these loops.
+
+7
+00:00:19,915 --> 00:00:22,380
+A manufacturer, its suppliers,
+
+8
+00:00:22,380 --> 00:00:26,494
+a logistics firm and a distributor all owe each other at once.
+
+9
+00:00:26,494 --> 00:00:30,680
+Yet every invoice still waits for its own bank transfer.
+
+10
+00:00:30,683 --> 00:00:32,890
+Two things make this solvable now.
+
+11
+00:00:32,890 --> 00:00:35,040
+Since January 2026,
+
+12
+00:00:35,040 --> 00:00:38,380
+Belgium has required Peppol e-invoices between companies,
+
+13
+00:00:38,380 --> 00:00:40,649
+so the debt data is structured.
+
+14
+00:00:40,649 --> 00:00:45,580
+And in Slovenia, the state agency AJPES runs
+
+15
+00:00:45,580 --> 00:00:48,989
+a mandatory multilateral set-off every month.
+
+16
+00:00:48,989 --> 00:00:51,683
+The method works at national scale.
+
+17
+00:00:51,683 --> 00:00:54,676
+This is the live sandbox on Solana devnet.
+
+18
+00:00:54,676 --> 00:00:56,580
+One click creates a cluster:
+
+19
+00:00:56,580 --> 00:01:00,279
+five companies and nine invoices, registered on chain.
+
+20
+00:01:00,279 --> 00:01:03,794
+We upload the tenth invoice as a Peppol UBL file.
+
+21
+00:01:03,794 --> 00:01:07,412
+The debtor sees the amount read from chain, and accepts it.
+
+22
+00:01:07,412 --> 00:01:12,524
+The cluster now holds €199,000 of debt.
+
+23
+00:01:13,017 --> 00:01:15,831
+Round one. No member puts in any cash.
+
+24
+00:01:15,831 --> 00:01:17,120
+The solver finds the loops,
+
+25
+00:01:17,120 --> 00:01:20,932
+and the program settles them in one transaction.
+
+26
+00:01:20,932 --> 00:01:25,205
+€33,000 closed. Zero cash.
+
+27
+00:01:25,205 --> 00:01:28,580
+Here is that transaction on a Solana explorer:
+
+28
+00:01:28,580 --> 00:01:31,943
+every leg checked by the program, all or nothing.
+
+29
+00:01:31,950 --> 00:01:36,360
+Round two. Each member brings ten percent of what it still owes:
+
+30
+00:01:36,360 --> 00:01:40,889
+€16,600, into a vault the program controls.
+
+31
+00:01:40,889 --> 00:01:48,935
+One transaction closes €37,900 more, with €15,400 of cash.
+
+32
+00:01:48,935 --> 00:01:56,322
+The cluster's debt falls from €199,000 to €128,100.
+
+33
+00:01:56,917 --> 00:01:58,060
+Now, the fraud desk.
+
+34
+00:01:58,060 --> 00:02:01,876
+Someone tries to send company L's payout to their own account.
+
+35
+00:02:01,876 --> 00:02:05,041
+The program rejects it: WrongPayoutAccount.
+
+36
+00:02:05,041 --> 00:02:06,855
+No balances changed.
+
+37
+00:02:06,855 --> 00:02:11,717
+Then each member claims its exact share, and the vault ends at zero.
+
+38
+00:02:11,717 --> 00:02:14,740
+Why Solana? A whole round settles atomically,
+
+39
+00:02:14,740 --> 00:02:18,613
+in one transaction, and every account is public.
+
+40
+00:02:18,613 --> 00:02:23,135
+So anyone can audit it, with no wallet, even through their own RPC.
+
+41
+00:02:23,135 --> 00:02:25,020
+The page reads the accounts and events,
+
+42
+00:02:25,020 --> 00:02:27,903
+and re-runs the solver in the browser.
+
+43
+00:02:27,903 --> 00:02:30,553
+Nine of nine checks: verified.
+
+44
+00:02:30,553 --> 00:02:34,280
+Behind that: a directed test for each of 18 attacks,
+
+45
+00:02:34,280 --> 00:02:38,783
+and 208 live end-to-end checks with zero failures.
+
+46
+00:02:39,233 --> 00:02:43,403
+Unknot. The solver proposes; the chain decides.
+
