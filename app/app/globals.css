@@ -282,11 +282,14 @@
 /*
  * §7.8 rope graph. Closing ink: the green rope is drawn over the ink one from end to end (pathLength is 1, so the dash
  * is one whole rope). Duration and start delay come from the component, which staggers the ropes of a cycle.
- * React Flow's base sheet draws nothing else: no background, no grid, no controls.
  */
 .rope-ink {
   stroke-dasharray: 1;
-  animation: rope-ink var(--rope-ink-ms, 500ms) ease-in-out var(--rope-ink-delay, 0ms) both;
+  animation: rope-ink var(--rope-ink-ms, 500ms) var(--ease-flow) var(--rope-ink-delay, 0ms) both;
+  transition: opacity 240ms var(--ease-ink);
+}
+.rope-ink[data-fade="true"] {
+  opacity: 0;
 }
 @keyframes rope-ink {
   from {
@@ -296,23 +299,29 @@
     stroke-dashoffset: 0;
   }
 }
+/* The amount a rope closed rises 10 px from its pill and fades. */
+.rope-delta {
+  animation: rope-delta var(--rope-delta-ms, 600ms) var(--ease-ink) both;
+}
+@keyframes rope-delta {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .rope-ink {
+  .rope-ink,
+  .rope-delta {
     animation: none;
     stroke-dasharray: none;
   }
-}
-.react-flow {
-  --xy-background-color-default: transparent;
-  background: transparent;
-}
-.react-flow .react-flow__attribution {
-  background: transparent;
-  color: var(--color-ink-faint);
-  font-size: 0.6875rem;
-}
-.react-flow__attribution a {
-  color: inherit;
 }
 
 /* §7.9 liquidity slider: a 1 px ink rail and a 14 px solid square handle. */

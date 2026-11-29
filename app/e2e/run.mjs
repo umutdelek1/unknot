@@ -70,7 +70,7 @@ async function ropesSteady(label) {
     let frames = 0, gaps = 0, max = 0;
     const end = performance.now() + 3000;
     const tick = () => {
-      const n = document.querySelectorAll('[data-testid="rope-graph"] .react-flow__edge').length;
+      const n = document.querySelectorAll('[data-testid="rope-graph"] [data-testid="rope"]').length;
       max = Math.max(max, n);
       frames++;
       if (n < max) gaps++;
@@ -86,7 +86,7 @@ async function ropesSteady(label) {
 async function ropeChecks(rounds) {
   const x = demo.invoices.map((inv, i) => demo.round1.x_eur[i] + (rounds >= 2 ? demo.round2.x_eur[i] : 0));
   const left = demo.invoices.map((inv, i) => inv.amount_eur - x[i]);
-  // React Flow draws edges only after it has measured the nodes: wait for the ropes instead of racing the layout.
+  // The ropes are drawn from the first render of the graph; wait for them instead of racing the data.
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="rope"]').length > 0, null, { timeout: 15_000 }).catch(() => {});
   const ropes = await page.locator('[data-testid="rope"]').evaluateAll((els) => els.map((e) => ({ remaining: e.getAttribute("data-remaining"), closed: e.getAttribute("data-closed") })));
   check(ropes.length === 10, `rope graph draws 10 ropes after round ${rounds} (got ${ropes.length})`);

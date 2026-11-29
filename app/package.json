@@ -21,7 +21,6 @@
     "@unknot/client": "workspace:*",
     "@unknot/solver": "workspace:*",
     "@unknot/ubl": "workspace:*",
-    "@xyflow/react": "12.12.1",
     "motion": "14.14.0",
     "next": "16.4.6",
     "pdf-lib": "1.17.1",

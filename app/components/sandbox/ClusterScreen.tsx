@@ -189,7 +189,7 @@ export function ClusterScreen() {
           <div className="flex flex-col lg:col-span-5">
             <p className="text-label text-ink-muted">{t("Outstanding")}</p>
             <Figure as="p" testId="outstanding" size="hero" units={total?.amount ?? null} />
-            <p className="mt-4 min-h-6 text-body text-ink-muted">
+            <p className="mt-6 min-h-6 text-body text-ink-muted">
               {total ? (
                 <>
                   {t("outstanding across")}{" "} <span className="font-mono tabular-nums">{total.count}</span> {t(total.count === 1 ? "invoice" : "invoices")}

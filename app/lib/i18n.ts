@@ -477,6 +477,8 @@ const en = [
   "Preview · demo invoices",
   "across {0} Peppol BIS 3 UBL compatible invoices. Nothing is on-chain yet.",
   "This runs on Solana devnet with a test token. The preview comes from the demo files; once the cluster exists, every figure is read from the chain, and where it cannot be read, you see a dash.",
+  "{0} owes {1} {2}",
+  "{0}: owes {1}, owed {2}",
 ] as const;
 export type MessageKey = (typeof en)[number];
 
@@ -954,6 +956,8 @@ const tr = {
   "Preview · demo invoices": "Önizleme · demo faturaları",
   "across {0} Peppol BIS 3 UBL compatible invoices. Nothing is on-chain yet.": "{0} Peppol BIS 3 UBL uyumlu fatura üzerinden. Zincirde henüz bir şey yok.",
   "This runs on Solana devnet with a test token. The preview comes from the demo files; once the cluster exists, every figure is read from the chain, and where it cannot be read, you see a dash.": "Bu demo Solana devnet üzerinde, bir test tokeniyle çalışır. Önizleme demo dosyalarından gelir; küme oluşturulduktan sonra her rakam zincirden okunur, okunamayan yerde tire görürsünüz.",
+  "{0} owes {1} {2}": "{0}, {1} şirketine {2} borçlu",
+  "{0}: owes {1}, owed {2}": "{0}: borcu {1}, alacağı {2}",
 } as const satisfies Record<MessageKey, string>;
 
 type EnglishDictionary = { [Key in MessageKey]: Key };

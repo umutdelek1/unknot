@@ -100,7 +100,8 @@ export function installFixture(id: string): Installed | null {
         await wait(1500);
         return json({ error: "RPC_UNAVAILABLE", message: "Devnet did not answer." }, 502);
       }
-      const l = await ready;
+      // After a settle the fixture serves the next stage's ledger (`ledger` is replaced), not the one it started with.
+      const l = (await ready) && ledger;
       await wait(RPC_DELAY_MS);
       const calls = Array.isArray(body) ? (body as RpcCall[]) : [body as RpcCall];
       const out = calls.map((c) => answer(l!, c, clock()));

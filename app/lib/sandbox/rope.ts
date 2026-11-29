@@ -190,3 +190,205 @@ export function placeLabels(requests: readonly LabelRequest[], obstacles: readon
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Rope graph, second generation (PLAN section E): a fixed 720 × 440 view, a fixed pentagon, two-way debts as separate
+// arcs, collision-free labels and the focus/ink/delta timeline of the closing. New exports only; everything above is
+// unchanged. Still pure: no DOM, no I/O.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** E.1: the graph is drawn in this fixed view box, scaled by the browser. No measuring, no fitting. */
+export const VIEW = { w: 720, h: 440 } as const;
+const CENTRE: Point = { x: 360, y: 218 };
+const RX = 265;
+const RY = 170;
+
+/** E.1: seal centres, in member order. Five members sit on the pentagon (top, then clockwise); other counts on the same ellipse. */
+export function pentagonLayout(count: number): Point[] {
+  if (count === 5) {
+    return [
+      { x: 360, y: 56 },
+      { x: 612, y: 168 },
+      { x: 516, y: 356 },
+      { x: 204, y: 356 },
+      { x: 108, y: 168 },
+    ];
+  }
+  return circleLayout(count, RX, RY).map((p) => ({ x: p.x + CENTRE.x, y: p.y + CENTRE.y }));
+}
+
+/** E.2: where a rope leaves the debtor's seal and arrives at the seller's (room for the dot). */
+const RIM_FROM = 32;
+const RIM_TO = 36;
+/** Gravity: every rope hangs at least this much, and `slack` adds up to SAG_RANGE (px). */
+const SAG_BASE = 4;
+const SAG_RANGE = 28;
+
+/**
+ * A rope between two seal centres. `bow` px to the right of the direction of travel at the middle of the curve (so the
+ * two ropes of a two-way debt separate by 2 × bow), plus gravity `4 + 28 × slack` px on both control points.
+ */
+export function ropeGeometryV2(from: Point, to: Point, slack: number, bow: number): Rope {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const p0 = { x: from.x + ux * RIM_FROM, y: from.y + uy * RIM_FROM };
+  const p1 = { x: to.x - ux * RIM_TO, y: to.y - uy * RIM_TO };
+  const sag = SAG_BASE + SAG_RANGE * Math.min(1, Math.max(0, slack));
+  // A cubic whose control points are both offset by k reaches 3/4 k at its middle: ask for bow, offset by 4/3 bow.
+  const k = (bow * 4) / 3;
+  const off = { x: -uy * k, y: ux * k + sag };
+  const c1 = { x: p0.x + (p1.x - p0.x) / 3 + off.x, y: p0.y + (p1.y - p0.y) / 3 + off.y };
+  const c2 = { x: p0.x + ((p1.x - p0.x) * 2) / 3 + off.x, y: p0.y + ((p1.y - p0.y) * 2) / 3 + off.y };
+  const r = (n: number) => Math.round(n * 10) / 10;
+  return {
+    d: `M${r(p0.x)} ${r(p0.y)} C${r(c1.x)} ${r(c1.y)} ${r(c2.x)} ${r(c2.y)} ${r(p1.x)} ${r(p1.y)}`,
+    tip: p1,
+    pts: [p0, c1, c2, p1],
+    mid: { x: (p0.x + 3 * c1.x + 3 * c2.x + p1.x) / 8, y: (p0.y + 3 * c1.y + 3 * c2.y + p1.y) / 8 },
+  };
+}
+
+/** Bow of a rope that is one of a pair (E.2), and the extra bow per further invoice between the same two companies. */
+export const BOW_PAIR = 22;
+const BOW_STEP = 14;
+
+/**
+ * E.2: `bow` per invoice. A company pair with ropes in both directions gives each rope 22 px; a single rope hangs by its
+ * sag only (0); several invoices with the same debtor and seller get 22 + 14 × k for the k-th (in input order).
+ */
+export function ropeBows(invoices: readonly { id: string; debtor: string; seller: string }[]): Map<string, number> {
+  const directions = new Map<string, Set<string>>();
+  for (const inv of invoices) {
+    const key = inv.debtor < inv.seller ? `${inv.debtor}|${inv.seller}` : `${inv.seller}|${inv.debtor}`;
+    (directions.get(key) ?? directions.set(key, new Set()).get(key)!).add(`${inv.debtor}>${inv.seller}`);
+  }
+  const seen = new Map<string, number>();
+  const out = new Map<string, number>();
+  for (const inv of invoices) {
+    const key = inv.debtor < inv.seller ? `${inv.debtor}|${inv.seller}` : `${inv.seller}|${inv.debtor}`;
+    const directed = `${inv.debtor}>${inv.seller}`;
+    const k = seen.get(directed) ?? 0;
+    seen.set(directed, k + 1);
+    const twoWay = (directions.get(key)?.size ?? 0) > 1;
+    out.set(inv.id, k > 0 ? BOW_PAIR + BOW_STEP * k : twoWay ? BOW_PAIR : 0);
+  }
+  return out;
+}
+
+/** E.5: the closing, per cycle: focus on it, ink runs, ropes thin, a gap. A rope's new amount is shown as the ink passes it. */
+export const FOCUS_MS = 240;
+export const DELTA_MS = 600;
+
+/** Total time of the closing: every cycle focus + ink + thin + gap (the last gap is not waited for), then the focus is released. */
+export function closingMs(cycles: number): number {
+  return cycles === 0 ? 0 : cycles * (FOCUS_MS + INK_MS + THIN_MS + GAP_MS) - GAP_MS + FOCUS_MS;
+}
+
+/** E.3: amount label box for a printed amount: Plex Mono 12 px, 7.25 px per character plus 14 px padding, 20 px high. */
+export function labelSize(text: string): { w: number; h: number } {
+  return { w: Math.round((text.length * 7.25 + 14) * 10) / 10, h: 20 };
+}
+
+/** E.1: a company name in at most two lines of at most `max` characters (Plex Sans 500 12 px); a third line is cut with "…". */
+export function nameLines(name: string, max = 16): string[] {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    if (line && (line + " " + word).length > max) {
+      lines.push(line);
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+  }
+  if (line) lines.push(line);
+  if (lines.length <= 2) return lines;
+  const kept = lines.slice(0, 2);
+  kept[1] = `${kept[1]!.slice(0, Math.max(1, max - 1))}…`;
+  return kept;
+}
+
+const NAME_LINE_H = 14;
+const NAME_CHAR_W = 6.6;
+
+/**
+ * Where a seal's name sits (E.1): two lines below the seal, or, for a seal near the top edge (y < 100), one line above it
+ * so the name never lies on the ropes that leave downwards. `top` is the top of the text block, `lines` the lines.
+ */
+export function sealName(centre: Point, name: string): { lines: string[]; top: number; above: boolean } {
+  const above = centre.y < 100;
+  if (above) return { lines: [name], top: centre.y - SEAL_RADIUS - 8 - NAME_LINE_H + 3, above };
+  const lines = nameLines(name);
+  return { lines, top: centre.y + SEAL_RADIUS + 6, above };
+}
+
+/** Obstacle boxes of one seal: its ring and its name block. Labels keep clear of both. */
+export function sealBoxes(centre: Point, name: string): Rect[] {
+  const { lines, top } = sealName(centre, name);
+  const w = Math.min(190, Math.max(...lines.map((l) => l.length), 1) * NAME_CHAR_W + 8);
+  return [
+    { x: centre.x - SEAL_RADIUS, y: centre.y - SEAL_RADIUS, w: 2 * SEAL_RADIUS, h: 2 * SEAL_RADIUS },
+    { x: centre.x - w / 2, y: top, w, h: lines.length * NAME_LINE_H },
+  ];
+}
+
+const LABEL_STOPS_V2 = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74] as const;
+const LABEL_OFFSETS = [14, -14, 28, -28] as const;
+
+/**
+ * E.3: like `placeLabels`, plus a sideways search. Each label first slides along its rope over LABEL_STOPS_V2; if the best
+ * stop still overlaps something, the stops are tried again at ±14 and ±28 px off the rope (away from the graph centre
+ * first); the least-cost position wins, ties go to the earlier candidate, bigger ropes choose first, then by id. Centres are
+ * kept inside the view. Deterministic.
+ */
+export function placeLabelsV2(requests: readonly LabelRequest[], obstacles: readonly Rect[]): Map<string, Point> {
+  const order = [...requests].sort((a, b) => (a.weight === b.weight ? (a.id < b.id ? -1 : 1) : b.weight - a.weight));
+  const placed: Rect[] = [];
+  const out = new Map<string, Point>();
+  const clamp = (p: Point, w: number): Point => ({
+    x: Math.min(VIEW.w - w / 2 - 4, Math.max(w / 2 + 4, p.x)),
+    y: Math.min(VIEW.h - 14, Math.max(14, p.y)),
+  });
+  for (const req of order) {
+    const cost = (at: Point) => {
+      const box = { x: at.x - req.w / 2, y: at.y - req.h / 2, w: req.w, h: req.h };
+      return { box, cost: [...placed, ...obstacles].reduce((n, r) => n + overlapArea(box, r, LABEL_GAP), 0) };
+    };
+    let best: { at: Point; box: Rect; cost: number; stop: number } | null = null;
+    for (const t of LABEL_STOPS_V2) {
+      const at = clamp(bezierAt(req.rope.pts, t), req.w);
+      const c = cost(at);
+      if (best === null || c.cost < best.cost) best = { at, ...c, stop: t };
+      if (c.cost === 0) break;
+    }
+    if (best && best.cost > 0) {
+      // Sideways: the normal of the rope at the best stop, signed to point away from the graph centre.
+      const e = 0.01;
+      const a = bezierAt(req.rope.pts, Math.max(0, best.stop - e));
+      const b = bezierAt(req.rope.pts, Math.min(1, best.stop + e));
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      let n = { x: -(b.y - a.y) / len, y: (b.x - a.x) / len };
+      const base = bezierAt(req.rope.pts, best.stop);
+      if (n.x * (base.x - CENTRE.x) + n.y * (base.y - CENTRE.y) < 0) n = { x: -n.x, y: -n.y };
+      let side = best;
+      for (const off of LABEL_OFFSETS) {
+        for (const t of LABEL_STOPS_V2) {
+          const p = bezierAt(req.rope.pts, t);
+          const at = clamp({ x: p.x + n.x * off, y: p.y + n.y * off }, req.w);
+          const c = cost(at);
+          if (c.cost < side.cost) side = { at, ...c, stop: t };
+          if (c.cost === 0) break;
+        }
+        if (side.cost === 0) break;
+      }
+      best = side;
+    }
+    if (best) {
+      placed.push(best.box);
+      out.set(req.id, best.at);
+    }
+  }
+  return out;
+}
