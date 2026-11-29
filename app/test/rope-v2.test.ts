@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   BOW_PAIR,
+  CROP,
   DELTA_MS,
   FOCUS_MS,
   GAP_MS,
@@ -41,6 +42,15 @@ const NAMES: Record<string, string> = {
   L: "Lambermont Logistique SA",
   D: "Zonnebeke Distributie BV",
 };
+
+test("the drawn crop contains every seal and name of the pentagon", () => {
+  const names = ["Kantelberg Machinebouw NV", "Ravelstein Staal BV", "Oudemolen Kunststoffen NV", "Lambermont Logistique SA", "Zonnebeke Distributie BV"];
+  pentagonLayout(5).forEach((c, i) => {
+    for (const box of sealBoxes(c, names[i]!)) {
+      assert.ok(box.x >= CROP.x && box.x + box.w <= CROP.x + CROP.w && box.y >= 0 && box.y + box.h <= VIEW.h, `box of seal ${i} is inside the crop`);
+    }
+  });
+});
 
 const formatEur = (n: number) => `€${n.toLocaleString("en-IE")}`;
 

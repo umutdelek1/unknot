@@ -16,7 +16,7 @@ export function Notice({ error, onRetry }: { error: UiError | null; onRetry?: ()
   if (!error) return null;
   if (error.program) {
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-x-6 gap-y-2 bg-red-wash px-4 py-3">
+      <div role="alert" className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-card border border-stamp-red/40 bg-red-wash px-4 py-3 shadow-slip">
         <Stamp kind="rejected" detail={error.text} />
         <p className="text-small">
           {t("Rejected by the program:")}{" "} <span className="font-mono text-stamp-red">{error.text}</span>{t(". No balances changed.")}
@@ -30,7 +30,7 @@ export function Notice({ error, onRetry }: { error: UiError | null; onRetry?: ()
     : localizeText(language, t, error.text, error.kind === "timeout" ? "Transaction confirmation timed out. Check the ledger before trying again." : undefined);
   const prose = error.kind !== undefined && error.kind !== "other";
   return (
-    <div role="alert" data-testid="notice" data-kind={error.kind ?? "other"} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 bg-paper-sunk px-4 py-3">
+    <div role="alert" data-testid="notice" data-kind={error.kind ?? "other"} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-card border border-rule-strong bg-paper-raised px-4 py-3 shadow-slip">
       <p className={prose ? "min-w-0 flex-1 text-small text-ink" : "min-w-0 flex-1 font-mono text-mono-small text-ink"}>{copy}</p>
       {error.retryable && onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry} data-testid="notice-retry">

@@ -199,6 +199,11 @@ export function placeLabels(requests: readonly LabelRequest[], obstacles: readon
 
 /** E.1: the graph is drawn in this fixed view box, scaled by the browser. No measuring, no fitting. */
 export const VIEW = { w: 720, h: 440 } as const;
+/**
+ * The part of the view box that is drawn: geometry lives in 720 × 440, but the seals and names only span x 53 to 667, so the
+ * picture is cropped to x 40 to 680. The same box is shown a little larger, which keeps the amount pills legible.
+ */
+export const CROP = { x: 40, w: 640 } as const;
 const CENTRE: Point = { x: 360, y: 218 };
 const RX = 265;
 const RY = 170;

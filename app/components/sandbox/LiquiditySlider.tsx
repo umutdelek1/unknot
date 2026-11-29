@@ -10,10 +10,10 @@ import { simulateLiquidity, SLIDER_MAX_PERCENT } from "@unknot/client";
 import { useId, useMemo, useState } from "react";
 import { formatUnits } from "@/lib/format";
 import type { LiquidityBase } from "@/lib/sandbox/liquidity";
-import { Figure } from "@/components/ui";
+import { Figure, Sheet } from "@/components/ui";
 
 const TICKS = Array.from({ length: SLIDER_MAX_PERCENT / 5 + 1 }, (_, i) => i * 5);
-const HANDLE_PX = 14;
+const HANDLE_PX = 16;
 
 export function LiquiditySlider({ base }: { base: LiquidityBase }) {
   const t = useT();
@@ -31,7 +31,7 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
   const budgetTotal = point ? Object.values(point.budgets).reduce((s, b) => s + b, 0n) : null;
 
   return (
-    <section aria-labelledby={`${id}-h`} className="flex flex-col gap-5" data-testid="liquidity">
+    <Sheet aria-labelledby={`${id}-h`} pad="md" className="flex flex-col gap-5" data-testid="liquidity">
       <div className="flex flex-col items-start gap-4 md:flex-row md:justify-between md:gap-6">
         <div>
           <h2 id={`${id}-h`} className="font-serif text-h2">{t("What more cash would close")}</h2>
@@ -59,6 +59,8 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
           onChange={(e) => setPercent(Number(e.target.value))}
           aria-label={t("Cash budget as a share of each member's debt, in percent")}
           aria-valuetext={t("{0} percent", percent)}
+          // The track is filled with ink up to the thumb: a hard-stop fill, not a decorative gradient.
+          style={{ "--p": `calc(${HANDLE_PX / 2}px + (100% - ${HANDLE_PX}px) * ${percent / SLIDER_MAX_PERCENT})` } as React.CSSProperties}
           data-testid="slider"
         />
         <div className="relative h-8" aria-hidden="true">
@@ -95,6 +97,6 @@ export function LiquiditySlider({ base }: { base: LiquidityBase }) {
           </dd>
         </div>
       </dl>
-    </section>
+    </Sheet>
   );
 }

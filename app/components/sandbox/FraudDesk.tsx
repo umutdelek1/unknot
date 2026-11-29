@@ -149,11 +149,11 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
               data-runs={runs[info.id] ?? 0}
               className={cx("border-t border-rule px-1 py-2.5", !reduce && flash === info.id && "bg-red-wash")}
             >
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
-                <p className="min-w-[9rem] text-small font-medium">{t(info.title)}</p>
+              <div className="grid grid-cols-[minmax(7.5rem,1fr)_auto] items-center gap-x-3">
+                <p className="text-small font-medium">{t(info.title)}</p>
                 <Button
                   variant="danger"
-                  size="sm" className="max-w-[12rem]"
+                  size="sm" className="h-auto! min-h-8 max-w-[10.5rem] py-1 leading-4 whitespace-normal!"
                   data-testid={`attack-${info.id}-button`}
                   onClick={() => void attempt(info)}
                   loading={running === info.id ? "confirming" : null}

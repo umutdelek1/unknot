@@ -11,7 +11,7 @@ import { isAddress, type Address } from "@solana/kit";
 import { motion, useReducedMotion } from "motion/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Button, LoadingLedger, Stamp } from "@/components/ui";
+import { Button, LoadingLedger, Sheet, Stamp } from "@/components/ui";
 import { INK_WEAR_FILTER } from "@/components/ui/InkDefs";
 import { useSandbox } from "@/components/sandbox/SandboxProvider";
 import { auditRound, type AuditReport, type CheckRow, type Evidence } from "@/lib/audit/checks";
@@ -125,9 +125,10 @@ export function AuditScreen() {
   const shownRound = load.state === "idle" ? null : load.round;
 
   return (
-    <main className="mx-auto max-w-audit px-6 pt-10 pb-24">
+    <main className="mx-auto max-w-audit px-6 pt-8 pb-24 max-md:px-4">
+      <Sheet stack={2} pad="lg">
       <h1 className="font-serif text-h1">{t("Audit this round")}</h1>
-      <p className="mt-2 font-mono text-mono-small text-ink-muted" data-testid="audit-round" data-round={shownRound ?? ""}>
+      <p className="mt-2 min-h-9 break-all font-mono text-mono-small text-ink-muted md:min-h-[1.125rem]" data-testid="audit-round" data-round={shownRound ?? ""}>
         {shownRound ? (
           <a href={explorerAddressUrl(shownRound)} target="_blank" rel="noopener noreferrer" className="underline decoration-rule-strong underline-offset-2 hover:decoration-ink">
             {shownRound} <span aria-hidden="true">↗</span>
@@ -243,6 +244,7 @@ export function AuditScreen() {
         {load.state === "loading" && <LoadingLedger rows={9} />}
         {load.state === "done" && <Report report={load.report} />}
       </section>
+      </Sheet>
     </main>
   );
 }
@@ -350,7 +352,7 @@ function AuditedSeal({ roundId, settledAt }: { roundId: bigint; settledAt: numbe
         role="img"
         aria-label={t("Audited: round {0}, {1}", roundId, date)}
         data-testid="audited-seal"
-        className="inline-block text-green-ink select-none"
+        className="stamp inline-block text-green-ink select-none"
         style={{ filter: INK_WEAR_FILTER, rotate: -6 }}
         initial={reduce ? false : { scale: 1.4, opacity: 0 }}
         animate={reduce ? { scale: 1, opacity: 0.85 } : { scale: [1.4, 0.96, 1], opacity: [0, 0.9, 0.85] }}

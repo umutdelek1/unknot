@@ -100,11 +100,13 @@ for (const id of SCREENS) {
       cls: Number(window.__shifts.reduce((s, e) => s + e.value, 0).toFixed(4)),
       overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       height: document.documentElement.scrollHeight,
+      // PLAN G.3.6: one primary (green) action per screen.
+      greenButtons: document.querySelectorAll("button.bg-green-ink:not(:disabled)").length,
     }));
     const name = `${id}-${shot.w}x${shot.h}${shot.lang === "tr" ? "-tr" : ""}.png`;
     await page.screenshot({ path: join(out, name), fullPage: true });
     report.push({ id, shot: name, state, ms: Date.now() - started, ...metrics });
-    console.log(`${name.padEnd(36)} ${String(state).padEnd(8)} CLS ${metrics.cls}  overflow-x ${metrics.overflowX}px  height ${metrics.height}px`);
+    console.log(`${name.padEnd(36)} ${String(state).padEnd(8)} CLS ${metrics.cls}  overflow-x ${metrics.overflowX}px  height ${metrics.height}px  green ${metrics.greenButtons}`);
     await context.close();
   }
 }

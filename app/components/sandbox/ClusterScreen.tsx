@@ -151,7 +151,7 @@ export function ClusterScreen() {
   const preview = demo ? { total: demo.invoices.reduce((sum, i) => sum + i.parsed.amount, 0n), count: demo.invoices.length } : null;
   if (!hasCluster) {
     return (
-      <Page>
+      <Page className="pb-8!">
         <Welcome onCreate={createNew} creating={creating} disabled={!sb.tx || creating || relayerLow} waiting={!sb.tx && !sb.configError} preview={preview} />
         <Notice error={error} onRetry={retry} />
         <PendingNote active={creating} what={t("Creating the cluster.")} />
@@ -246,8 +246,15 @@ export function ClusterScreen() {
             {view && !partial ? (
               <RopeGraph nodes={heroNodes} invoices={heroRopes} cycles={null} playKey={null} />
             ) : (
-              <div className="aspect-[720/440] w-full">
-                <LoadingLedger rows={4} className="h-full" />
+              // The same boxes as the graph (drawing, readout line, caption), so the real graph fills them without a shift.
+              <div className="flex flex-col gap-2" aria-hidden={false}>
+                <div className="aspect-[640/440] w-full">
+                  <LoadingLedger rows={4} className="h-full" />
+                </div>
+                <p className="h-5" />
+                <p className="invisible text-small" aria-hidden="true">
+                  {t("A rope is an invoice from its debtor to its seller; it thins as it is set off. A dashed line is an invoice set off in full.")}
+                </p>
               </div>
             )}
           </div>
@@ -359,7 +366,7 @@ function ClusterSkeleton() {
         <p className="text-label text-ink-muted">{t("Outstanding")}</p>
         <Figure units={null} size="hero" />
         <p className="mt-2 min-h-6 text-body text-ink-muted">{t("Reading the chain.")}</p>
-        <div className="mt-8 aspect-[720/440] w-full">
+        <div className="mt-8 aspect-[640/440] w-full">
           <LoadingLedger rows={4} className="h-full" />
         </div>
       </Sheet>

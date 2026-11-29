@@ -357,6 +357,7 @@ export function RoundScreen() {
             </div>
           </header>
 
+          <Sheet pad="md" className="flex flex-col gap-6">
           <section aria-label={t("Result")}>
             <div className="mb-2 min-h-8">
               {thisPreview && (
@@ -370,7 +371,7 @@ export function RoundScreen() {
               )}
             </div>
             <Figure units={figure} size="figure" count instant={holdFigure} as="p" testId="figure" />
-            <p className="min-h-12 max-w-[36rem] text-body text-ink-muted" data-testid="figure-caption">
+            <p className="mt-3 min-h-12 max-w-[36rem] text-body text-ink-muted max-md:min-h-24" data-testid="figure-caption">
               {closed === null
                 ? settled || aborted ? t("nothing was closed.") : t("Run Solve to see what this round would close.")
                 : cash === 0n
@@ -398,6 +399,7 @@ export function RoundScreen() {
               sb.setClosing(false);
             }}
           />
+          </Sheet>
 
           <Notice
             error={error}

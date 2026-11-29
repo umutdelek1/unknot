@@ -2,7 +2,7 @@
 
 import { useT } from "@/components/LanguageProvider";
 
-// DESIGN §7.8 / PLAN E, the rope graph. Plain SVG in a fixed 720 × 440 view box (no measuring, no fitting, so it can never
+// DESIGN §7.8 / PLAN E, the rope graph. Plain SVG in a fixed 720 × 440 geometry (drawn cropped to 640 × 440) (no measuring, no fitting, so it can never
 // resize or blink): five seals on a fixed pentagon, one rope per invoice from its debtor to its seller.
 //
 // Thickness follows what is still outstanding, slack is the opposite, an invoice set off in full stays as a dashed
@@ -26,6 +26,7 @@ import {
   GAP_MS,
   INK_MS,
   THIN_MS,
+  CROP,
   VIEW,
   labelSize,
   pentagonLayout,
@@ -287,9 +288,9 @@ export function RopeGraph({ nodes, invoices, cycles, playKey, onPlayed }: RopeGr
 
   return (
     <figure className="flex flex-col gap-2" data-testid="rope-graph" data-state={state} data-cycles={cycles?.length ?? 0}>
-      <div className="aspect-[720/440] w-full" role="group" aria-label={t("Debt graph: {0} companies, {1} invoices with something outstanding", nodes.length, open)}>
+      <div className="aspect-[640/440] w-full" role="group" aria-label={t("Debt graph: {0} companies, {1} invoices with something outstanding", nodes.length, open)}>
         <svg
-          viewBox={`0 0 ${VIEW.w} ${VIEW.h}`}
+          viewBox={`${CROP.x} 0 ${CROP.w} ${VIEW.h}`}
           width="100%"
           className="block h-auto w-full"
           style={{ pointerEvents: state === "playing" ? "none" : undefined }}

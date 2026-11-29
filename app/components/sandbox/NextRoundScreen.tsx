@@ -11,7 +11,7 @@ import { DEFAULT_BUDGET_PERCENT, SANDBOX_ROLES, defaultBudgets } from "@unknot/c
 import type { Address } from "@solana/kit";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
-import { Button, EmptyState, LoadingLedger } from "@/components/ui";
+import { Button, EmptyState, LoadingLedger, Sheet } from "@/components/ui";
 import { EM_DASH, formatUnits } from "@/lib/format";
 import { budgetCap, parseEuroInput, toEuroInput } from "@/lib/sandbox/budget-input";
 import { eligibleInvoices, memberName, memberTotals, sortMembers } from "@/lib/sandbox/derive";
@@ -128,7 +128,7 @@ export function NextRoundScreen() {
         <p className="text-small text-amber-ink">{t("No accepted invoice is eligible yet; the round opens once one is.")}</p>
       )}
 
-      <section aria-labelledby="next-budgets-h" className="flex flex-col gap-3">
+      <Sheet aria-labelledby="next-budgets-h" pad="md" className="flex flex-col gap-3">
         <h2 id="next-budgets-h" className="font-serif text-h2">{t("Budgets for round")}{" "}{nextId.toString()}</h2>
         <div className="relative overflow-x-auto overscroll-x-contain rounded-card border border-rule bg-paper-raised shadow-slip">
           <table className="w-full min-w-[40rem] border-collapse text-small" data-testid="next-budgets">
@@ -174,7 +174,7 @@ export function NextRoundScreen() {
             </tfoot>
           </table>
         </div>
-      </section>
+      </Sheet>
     </Page>
   );
 }
