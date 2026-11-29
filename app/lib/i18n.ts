@@ -473,6 +473,10 @@ const en = [
   "Figures",
   "Fraunces with lining tabular numerals; the euro sign is small and raised. An unread figure prints a dash in the same box.",
   "Small button",
+  "Unknot sets accepted supply-chain invoices off against each other, so only the difference has to move, and a Solana program checks every settlement.",
+  "Preview · demo invoices",
+  "across {0} Peppol BIS 3 UBL compatible invoices. Nothing is on-chain yet.",
+  "This runs on Solana devnet with a test token. The preview comes from the demo files; once the cluster exists, every figure is read from the chain, and where it cannot be read, you see a dash.",
 ] as const;
 export type MessageKey = (typeof en)[number];
 
@@ -946,6 +950,10 @@ const tr = {
   "Figures": "Rakamlar",
   "Fraunces with lining tabular numerals; the euro sign is small and raised. An unread figure prints a dash in the same box.": "Fraunces, hizalı sabit genişlikli rakamlar; euro işareti küçük ve yukarıda. Okunamayan rakam aynı kutuda tire gösterir.",
   "Small button": "Küçük düğme",
+  "Unknot sets accepted supply-chain invoices off against each other, so only the difference has to move, and a Solana program checks every settlement.": "Unknot, tedarik zincirindeki kabul edilmiş faturaları birbirine karşı mahsup eder; yalnızca fark hareket eder ve her mahsubu bir Solana programı doğrular.",
+  "Preview · demo invoices": "Önizleme · demo faturaları",
+  "across {0} Peppol BIS 3 UBL compatible invoices. Nothing is on-chain yet.": "{0} Peppol BIS 3 UBL uyumlu fatura üzerinden. Zincirde henüz bir şey yok.",
+  "This runs on Solana devnet with a test token. The preview comes from the demo files; once the cluster exists, every figure is read from the chain, and where it cannot be read, you see a dash.": "Bu demo Solana devnet üzerinde, bir test tokeniyle çalışır. Önizleme demo dosyalarından gelir; küme oluşturulduktan sonra her rakam zincirden okunur, okunamayan yerde tire görürsünüz.",
 } as const satisfies Record<MessageKey, string>;
 
 type EnglishDictionary = { [Key in MessageKey]: Key };

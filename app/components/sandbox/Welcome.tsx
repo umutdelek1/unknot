@@ -2,16 +2,30 @@
 
 import { useT } from "@/components/LanguageProvider";
 
-// What the cluster screen says before any cluster exists: what Unknot does, the three steps of the demo and what the
-// numbers are. Left-aligned, on ledger lines (DESIGN §2, §7.12, §11: no centred hero, no row of feature cards).
-// The counts come from the demo manifest; nothing here is a figure of its own.
+// What the cluster screen says before any cluster exists. PLAN D.1: one sheet on the desk, left-aligned: the headline,
+// one sentence, the total of the demo invoices (read from the demo manifest and labelled as a preview), the one green
+// button and, on the right, the knot that unties. The I/II/III guide runs compact underneath. No centred hero, no row
+// of feature cards. The counts and the total come from the demo files; nothing here is a figure of its own.
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui";
+import { Button, Figure, Sheet } from "@/components/ui";
 import { WelcomeKnot } from "./WelcomeKnot";
 import { loadDemoCounts } from "@/lib/sandbox/demo";
 
-export function Welcome({ onCreate, creating, disabled, waiting }: { onCreate: () => void; creating: boolean; disabled: boolean; waiting: boolean }) {
+export function Welcome({
+  onCreate,
+  creating,
+  disabled,
+  waiting,
+  preview,
+}: {
+  onCreate: () => void;
+  creating: boolean;
+  disabled: boolean;
+  waiting: boolean;
+  /** Sum and count of the demo invoices as parsed from the demo files; `null` until they are read. */
+  preview: { total: bigint; count: number } | null;
+}) {
   const t = useT();
   const [counts, setCounts] = useState<{ companies: number; invoices: number } | null>(null);
   useEffect(() => {
@@ -32,37 +46,58 @@ export function Welcome({ onCreate, creating, disabled, waiting }: { onCreate: (
   ];
 
   return (
-    <section aria-labelledby="welcome-h" className="max-w-[46rem]" data-testid="welcome">
-      <div className="flex items-center gap-4 sm:gap-6">
-        <WelcomeKnot />
-        <h1 id="welcome-h" className="font-serif text-h1 opsz-display">{t("Untie supply-chain debt.")}</h1>
-      </div>
-      <p className="mt-3 text-body text-ink-muted">
-        {t("Companies along a supply chain owe each other money in loops. Unknot sets their accepted invoices off against each other, so only the difference has to move, and a Solana program checks every settlement.")}
-      </p>
+    <Sheet stack={2} pad="lg" className="max-lg:pb-5 lg:pb-8" aria-labelledby="welcome-h" data-testid="welcome">
+      <div className="grid grid-cols-1 items-center gap-x-6 gap-y-6 lg:grid-cols-12">
+        <div className="order-2 max-w-[34rem] lg:order-1 lg:col-span-6">
+          <h1
+            id="welcome-h"
+            className="font-serif text-title opsz-144 text-balance max-[1360px]:text-[3.5rem] max-[1360px]:leading-[3.5rem] max-md:text-[2.5rem] max-md:leading-[2.75rem]"
+          >
+            {t("Untie supply-chain debt.").split(" ").map((word, i) => (
+              <span key={i} className={word.includes("-") ? "whitespace-nowrap" : undefined}>{i > 0 && " "}{word}</span>
+            ))}
+          </h1>
+          <p className="mt-5 text-lead text-ink-muted">
+            {t("Unknot sets accepted supply-chain invoices off against each other, so only the difference has to move, and a Solana program checks every settlement.")}
+          </p>
 
-      <ol className="mt-8 border-b border-rule" aria-label={t("How to try it")} data-testid="welcome-steps">
+          <div className="mt-6" data-testid="welcome-preview">
+            <p className="text-label text-ink-muted">{t("Preview · demo invoices")}</p>
+            <Figure units={preview?.total ?? null} size="sm" as="p" testId="welcome-preview-total" />
+            <p className="min-h-5 text-small text-ink-muted">
+              {preview ? t("across {0} Peppol BIS 3 UBL compatible invoices. Nothing is on-chain yet.", preview.count) : null}
+            </p>
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Button onClick={onCreate} loading={creating ? "confirming" : null} disabled={disabled}>
+              {t("Create new cluster")}
+            </Button>
+            <p className="min-h-5 min-w-[14rem] text-small text-ink-muted" role="status">
+              {waiting && !creating ? t("Connecting to the server…") : null}
+            </p>
+          </div>
+        </div>
+        <div className="order-1 lg:order-2 lg:col-span-6">
+          <WelcomeKnot />
+        </div>
+      </div>
+
+      <ol className="mt-6 grid grid-cols-1 border-t border-rule lg:grid-cols-3 lg:gap-x-8" aria-label={t("How to try it")} data-testid="welcome-steps">
         {steps.map(([numeral, title, copy]) => (
-          <li key={numeral} className="grid grid-cols-[3rem_1fr] gap-x-4 border-t border-rule py-4">
+          <li key={numeral} className="grid grid-cols-[2.5rem_1fr] gap-x-4 border-b border-rule py-3 lg:border-b-0">
             <span className="font-serif text-h2 text-ink" aria-hidden="true">{numeral}</span>
             <div>
-              <h2 className="text-h3 font-semibold">{title}</h2>
-              <p className="mt-1 text-body text-ink-muted">{copy}</p>
+              <h2 className="text-h3">{title}</h2>
+              <p className="mt-1 text-small text-ink-muted">{copy}</p>
             </div>
           </li>
         ))}
       </ol>
 
-      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
-        <Button onClick={onCreate} loading={creating ? "confirming" : null} disabled={disabled}>
-          {t("Create new cluster")}
-        </Button>
-        {waiting && !creating && <p className="text-small text-ink-muted" role="status">{t("Connecting to the server…")}</p>}
-      </div>
-
-      <p className="mt-6 border-l-2 border-rule-strong pl-4 text-small text-ink-muted" data-testid="welcome-note">
-        {t("This runs on Solana devnet with a test token. Every figure on screen is read from the chain; where it cannot be read, you see a dash.")}
+      <p className="mt-2 border-l-2 border-rule-strong pl-4 text-small text-ink-muted" data-testid="welcome-note">
+        {t("This runs on Solana devnet with a test token. The preview comes from the demo files; once the cluster exists, every figure is read from the chain, and where it cannot be read, you see a dash.")}
       </p>
-    </section>
+    </Sheet>
   );
 }

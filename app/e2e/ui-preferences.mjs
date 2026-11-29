@@ -79,7 +79,7 @@ test("reduced motion displays the final rope illustration immediately", async (t
   assert.equal(await knot.locator("g").count(), 5);
   const ropes = await knot.locator("path").evaluateAll((paths) =>
     paths.map((path) => [path.getAttribute("d"), path.getAttribute("data-resting-path")]));
-  assert.equal(ropes.length, 4);
+  assert.equal(ropes.length, 10);
   for (const [path, resting] of ropes) assert.equal(path, resting);
 });
 

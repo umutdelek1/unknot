@@ -39,14 +39,14 @@ export function LedgerTable({ rows, caption }: { rows: LedgerRow[]; caption?: st
         <caption className="sr-only">{caption ?? t("Ledger")}</caption>
         <thead>
           <tr className="border-b border-ink text-left text-colhead uppercase text-ink-muted">
-            <th scope="col" className={cx(CELL, "pl-9")}>{t("Date")}</th>
-            <th scope="col" className={CELL}>{t("Invoice")}</th>
+            <th scope="col" className={cx(CELL, "w-[8.5rem] pl-9")}>{t("Date")}</th>
+            <th scope="col" className={cx(CELL, "w-[9.5rem]")}>{t("Invoice")}</th>
             <th scope="col" className={CELL}>{t("Seller")}</th>
             <th scope="col" className={CELL}>{t("Debtor")}</th>
-            <th scope="col" className={cx(CELL, "text-right")}>{t("Debit")}</th>
-            <th scope="col" className={cx(CELL, "text-right")}>{t("Credit")}</th>
-            <th scope="col" className={cx(CELL, "text-right")}>{t("Outstanding")}</th>
-            <th scope="col" className={CELL}>{t("Tx")}</th>
+            <th scope="col" className={cx(CELL, "w-[7.5rem] text-right")}>{t("Debit")}</th>
+            <th scope="col" className={cx(CELL, "w-[7.5rem] text-right")}>{t("Credit")}</th>
+            <th scope="col" className={cx(CELL, "w-[7.5rem] text-right")}>{t("Outstanding")}</th>
+            <th scope="col" className={cx(CELL, "w-[8rem]")}>{t("Tx")}</th>
           </tr>
         </thead>
         <tbody>
@@ -54,8 +54,8 @@ export function LedgerTable({ rows, caption }: { rows: LedgerRow[]; caption?: st
             <tr key={row.id} className={cx("border-b border-rule-blue last:border-b-0", row.settled && "bg-green-wash")}>
               <td className={cx(CELL, "pl-9 whitespace-nowrap text-ink-muted")}>{formatDate(row.date, language)}</td>
               <td className={cx(CELL, "whitespace-nowrap font-mono text-mono-small")}>{row.invoice}</td>
-              <td className={cx(CELL, "max-w-48 truncate")}>{row.seller}</td>
-              <td className={cx(CELL, "max-w-48 truncate")}>{row.debtor}</td>
+              <td className={cx(CELL, "max-w-[14rem] truncate")}>{row.seller}</td>
+              <td className={cx(CELL, "max-w-[14rem] truncate")}>{row.debtor}</td>
               <td className={cx(CELL, NUM, row.debit === null && "text-ink-faint")}>{formatUnits(row.debit)}</td>
               <td className={cx(CELL, NUM, row.credit === null && "text-ink-faint")}>{formatUnits(row.credit)}</td>
               <td className={cx(CELL, "whitespace-nowrap")}>

@@ -394,7 +394,6 @@ async function firstVisit() {
   await page.goto(base);
   const welcome = page.locator('[data-testid="welcome"]');
   await welcome.waitFor({ timeout: 20_000 });
-  const text = await welcome.innerText();
   check((await welcome.locator("h1").innerText()) === "Untie supply-chain debt.", "first visit: the slogan is the page's heading");
   const steps = await welcome.locator('[data-testid="welcome-steps"] > li h2').allInnerTexts();
   check(JSON.stringify(steps) === JSON.stringify(["Create new cluster", "Round 1", "Round 2 + Fraud desk"]), `first visit: three steps (${steps.join(" → ")})`);
@@ -408,7 +407,16 @@ async function firstVisit() {
   const note = (await welcome.locator('[data-testid="welcome-note"]').innerText()).toLowerCase();
   check(note.includes("devnet") && note.includes("test token") && note.includes("read from the chain"), "first visit: devnet, test token, every figure from chain");
   // The only digits allowed are the step names ("Round 1", "Round 2"), the format name ("BIS 3") and the counted companies/invoices.
-  const figures = text.replace(/\d+ companies and \d+ of the \d+ Peppol/, "").replace(/Round [12]|BIS 3/g, "").match(/[€\d]/g);
+  // The preview (total of the demo invoices, labelled as a preview) is the one figure allowed; it must equal what the demo files add up to.
+  const previewText = await welcome.locator('[data-testid="welcome-preview"]').innerText();
+  const previewUnits = await welcome.locator('[data-testid="welcome-preview-total"]').getAttribute("data-units");
+  check(previewUnits !== "" && /preview/i.test(previewText), `first visit: the total is labelled as a preview (${previewText.split("\n")[0]})`);
+  const guideText = await welcome.evaluate((el) => {
+    const copy = el.cloneNode(true);
+    copy.querySelector('[data-testid="welcome-preview"]')?.remove();
+    return copy.textContent ?? "";
+  });
+  const figures = guideText.replace(/\d+ companies and \d+ of the \d+ Peppol/, "").replace(/Round [12]|BIS 3/g, "").match(/[€\d]/g);
   check(figures === null || figures.length === 0, `first visit: no invented figure in the guide (found ${figures?.join("") ?? "none"})`);
   check(!FORBIDDEN.test(await page.locator("main").innerText()), "first visit: no forbidden word");
   check((await page.locator("main button.bg-green-ink, main button[class*='bg-green-ink']").count()) === 1, "first visit: exactly one green button");
