@@ -39,7 +39,9 @@ const fail = (m) => {
 };
 const check = (cond, m) => (cond ? log(`ok   ${m}`) : fail(m));
 
-const browser = await chromium.launch();
+// Optional: E2E_PROXY=http://host:port sends the browser (and Playwright's own route.fetch) through an HTTP proxy,
+// for sandboxes where only a proxy reaches the live site. Unset = direct, as before.
+const browser = await chromium.launch(process.env.E2E_PROXY ? { proxy: { server: process.env.E2E_PROXY } } : {});
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })).newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
@@ -408,6 +410,8 @@ async function firstVisit() {
   check(note.includes("devnet") && note.includes("test token") && note.includes("read from the chain"), "first visit: devnet, test token, every figure from chain");
   // The only digits allowed are the step names ("Round 1", "Round 2"), the format name ("BIS 3") and the counted companies/invoices.
   // The preview (total of the demo invoices, labelled as a preview) is the one figure allowed; it must equal what the demo files add up to.
+  // The total is parsed from the ten demo files, which load after the page; over a real network that takes longer than the counts.
+  await page.waitForFunction(() => (document.querySelector('[data-testid="welcome-preview-total"]')?.getAttribute("data-units") ?? "") !== "", null, { timeout: 15_000 }).catch(() => {});
   const previewText = await welcome.locator('[data-testid="welcome-preview"]').innerText();
   const previewUnits = await welcome.locator('[data-testid="welcome-preview-total"]').getAttribute("data-units");
   check(previewUnits !== "" && /preview/i.test(previewText), `first visit: the total is labelled as a preview (${previewText.split("\n")[0]})`);
@@ -456,7 +460,7 @@ async function firstVisit() {
   await create.click();
   const pending = page.locator('[data-testid="pending-note"]');
   await pending.waitFor({ timeout: 10_000 });
-  check(/Waiting for (devnet|localnet) confirmation… \d+s/.test(await pending.innerText()), "waiting state: \"Waiting for devnet confirmation… 0s\" while the transaction is on its way");
+  check(/Waiting for (devnet|localnet) confirmation… \d+\s?s/.test(await pending.innerText()), "waiting state: \"Waiting for devnet confirmation… 0s\" while the transaction is on its way");
   const notice = page.locator('[data-testid="notice"]');
   await notice.waitFor({ timeout: 15_000 });
   check((await notice.getAttribute("data-kind")) === "relayer" && /out of devnet SOL/.test(await notice.innerText()), "empty relayer: the notice says the relayer is out of devnet SOL");
