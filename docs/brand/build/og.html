@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Open Graph / Twitter card, 1200 x 630. Rendered by render.mjs; figures from reference-models/demo_expected.json. -->
+<style>
+  @font-face { font-family: "Fraunces"; src: url("FRAUNCES_RO") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Plex"; src: url("PLEX_500") format("woff2"); font-weight: 500; }
+  :root { --desk: #DCD6C8; --paper: #F8F5EE; --ink: #1F2633; --muted: #545963; --rule: #DDD5C4; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1200px; height: 630px; background: var(--desk); }
+  .sheet {
+    position: absolute; inset: 28px 28px 34px; background: var(--paper); border-radius: 6px;
+    box-shadow: 0 1px 0 rgb(31 38 51 / 0.05), 0 1px 2px rgb(31 38 51 / 0.06), 0 8px 16px -8px rgb(31 38 51 / 0.16), 0 24px 48px -24px rgb(31 38 51 / 0.22); /* shadow-sheet */
+    padding: 40px 64px 0;
+  }
+  header { display: flex; justify-content: space-between; align-items: flex-end; height: 52px; }
+  header img { height: 46px; display: block; }
+  header span { font: 500 17px/1 "Plex"; color: var(--muted); padding-bottom: 4px; }
+  .rule { height: 1px; background: var(--ink); margin-top: 22px; }
+  .rule + .rule { margin-top: 2px; opacity: 0.25; }
+  h1 { font: 500 70px/1.05 "Fraunces"; font-variation-settings: "opsz" 72, "SOFT" 0; letter-spacing: -0.015em; margin: 74px 0 0; color: var(--ink); }
+  .figure { margin-top: 44px; font: 600 104px/1 "Fraunces"; font-variation-settings: "opsz" 96, "SOFT" 0; letter-spacing: -0.025em;
+    font-variant-numeric: lining-nums tabular-nums; color: var(--ink); display: flex; align-items: baseline; gap: 28px; white-space: nowrap; }
+  .cur { font-size: 0.55em; vertical-align: 0.62em; margin-right: 0.04em; color: var(--muted); }
+  .arrow { font-weight: 400; color: var(--muted); font-size: 0.7em; }
+  p { font: 500 25px/1.35 "Plex"; color: var(--muted); margin: 34px 0 0; }
+  p b { font-weight: 500; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <header><img src="LOCKUP" alt="Unknot"><span>Simulation on Solana devnet</span></header>
+    <div class="rule"></div><div class="rule"></div>
+    <h1>Untie supply-chain debt.</h1>
+    <div class="figure"><span><span class="cur">€</span>199,000</span><span class="arrow">→</span><span><span class="cur">€</span>128,100</span></div>
+    <p>Demo cluster, two rounds: <b>€70,900</b> of debt closed with <b>€15,400</b> of cash.</p>
+  </div>
+</body>
+</html>

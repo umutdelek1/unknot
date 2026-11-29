@@ -1,0 +1,1 @@
+Unknot: Untie supply-chain debt. Demo cluster on Solana devnet (simulation): €199,000 of invoices down to €128,100 after two rounds, €70,900 closed with €15,400 of cash.
