@@ -21,6 +21,7 @@ import { Notice } from "./Notice";
 import { Page } from "./Page";
 import { PendingNote } from "./PendingNote";
 import { useSandbox } from "./SandboxProvider";
+import { roundNumber, track } from "@/lib/analytics";
 
 export function NextRoundScreen() {
   const t = useT();
@@ -92,9 +93,11 @@ export function NextRoundScreen() {
       await fundBudgets(sb.token, sb.cluster, new Map(rows.map((r) => [r.m.address as Address, r.units ?? 0n])));
       setBusy("open");
       await openRound(sb.token, sb.cluster, sb.now);
+      track("round_opened", { round_number: roundNumber(nextId), with_budget: total > 0n });
       await sb.refresh();
       router.push("/round");
     } catch (e) {
+      track("action_failed", { action: "round_open" });
       setError(toUiError(e));
     } finally {
       finish();

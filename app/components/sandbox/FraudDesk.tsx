@@ -19,6 +19,7 @@ import { toUiError, type UiError } from "@/lib/sandbox/tx";
 import { Notice } from "./Notice";
 import { PendingNote } from "./PendingNote";
 import { useSandbox } from "./SandboxProvider";
+import { track } from "@/lib/analytics";
 
 interface Result {
   outcome: AttackOutcome | null;
@@ -93,6 +94,7 @@ export function FraudDesk({ locked, onWorking }: { locked: boolean; onWorking: (
       setRunning(null);
       onWorking(false);
     }
+    track("fraud_attempted", { attack: info.id, refused: result.outcome !== null });
     setResults((r) => ({ ...r, [info.id]: result }));
     setRuns((n) => ({ ...n, [info.id]: (n[info.id] ?? 0) + 1 }));
     if (result.outcome) {

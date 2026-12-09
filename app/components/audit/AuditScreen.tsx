@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Button, LoadingLedger, Sheet, Stamp } from "@/components/ui";
 import { INK_WEAR_FILTER } from "@/components/ui/InkDefs";
 import { useSandbox } from "@/components/sandbox/SandboxProvider";
+import { track } from "@/lib/analytics";
 import { auditRound, type AuditReport, type CheckRow, type Evidence } from "@/lib/audit/checks";
 import { readAudit, roundAddressOf } from "@/lib/audit/read";
 import { explorerAddressUrl, explorerTxUrl } from "@/lib/explorer";
@@ -93,7 +94,9 @@ export function AuditScreen() {
         return;
       }
       const errors = custom && data.errors.length ? [t("Some data could not be read from your RPC. Check that the endpoint supports the required Solana reads.")] : data.errors;
-      setLoad({ state: "done", round, source, report: auditRound(custom ? { ...data, errors } : data, t), errors });
+      const report = auditRound(custom ? { ...data, errors } : data, t);
+      setLoad({ state: "done", round, source, report, errors });
+      if (data.round) track("audit_completed", { all_passed: report.allPassed, custom_rpc: custom });
     }).catch(() => {
       if (!signal.aborted) setLoad({
         state: "error",

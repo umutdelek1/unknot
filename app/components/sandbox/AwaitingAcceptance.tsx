@@ -13,6 +13,7 @@ import { toUiError, type UiError } from "@/lib/sandbox/tx";
 import { FileText } from "./InvoiceUpload";
 import { Notice } from "./Notice";
 import { useSandbox } from "./SandboxProvider";
+import { track } from "@/lib/analytics";
 
 /**
  * The debtor's desk: invoices to accept, and accepted ones counting down to eligibility on the chain clock.
@@ -45,8 +46,10 @@ export function AwaitingAcceptance() {
     setError(null);
     try {
       await acceptInvoice(sb.tx, sb.cluster, inv, debtor, signers);
+      track("invoice_accepted");
       await sb.refresh();
     } catch (e) {
+      track("action_failed", { action: "invoice_accept" });
       setError(toUiError(e));
     } finally {
       finish();
