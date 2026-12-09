@@ -47,6 +47,7 @@ import { PendingNote } from "./PendingNote";
 import { RopeGraph, type RopeInvoice } from "./RopeGraph";
 import { SettlementNotices } from "./SettlementNotices";
 import { useSandbox } from "./SandboxProvider";
+import { roundNumber, track } from "@/lib/analytics";
 
 type Busy = null | "fund" | "solve" | "settle" | "claim" | "abort";
 
@@ -241,6 +242,7 @@ export function RoundScreen() {
     try {
       await fn();
     } catch (e) {
+      track("action_failed", { action: kind });
       setError(toUiError(e));
       // After a timeout the transaction may still have landed: read the chain so the screen shows what is true.
       void sb.refresh();
@@ -255,6 +257,7 @@ export function RoundScreen() {
     run("solve", async () => {
       if (!sb.rpc) return;
       setPreview({ round: round.address, ...(await solvePreview(sb.rpc, round.address, view, Object.keys(sb.meta?.invoices ?? {}) as Address[])) });
+      track("netting_solved", { round_number: roundNumber(round.data.id) });
     });
 
   const settleNow = () =>
@@ -264,6 +267,7 @@ export function RoundScreen() {
       try {
         await settle(view.clusterAddress, round.address, sb.now);
         settledHere.current = round.address;
+        track("round_settled", { round_number: roundNumber(round.data.id) });
         await sb.refresh();
       } catch (e) {
         setAnimating(false);
@@ -276,6 +280,7 @@ export function RoundScreen() {
     run("claim", async () => {
       if (!sb.tx) return;
       await claimFor(sb.tx, view, m);
+      track("payout_claimed", { round_number: roundNumber(round.data.id), scope: "one" });
       await sb.refresh();
     });
 
@@ -287,12 +292,14 @@ export function RoundScreen() {
       await sb.refresh();
       const failed = results.find((x): x is PromiseRejectedResult => x.status === "rejected");
       if (failed) throw failed.reason;
+      track("payout_claimed", { round_number: roundNumber(round.data.id), scope: "all" });
     });
 
   const abort = () =>
     run("abort", async () => {
       if (!sb.tx || !sb.signers) return;
       await abortExpiredRound(sb.tx, view, round, sb.signers);
+      track("round_aborted", { round_number: roundNumber(round.data.id) });
       await sb.refresh();
     });
 

@@ -36,6 +36,7 @@ import { Page } from "./Page";
 import { PendingNote } from "./PendingNote";
 import { RopeGraph, type RopeInvoice } from "./RopeGraph";
 import { useSandbox } from "./SandboxProvider";
+import { roundNumber, track } from "@/lib/analytics";
 import { SetupProgress } from "./SetupProgress";
 import { Welcome } from "./Welcome";
 
@@ -81,6 +82,7 @@ export function ClusterScreen() {
       const data = demo ?? (await loadDemoData());
       setDemo(data);
       setSetup({ state: "running", steps: planSteps(data) });
+      track("sandbox_create_started");
       await createSandbox(
         sb.tx,
         data,
@@ -88,8 +90,10 @@ export function ClusterScreen() {
         (handle) => sb.adopt(handle),
       );
       setSetup((s) => ({ ...s, state: "done" }));
+      track("sandbox_create_completed");
     } catch (e) {
       setSetup((s) => ({ ...s, state: "failed" }));
+      track("action_failed", { action: "sandbox_create" });
       setError(toUiError(e));
     } finally {
       try {
@@ -112,11 +116,14 @@ export function ClusterScreen() {
     openingRef.current = true;
     setOpening(true);
     setError(null);
+    const opened = roundNumber((sb.view?.cluster.data.roundCounter ?? 0n) + 1n);
     try {
       await openRound(sb.token, sb.cluster, sb.now);
+      track("round_opened", { round_number: opened, with_budget: false });
       await sb.refresh();
       router.push("/round");
     } catch (e) {
+      track("action_failed", { action: "round_open" });
       setError(toUiError(e));
     } finally {
       finish();

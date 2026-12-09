@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { english, readLanguage, saveLanguage, translator, type Language, type Translate } from "@/lib/i18n";
+import { track } from "@/lib/analytics";
 
 interface LanguageContextValue {
   language: Language;
@@ -30,6 +31,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     language,
     t: language === "en" ? english : translator(language),
     choose(next) {
+      if (next !== language) track("language_changed", { language: next });
       setLanguage(next);
       try {
         saveLanguage(window.localStorage, next);

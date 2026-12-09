@@ -12,6 +12,7 @@ import { createInvoice, planUpload, signersOf, UploadError, type UploadPlan } fr
 import { toUiError, type UiError } from "@/lib/sandbox/tx";
 import { Notice } from "./Notice";
 import { useSandbox } from "./SandboxProvider";
+import { track } from "@/lib/analytics";
 
 type Phase = { name: "idle" } | { name: "plan"; plan: UploadPlan };
 
@@ -33,9 +34,10 @@ export function InvoiceUpload({ suggested, onUpload, onCreated }: {
   const view = sb.view;
   const ready = !!view && view.members.length > 0 && !!sb.tx && !!sb.signers;
 
-  async function take(file: File) {
+  async function take(file: File, source: "suggested" | "own_file" = "own_file") {
     if (!view || !sb.cluster || busy) return;
     onUpload();
+    track("invoice_file_selected", { source });
     setError(null);
     try {
       const plan = await planUpload(new Uint8Array(await file.arrayBuffer()), sb.cluster, view.members, view.invoices);
@@ -59,10 +61,12 @@ export function InvoiceUpload({ suggested, onUpload, onCreated }: {
     setError(null);
     try {
       await createInvoice(sb.tx, sb.cluster, plan, signers);
+      track("invoice_created");
       onCreated(plan.invoice, plan.parsed.invoiceNo);
       setPhase({ name: "idle" });
       await sb.refresh();
     } catch (e) {
+      track("action_failed", { action: "invoice_create" });
       setError(toUiError(e));
     } finally {
       finish();
@@ -86,7 +90,7 @@ export function InvoiceUpload({ suggested, onUpload, onCreated }: {
                 <Button
                   variant="secondary"
                   data-testid="upload-suggested"
-                  onClick={() => void take(new File([suggested.bytes as BlobPart], suggested.file, { type: "application/xml" }))}
+                  onClick={() => void take(new File([suggested.bytes as BlobPart], suggested.file, { type: "application/xml" }), "suggested")}
                 >
                   {t("Use")}{" "} {suggested.file}
                 </Button>
@@ -96,7 +100,7 @@ export function InvoiceUpload({ suggested, onUpload, onCreated }: {
               </div>
             </div>
           )}
-          <UblDropzone key={dropKey} onFile={take} disabled={!ready || busy} />
+          <UblDropzone key={dropKey} onFile={(file) => void take(file)} disabled={!ready || busy} />
           {!ready && <p className="text-small text-ink-muted">{t("Create a cluster to upload invoices.")}</p>}
         </>
       )}

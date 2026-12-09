@@ -11,6 +11,7 @@ import { explorerAddressUrl } from "@/lib/explorer";
 import { cx } from "@/lib/cx";
 import { formatSol } from "@/lib/format";
 import { useSandbox } from "./SandboxProvider";
+import { track } from "@/lib/analytics";
 import { StartOver } from "./StartOver";
 
 const SCREENS = [
@@ -31,6 +32,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
 
   function startOver() {
     if (!sb.startOver()) return;
+    track("start_over_confirmed");
     if (pathname !== "/") {
       setReturning(true);
       router.replace("/");
