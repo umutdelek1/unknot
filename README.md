@@ -7,7 +7,7 @@
 Unknot settles debtor-accepted supply-chain invoices against each other with the least cash, and a Solana (Anchor)
 program enforces every leg, budget and payout of the result; anyone can audit a round from chain data.
 
-- **Sandbox (devnet, no wallet needed):** https://unknot-umut-28c4.vercel.app
+- **Sandbox (devnet, no wallet needed):** https://unknotapp.tech (also available at https://unknot-umut-28c4.vercel.app)
 - **Video:** https://www.youtube.com/watch?v=J36frFCqOT4
 - All demo figures are a simulation on a test token (tEURC). Invoices are read from Peppol BIS 3 UBL compatible files;
   the 10 demo files pass the EN 16931 and Peppol BIS Billing 3 validation rules ([`packages/ubl/README.md`](packages/ubl/README.md)).
