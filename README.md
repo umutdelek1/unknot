@@ -197,3 +197,10 @@ API routes), `scripts`, `reference-models` (Python models and expected vectors).
 ## License
 
 MIT
+
+## Contributors
+
+- **Umut Delek** · [GitHub](https://github.com/umutdelek1) · [Email](mailto:umutdlk33@gmail.com)
+- **Uğur Coşkun** · [GitHub](https://github.com/ugurrcoskun) · [Email](mailto:ugurcoskun0804@gmail.com)
+- **Berat Varlık** · [GitHub](https://github.com/0xvarlik) · [Email](mailto:beratvarlikk@gmail.com)
+- **Batuhan Efe** · [GitHub](https://github.com/batef4380) · [Email](mailto:Batef4380@gmail.com)
